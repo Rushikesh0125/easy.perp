@@ -2865,34 +2865,8 @@ details.adj[open] > summary::after {
   border-radius: var(--r-s);
   background: var(--s2);
 }
-.copt-n {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  margin: 0;
-}
-.copt-n dt {
-  font: 500 9.5px / 1.2 var(--fm);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--tx2);
-}
-.copt-n dd {
-  margin: 2px 0 0;
-  font-weight: 800;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.copt-t {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.4;
-}
 .copt .cflag {
   white-space: normal;
-  justify-self: start;
-}
-.copt .btn.sm {
   justify-self: start;
 }
 .copt-cur {
@@ -2900,6 +2874,252 @@ details.adj[open] > summary::after {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--tx2);
+}
+
+/* Coach setups as price maps: one shared scale, against you ◀ entry ▶ in your favour. */
+.cv-legend {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font: 500 9.5px / 1.2 var(--fm);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tx2);
+}
+.cv-legend > span:nth-child(2) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.cv-legend .l {
+  color: var(--loss);
+}
+.cv-legend .g {
+  color: var(--gain);
+}
+.cv-legend i {
+  display: inline-block;
+  width: 3px;
+  height: 10px;
+  border-radius: 1px;
+  margin-left: 4px;
+}
+.cv-legend .k-x {
+  width: auto;
+  height: auto;
+  font-style: normal;
+}
+.cv-legend .k-x::before {
+  content: "×";
+  font-weight: 800;
+  color: var(--tx);
+}
+.cv-legend .k-e {
+  background: var(--loss);
+}
+.cv-legend .k-n {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tx);
+}
+.cv-legend .k-t {
+  background: var(--gain);
+}
+.copt.cv {
+  gap: 8px;
+  padding: 10px 11px 9px;
+}
+.cv .copt-h {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.cv .copt-h b {
+  white-space: nowrap;
+}
+.cv .ctag {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.cv-why {
+  display: inline-flex;
+  cursor: help;
+}
+.cv-rr {
+  margin-left: auto;
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  font-weight: 800;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.cv-rr small {
+  font: 500 9px var(--fm);
+  letter-spacing: 0.05em;
+  color: var(--tx2);
+}
+.cv-rr.g {
+  color: var(--gain);
+}
+.cv-rr.l {
+  color: var(--loss);
+}
+.cv-map {
+  padding: 8px 6px 0;
+}
+.cv-track {
+  position: relative;
+  height: 14px;
+}
+.cv-track::before {
+  /* the price axis */
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 6px;
+  height: 2px;
+  background: var(--stone);
+  border-radius: 1px;
+}
+.cv-loss,
+.cv-gain {
+  position: absolute;
+  top: 3px;
+  height: 8px;
+}
+.cv-loss {
+  background: rgba(var(--losst), 0.45);
+  border-radius: 3px 0 0 3px;
+}
+.cv-gain {
+  background: rgba(var(--gaint), 0.5);
+  border-radius: 0 3px 3px 0;
+}
+.cv-track i {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-style: normal;
+}
+.cv-e,
+.cv-t {
+  width: 3px;
+  height: 14px;
+  border-radius: 1px;
+}
+.cv-e {
+  background: var(--loss);
+}
+.cv-t {
+  background: var(--gain);
+}
+.cv-t.part {
+  height: 10px;
+  top: 2px !important;
+  opacity: 0.8;
+}
+.cv-n {
+  top: 2px !important;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tx);
+  border: 2px solid var(--s1);
+  box-sizing: content-box;
+  margin-top: -1px;
+}
+.cv-n.wait {
+  background: var(--s1);
+  border-color: var(--tx);
+  border-style: dashed;
+}
+.cv-x {
+  top: -3px !important;
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--tx);
+}
+.cv-x.far {
+  transform: none;
+}
+.cv-ghost {
+  width: 0;
+  height: 18px;
+  top: -2px !important;
+  border-left: 1.5px dashed var(--tx3);
+}
+.cv-labels {
+  position: relative;
+  height: 16px;
+  margin-top: 3px;
+  font-weight: 800;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cv-labels span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.cv-labels .l {
+  color: var(--loss);
+}
+.cv-labels .g {
+  color: var(--gain);
+  /* keep the gain label inside the card when the target sits near the right edge */
+  transform: translateX(-80%);
+}
+.cv-labels .cv-far {
+  transform: none;
+  font: 500 10px var(--fm);
+  color: var(--tx2);
+  top: 2px;
+}
+.cv-foot {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.cv-chips {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cv-chip {
+  font: 500 11px / 1.2 var(--fm);
+  padding: 3px 6px;
+  border-radius: var(--r-s);
+  background: var(--s2);
+  color: var(--tx);
+  font-variant-numeric: tabular-nums;
+}
+.cv-chip.g {
+  background: rgba(var(--gaint), 0.16);
+}
+.cv-chip.l {
+  background: rgba(var(--losst), 0.16);
+}
+.cv-foot .btn.sm {
+  flex: none;
+  min-height: 32px;
+  padding: 0 14px;
+}
+@media (hover: hover) {
+  .copt.cv:not(.on):hover {
+    border-color: var(--brand);
+  }
 }
 
 /* Outside wallet (Account) */
@@ -3019,4 +3239,23 @@ details.adj[open] > summary::after {
   color: var(--loss);
   font-size: 13px;
   font-weight: 600;
+}
+/* coach cards: forced-close distance next to its × when it sits beyond the scale */
+.cv-x small {
+  font: 500 9.5px var(--fm);
+  margin-left: 2px;
+  color: var(--tx2);
+  vertical-align: 2px;
+}
+.cv-map {
+  padding-top: 6px;
+}
+.cv-x.far {
+  top: -12px !important;
+}
+.cv-chips .ctag {
+  align-self: center;
+}
+.cv-legend {
+  white-space: nowrap;
 }

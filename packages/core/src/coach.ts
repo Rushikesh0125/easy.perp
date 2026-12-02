@@ -38,6 +38,8 @@ export interface OptionStats {
   waits: boolean;
   /** Share of the position closed before the final target. */
   earlyShare: number;
+  /** Each target's distance in the trade's favour (% of entry) and the share it closes. */
+  targetPcts: { pct: number; share: number }[];
 }
 
 export type OptionTag = "best-rr" | "most-room" | "least-collateral" | "safest-forced";
@@ -82,6 +84,7 @@ export function optionStats(c: Trade, m: Market): OptionStats {
     forcedPct: pctOf(c.liq, c.entry),
     waits: c.entryMode === "dip",
     earlyShare: extra,
+    targetPcts: c.targets.map((t) => ({ pct: (c.g * (t.p - c.entry) * 100) / c.entry, share: t.share })),
   };
 }
 
