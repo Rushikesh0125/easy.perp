@@ -1,5 +1,6 @@
 export * from "./calc";
 export * from "./coach";
+export * from "./daily";
 export * from "./format";
 export * from "./history";
 export * from "./markets";

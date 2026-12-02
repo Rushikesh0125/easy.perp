@@ -3,6 +3,7 @@ import { type Address, address, isAddress } from "@solana/kit";
 import { Hono } from "hono";
 import { ai } from "./ai/route";
 import { type AuthVars, requireAuth } from "./auth";
+import { daily } from "./daily";
 import { earn, vaultStats } from "./earn";
 import type { Env } from "./env";
 import { getPrices, rpcOf } from "./live/chain";
@@ -44,6 +45,7 @@ app.get("/markets", (c) => c.json({ venue: JUPITER, markets: MARKET_LIST.map(({ 
 app.route("/", ai);
 app.route("/", socialPublic);
 app.route("/", socialAuthed);
+app.route("/", daily);
 
 /** Funding vault facts for the app (fee, cap, window), or { enabled: false }. Cached by the client. */
 app.get("/vault", async (c) => c.json(await vaultInfo(c.env).catch(() => ({ enabled: false as const }))));
