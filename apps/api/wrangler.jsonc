@@ -1,0 +1,31 @@
+// easy.perp API + web app on one Worker. The built web app (apps/web/dist) is served as static
+// assets; /api/* goes to the Hono app. Durable Objects, Queues and R2 are added in later phases (PLAN.md).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "easyperp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    // Create with `wrangler d1 create easyperp` and paste the real id before deploying. Local dev works as is.
+    { "binding": "DB", "database_name": "easyperp", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "ORDER_WATCH", "class_name": "OrderWatch" },
+      { "name": "MARKET_FEED", "class_name": "MarketFeed" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["OrderWatch"] },
+    { "tag": "v2", "new_sqlite_classes": ["MarketFeed"] }
+  ],
+  "vars": { "VENUE": "jupiter" }
+  // Secrets (set with `wrangler secret put`, or locally in .dev.vars):
+  //   ANTHROPIC_API_KEY, PRIVY_APP_ID, PRIVY_APP_SECRET, RPC_URL, FEE_PAYER_KEY
+}

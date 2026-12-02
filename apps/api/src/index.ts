@@ -1,0 +1,143 @@
+import { calc, isTrade, JUPITER, MARKET_LIST, MARKETS, type TradeInput } from "@easyperp/core";
+import { type Address, address, isAddress } from "@solana/kit";
+import { Hono } from "hono";
+import { ai } from "./ai/route";
+import { type AuthVars, requireAuth } from "./auth";
+import { earn, vaultStats } from "./earn";
+import type { Env } from "./env";
+import { getPrices, rpcOf } from "./live/chain";
+import { live } from "./live/routes";
+import { cachedCandles, GRANULARITY_HOURS, PRODUCTS } from "./market/feed";
+import { socialAuthed, socialPublic } from "./social";
+import { vaultInfo } from "./vault";
+import { verifyWalletOwnership } from "./wallet";
+
+export type { Env };
+
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" as Address;
+
+const app = new Hono<{ Bindings: Env; Variables: AuthVars }>().basePath("/api");
+
+// Return JSON errors. Upstream RPC failures (e.g. the public RPC refusing Worker traffic) become 502s with a hint.
+app.onError((err, c) => {
+  const msg = String((err as Error)?.message ?? err);
+  console.error(err);
+  if (/HTTP error \((403|429)\)/.test(msg))
+    return c.json({ error: "the Solana RPC refused the request; set RPC_URL to a private endpoint" }, 502);
+  return c.json({ error: "server error", detail: msg.slice(0, 200) }, 500);
+});
+
+app.get("/health", (c) =>
+  c.json({
+    ok: true,
+    venue: c.env.VENUE,
+    auth: !!(c.env.PRIVY_APP_ID && c.env.PRIVY_VERIFICATION_KEY),
+    sponsor: !!c.env.FEE_PAYER_KEY,
+    time: new Date().toISOString(),
+  }),
+);
+
+/** Market list with the venue parameters the client sizes trades with. Simulated until Phase 5. */
+app.get("/markets", (c) => c.json({ venue: JUPITER, markets: MARKET_LIST.map(({ hist: _h, ...m }) => m) }));
+
+app.route("/", ai);
+app.route("/", socialPublic);
+app.route("/", socialAuthed);
+
+/** Funding vault facts for the app (fee, cap, window), or { enabled: false }. Cached by the client. */
+app.get("/vault", async (c) => c.json(await vaultInfo(c.env).catch(() => ({ enabled: false as const }))));
+/** Earn: the vault's size, reserved money, payouts and yield estimate (public). */
+app.get("/vault/stats", async (c) =>
+  c.json(
+    await vaultStats(c.env).catch((e) => {
+      console.error("vault stats", e);
+      return { enabled: false as const };
+    }),
+  ),
+);
+
+/** Live mark prices for SOL, ETH and BTC (Jupiter price API). */
+app.get("/prices", async (c) => c.json({ prices: await getPrices(c.env) }));
+
+/** Last 24h of 15-minute closes (Coinbase), edge-cached. */
+app.get("/candles/:sym", async (c) => {
+  const sym = c.req.param("sym").toUpperCase();
+  if (!PRODUCTS[sym]) return c.json({ error: "unknown market" }, 400);
+  const g = Number(c.req.query("g") ?? 900);
+  if (!GRANULARITY_HOURS[g]) return c.json({ error: "g must be 60, 300, 900 or 3600" }, 400);
+  return c.json({ sym, g, source: "coinbase", candles: await cachedCandles(sym, g) }, 200, {
+    "cache-control": "public, max-age=10",
+  });
+});
+
+/** Live price stream (WebSocket) from the MarketFeed Durable Object. */
+app.get("/stream", async (c) => {
+  const ns = c.env.MARKET_FEED;
+  if (!ns) return c.json({ error: "stream not configured" }, 503);
+  return ns.get(ns.idFromName("all")).fetch(c.req.raw) as unknown as Promise<Response>;
+});
+
+/** Server-side quote: the same core math the client runs, so numbers can be checked before submit. */
+app.post("/quote", async (c) => {
+  const body = await c.req.json<Omit<TradeInput, "m" | "venue"> & { sym: string }>();
+  const m = MARKETS[body.sym];
+  if (!m) return c.json({ error: "unknown market" }, 400);
+  const r = calc({ ...body, m, venue: JUPITER });
+  if (!isTrade(r)) return c.json({ error: r ? "too flat" : "no drawn trade" }, 422);
+  const { path: _p, ...trade } = r;
+  return c.json({ trade });
+});
+
+/* ---------- signed-in routes ---------- */
+const authed = new Hono<{ Bindings: Env; Variables: AuthVars }>();
+authed.use("*", requireAuth);
+
+/** Registers the signed-in user and their embedded Solana wallet. The wallet is bound once per user, only after
+ *  Privy confirms it is this user's embedded wallet, and a wallet can belong to one account only. */
+authed.post("/me", async (c) => {
+  const { wallet } = await c.req.json<{ wallet?: string }>();
+  if (!wallet || !isAddress(wallet)) return c.json({ error: "wallet address required" }, 400);
+  const id = c.get("userId");
+  const row = await c.env.DB.prepare("SELECT wallet FROM users WHERE privy_id = ?").bind(id).first<{ wallet: string | null }>();
+  if (row?.wallet && row.wallet !== wallet) return c.json({ error: "this account is bound to a different wallet" }, 409);
+  if (row?.wallet === wallet) return c.json({ id, wallet });
+  const taken = await c.env.DB.prepare("SELECT privy_id FROM users WHERE wallet = ? AND privy_id != ?")
+    .bind(wallet, id)
+    .first<{ privy_id: string }>();
+  if (taken) return c.json({ error: "this wallet belongs to another account" }, 409);
+  const check = await verifyWalletOwnership(c.env, id, wallet);
+  if (!check.ok) return c.json({ error: check.error }, check.status);
+  await c.env.DB.prepare(
+    "INSERT INTO users (id, privy_id, wallet) VALUES (?1, ?1, ?2) ON CONFLICT(privy_id) DO UPDATE SET wallet = excluded.wallet",
+  )
+    .bind(id, wallet)
+    .run();
+  return c.json({ id, wallet });
+});
+
+/** SOL and USDC balances of the user's wallet, via our RPC (keeps the RPC key server-side). */
+authed.get("/balances", async (c) => {
+  const row = await c.env.DB.prepare("SELECT wallet FROM users WHERE privy_id = ?")
+    .bind(c.get("userId"))
+    .first<{ wallet: string }>();
+  if (!row?.wallet) return c.json({ error: "register your wallet first" }, 400);
+  const rpc = rpcOf(c.env);
+  const owner = address(row.wallet);
+  const [sol, toks] = await Promise.all([
+    rpc.getBalance(owner).send(),
+    rpc.getTokenAccountsByOwner(owner, { mint: USDC_MINT }, { encoding: "jsonParsed" }).send(),
+  ]);
+  const usdc = toks.value.reduce((a, t) => a + Number((t.account.data as any).parsed.info.tokenAmount.uiAmount ?? 0), 0);
+  return c.json({ wallet: row.wallet, sol: Number(sol.value) / 1e9, usdc });
+});
+
+// No generic "co-sign this transaction" route: the fee payer only signs transactions the server built itself,
+// through relay() in live/chain.ts (exact message-hash match, sponsor policy, atomic budget).
+
+authed.route("/", live);
+authed.route("/", earn);
+app.route("/", authed);
+
+export { OrderWatch } from "./live/watch";
+export { MarketFeed } from "./market/feed";
+export default app;

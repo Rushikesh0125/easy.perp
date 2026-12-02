@@ -1,0 +1,19 @@
+{
+  "files": { "includes": ["apps/**/src/**", "packages/**/src/**", "packages/**/test/**"] },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 130 },
+  "linter": {
+    "rules": {
+      "recommended": true,
+      "style": { "noNonNullAssertion": "off" },
+      "correctness": { "useExhaustiveDependencies": "off" },
+      "suspicious": { "noExplicitAny": "off" },
+      "a11y": {
+        "noStaticElementInteractions": "off",
+        "useKeyWithClickEvents": "off",
+        "noNoninteractiveTabindex": "off",
+        "useSemanticElements": "off",
+        "useAriaPropsSupportedByRole": "off"
+      }
+    }
+  }
+}

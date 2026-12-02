@@ -1,0 +1,41 @@
+/* easy.perp design tokens — Direction B (retro editorial), light + dark.
+   Theme is set on .app[data-mode="light"|"dark"]. Components only read these tokens. */
+.app{
+  /* color · light (paper stock) */
+  --bg:#E9E1CD; --s1:#F6F1E4; --s2:#DCD3BD; --stone:#CBC4B2;
+  --ink:#161512; --tx:#161512; --tx2:#4D483E; --tx3:#6F695C;
+  --line2:rgba(22,21,18,.2); --line3:rgba(22,21,18,.09);
+  --gain:#2C6A45; --gainf:#A9C6A6; --gaint:44,106,69;
+  --loss:#C2391A; --lossf:#F2C9BC; --losst:194,57,26;
+  --warn:#8F5A0C; --warnf:#E3A43F;
+  --sel:#161512; --onsel:#F6F1E4; --brand:#E8452C; --shadow:#161512;
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .09 0 0 0 0 .08 0 0 0 0 .06 0 0 0 .55 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='.16'/></svg>");
+
+  /* type */
+  --fd:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fm:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --t-hero:34px; --t-xl:26px; --t-l:19px; --t-m:15px; --t-s:13px; --t-xs:11px;
+
+  /* space · 4-pt */
+  --sp1:4px; --sp2:8px; --sp3:12px; --sp4:16px; --sp5:20px; --sp6:24px; --sp8:32px;
+
+  /* shape */
+  --r-xl:22px; --r-l:14px; --r-m:8px; --r-s:4px;
+  --bw:1.5px; --bw2:2px;
+
+  /* motion */
+  --fast:90ms; --base:180ms; --ease:cubic-bezier(.2,.7,.2,1);
+
+  color-scheme:light;
+}
+.app[data-mode="dark"]{
+  --bg:#11100E; --s1:#1A1916; --s2:#25231F; --stone:#2B2924;
+  --ink:#ECE5D2; --tx:#ECE5D2; --tx2:#B2AA97; --tx3:#8B8475;
+  --line2:rgba(236,229,210,.18); --line3:rgba(236,229,210,.08);
+  --gain:#8FCFA2; --gainf:#203A2A; --gaint:143,207,162;
+  --loss:#FF7650; --lossf:#47201A; --losst:255,118,80;
+  --warn:#EBB352; --warnf:#E3A43F;
+  --sel:#ECE5D2; --onsel:#11100E; --shadow:#E8452C;
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .93 0 0 0 0 .9 0 0 0 0 .82 0 0 0 .5 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='.07'/></svg>");
+  color-scheme:dark;
+}

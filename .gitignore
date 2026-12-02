@@ -1,0 +1,16 @@
+node_modules
+dist
+.turbo
+.wrangler
+.dev.vars
+*.log
+.DS_Store
+.codama
+.env.local
+packages/core/scripts/.cache
+onchain/target
+onchain/tests-litesvm/target
+onchain/.anchor
+apps/api/.e2e
+.wrangler/e2e
+apps/api/.wrangler/e2e

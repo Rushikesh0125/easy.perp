@@ -1,0 +1,608 @@
+import { fmtDur, MARKET_LIST, MARKETS, money, px, sgn } from "@easyperp/core";
+import { useEffect, useState } from "react";
+import { AUTH_MODE, useAuth } from "./auth/store";
+import { Metrics } from "./components/Bits";
+import { Chart } from "./components/Chart";
+import { Icon, Ti } from "./components/Icons";
+import { loadVault, useVault, vaultTerms } from "./lib/live";
+import { account, actions, ORDER_STEPS, retryOrder, runOrder, useApp, VENUE } from "./store";
+
+export function Overlays() {
+  const s = useApp();
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") actions.set({ menu: null, quick: false, receiptId: null });
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, []);
+  return (
+    <div id="ov">
+      {s.menu === "mkt" && <MarketMenu />}
+      {s.quick && <QuickPick />}
+      {s.order && <OrderModal />}
+      {s.receiptId != null && <ReceiptModal />}
+      {s.onb != null && <Onboarding />}
+      {s.toast && (
+        <div className="toast" role="status">
+          {s.toast.text}
+          {s.toast.receiptId != null && (
+            <button
+              type="button"
+              className="link"
+              style={{ color: "inherit", minHeight: 0, marginLeft: 8 }}
+              onClick={() => actions.set({ receiptId: s.toast!.receiptId!, toast: null })}
+            >
+              Receipt
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Modal({
+  title,
+  id,
+  onClose,
+  children,
+  head,
+}: {
+  title: string;
+  id: string;
+  onClose?: () => void;
+  children: React.ReactNode;
+  head?: React.ReactNode;
+}) {
+  return (
+    <div className="scrim">
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={id}>
+        <div className="modal-h">
+          {head}
+          <h2 id={id} style={head ? { marginLeft: 6 } : undefined}>
+            {title}
+          </h2>
+          {onClose && (
+            <button type="button" className="ibtn x" onClick={onClose} aria-label="Close">
+              <Icon n="x" />
+            </button>
+          )}
+        </div>
+        <div className="modal-b">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function MarketMenu() {
+  const cur = useApp((s) => s.mkt);
+  const [pos, setPos] = useState({ left: 0, top: 60 });
+  useEffect(() => {
+    const b = document.querySelector(".mkt"),
+      app = document.querySelector(".app") as HTMLElement | null;
+    if (!b || !app) return;
+    const r = b.getBoundingClientRect(),
+      ar = app.getBoundingClientRect(),
+      sc = ar.width / app.offsetWidth || 1;
+    setPos({ left: (r.left - ar.left) / sc, top: (r.bottom - ar.top) / sc + 6 });
+  }, []);
+  return (
+    <>
+      <div className="scrim" style={{ background: "transparent" }} onClick={() => actions.set({ menu: null })} />
+      <div className="menu" role="menu" style={pos}>
+        {MARKET_LIST.map((m) => (
+          <button
+            type="button"
+            role="menuitem"
+            key={m.sym}
+            className={m.sym === cur ? "on" : ""}
+            onClick={() => actions.setMarket(m.sym)}
+          >
+            {m.sym} · {m.name}
+            <span>${px(m.price, m.dp)}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function QuickPick() {
+  const s = useApp();
+  const close = () => actions.set({ quick: false });
+  return (
+    <Modal title="Quick pick" id="qh" onClose={close}>
+      <div className="ud-dir" role="group" aria-label="Direction">
+        {(["up", "down"] as const).map((d) => (
+          <button type="button" key={d} className={s.dir === d ? "on" : ""} onClick={() => actions.set({ dir: d })}>
+            {d === "up" ? "▲ Up" : "▼ Down"}
+          </button>
+        ))}
+      </div>
+      <div className="rng">
+        <span className="lbl">Over the next</span>
+        <div className="hz">
+          {(
+            [
+              [0.25, "15 min"],
+              [1, "1 hour"],
+              [4, "4 hours"],
+              [24, "1 day"],
+            ] as const
+          ).map(([v, n]) => (
+            <button
+              type="button"
+              key={v}
+              className={s.horizon === v ? "on" : ""}
+              onClick={() => actions.set({ horizon: v, span: v })}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="rng">
+        <div className="rh">
+          <label
+            htmlFor="qconf"
+            tabIndex={0}
+            data-tip="Your confidence scales how much of your budget is used, from half to all of it. Market conditions can still lower the size."
+          >
+            Your confidence
+            <Ti />
+          </label>
+          <span className="val">{s.conf}%</span>
+        </div>
+        <input
+          id="qconf"
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={s.conf}
+          style={{ "--p": `${s.conf}%` } as React.CSSProperties}
+          onChange={(e) => actions.set({ conf: +e.target.value })}
+        />
+        <div className="ticks">
+          <span>Unsure</span>
+          <span>
+            Uses {money(s.budget * (0.5 + (0.5 * s.conf) / 100), 0)} of {money(s.budget, 0)}
+          </span>
+          <span>Sure</span>
+        </div>
+      </div>
+      <button type="button" className="btn pri" onClick={() => actions.set({ input: "updown", quick: false })}>
+        Use quick pick
+      </button>
+      <button
+        type="button"
+        className="link"
+        style={{ alignSelf: "center" }}
+        onClick={() => actions.set({ input: "draw", quick: false, tool: "draw" })}
+      >
+        <Icon n="pen" size={16} /> Draw instead for a more precise trade
+      </button>
+    </Modal>
+  );
+}
+
+function OrderModal() {
+  const o = useApp((s) => s.order)!;
+  const c = o.c,
+    m = MARKETS[o.sym]!;
+  const usd = (v: number) => `$${px(v, m.dp)}`;
+  const close = () => actions.set({ order: null });
+  const vault = useVault((s) => s.info);
+  useEffect(() => {
+    if (o.live) loadVault();
+  }, [o.live]);
+  const terms = o.live ? vaultTerms(vault, c.E) : null;
+  const steps = (
+    <ol className="steps">
+      {ORDER_STEPS.map((n, i) => {
+        let cls = "todo",
+          note = "";
+        if (o.status === "failed" && i === o.failAt) {
+          cls = "fail";
+          note = "Failed";
+        } else if (i < o.step || o.status === "done") cls = "done";
+        else if (i === o.step && o.status === "running") cls = "now";
+        if (i === 0)
+          note =
+            note ||
+            (o.live
+              ? `${money(c.coll)}${terms ? ` + ${money(terms.fee, 2)} fee` : ""} USDC from your wallet`
+              : `${money(c.coll)} to margin`);
+        if (o.live && i === o.step && cls === "now" && o.note) note = o.note;
+        if (i === 2 && c.entryMode === "dip" && cls === "now") note = `Waiting for ${usd(c.entry)}`;
+        if (i === 2 && c.entryMode === "now" && cls === "now") note = "Keeper fills it";
+        return (
+          <li key={n} className={cls}>
+            <span className="dot">{cls === "done" ? "✓" : cls === "fail" ? "!" : i + 1}</span>
+            {n}
+            <small>{note}</small>
+          </li>
+        );
+      })}
+      {o.status === "failed" && !o.live && (
+        <li className="fail">
+          <span className="dot">↩</span>Refunded<small>{money(c.coll)} back</small>
+        </li>
+      )}
+      {o.live && o.status === "done" && (
+        <li className={o.protect === "ok" ? "done" : o.protect === "failed" ? "fail" : "now"}>
+          <span className="dot">{o.protect === "ok" ? "✓" : o.protect === "failed" ? "!" : "5"}</span>
+          Exit and target on chain
+          <small>
+            {o.protect === "ok" ? "Set" : o.protect === "failed" ? "Set it from Positions" : "Approve in your wallet"}
+          </small>
+        </li>
+      )}
+    </ol>
+  );
+  const title =
+    o.status === "confirm"
+      ? "Confirm trade"
+      : o.status === "done"
+        ? "Order filled"
+        : o.status === "failed"
+          ? "Order failed"
+          : "Opening trade";
+  return (
+    <Modal title={title} id="oh" onClose={o.status === "running" ? undefined : close}>
+      {o.status === "confirm" && (
+        <>
+          <Metrics
+            big
+            commit={money(c.coll, 0)}
+            gain={sgn(c.net, 0)}
+            loss={`−${money(c.loss, 0)}`}
+            labels={["Commit", "At target", "At exit"]}
+          />
+          <div className="kv">
+            <span>Direction</span>
+            <span>
+              {c.g > 0 ? "Long" : "Short"} {o.sym}
+            </span>
+            <span>Entry</span>
+            <span>{c.entryMode === "dip" ? `At ${usd(c.entry)} (we wait)` : `Market ~${usd(c.entry)}`}</span>
+            {o.live && o.liveLevels ? (
+              <>
+                <span>Live price</span>
+                <span>{usd(o.liveLevels.price)}</span>
+                <span>Planned exit</span>
+                <span>{usd(o.liveLevels.stop)}</span>
+                <span>{c.targets.length > 1 ? "Targets" : "Target"}</span>
+                <span>{c.targets.map((t) => usd((t.p * o.liveLevels!.price) / c.entry)).join(" · ")}</span>
+              </>
+            ) : (
+              <>
+                <span>Planned exit</span>
+                <span>{usd(c.stop)}</span>
+                <span>{c.targets.length > 1 ? "Targets" : "Target"}</span>
+                <span>
+                  {c.targets.map((t) => usd(t.p)).join(" · ")}
+                  {c.targets.length > 1 && ` (${Math.round(c.targets[0]!.share * 100)}% each)`}
+                </span>
+              </>
+            )}
+            <span>Exposure</span>
+            <span>
+              {money(c.E, 0)} · {c.lev}×
+            </span>
+            <span>Est. costs to hold {fmtDur(c.tEnd)}</span>
+            <span>{money(c.fees + Math.max(0, c.carry))}</span>
+            {terms && (
+              <>
+                <span>
+                  easy.perp fee{" "}
+                  <span
+                    tabIndex={0}
+                    data-tip={`${(terms.feeBps / 100).toFixed(2)}% of your exposure, paid once when the trade opens. It funds the borrow cover below. If the trade doesn't fill, it comes back to you.`}
+                  >
+                    <Ti />
+                  </span>
+                </span>
+                <span>{money(terms.fee, 2)}</span>
+                <span>
+                  Borrow fee, first {terms.hours}h{" "}
+                  <span
+                    tabIndex={0}
+                    data-tip={`Jupiter's borrow fee for your first ${terms.hours} hours is paid back to your wallet in USDC${terms.capYearly != null ? `, up to ${Math.round(terms.capYearly * 100)}% a year (about ${money(terms.capDay ?? 0, 2)} for this trade)` : ""}. It arrives after ${terms.hours} hours, or when you close.`}
+                  >
+                    <Ti />
+                  </span>
+                </span>
+                <span className="g">Paid back</span>
+              </>
+            )}
+            <span>Venue</span>
+            <span>
+              {VENUE.label} {o.live ? "(live, mainnet)" : "(simulated)"}
+            </span>
+          </div>
+          <p className="fine" style={{ textAlign: "left", margin: 0 }}>
+            {o.live
+              ? "Real funds. Your drawing is kept in percent and placed at the live price. You'll approve two wallet requests: the trade, then its exit and target."
+              : `Planned exits may fill at a different price. The ${VENUE.carryLabel.toLowerCase()} fee can change.`}
+          </p>
+          <button type="button" className="btn pri" onClick={runOrder}>
+            {o.live
+              ? `Confirm live trade · ${money(c.coll, 0)} USDC${terms ? ` + ${money(terms.fee, 2)} fee` : ""}`
+              : "Confirm demo trade"}
+          </button>
+        </>
+      )}
+      {o.status === "running" && (
+        <>
+          {steps}
+          <button type="button" className="btn pri" disabled>
+            Working… please wait
+          </button>
+          <p className="fine">You can't submit twice. This order has ID {o.key}.</p>
+        </>
+      )}
+      {o.status === "failed" && (
+        <>
+          {steps}
+          <p style={{ margin: 0, fontWeight: 600 }}>
+            {o.live
+              ? (o.error ?? "The order didn't go through.")
+              : `The order didn't fill: the price moved past your slippage limit. Your ${money(c.coll)} is back in your trading balance.`}
+          </p>
+          <div className="row">
+            <button type="button" className="btn pri" style={{ flex: 1 }} onClick={retryOrder}>
+              Retry
+            </button>
+            <button type="button" className="btn" onClick={close}>
+              Edit trade
+            </button>
+          </div>
+        </>
+      )}
+      {o.status === "done" && (
+        <>
+          {steps}
+          <p style={{ margin: 0, fontWeight: 600 }}>
+            {c.g > 0 ? "Long" : "Short"} {o.sym} is open{o.live ? " on Jupiter" : ` at ${usd(o.fillPrice ?? c.entry)}`}.
+          </p>
+          <div className="row">
+            <button
+              type="button"
+              className="btn pri"
+              style={{ flex: 1 }}
+              onClick={() => actions.set({ order: null, tab: "positions" })}
+            >
+              View position
+            </button>
+            <button type="button" className="btn" onClick={close}>
+              Draw another
+            </button>
+          </div>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+function ReceiptModal() {
+  const id = useApp((s) => s.receiptId);
+  const r = useApp((s) => s.receipts.find((x) => x.id === id));
+  if (!r) return null;
+  const m = MARKETS[r.sym]!;
+  const usd = (v: number) => `$${px(v, m.dp)}`;
+  return (
+    <Modal
+      title={`Receipt · ${r.dir === "up" ? "Long" : "Short"} ${r.sym}`}
+      id="rh"
+      onClose={() => actions.set({ receiptId: null })}
+    >
+      <span className="state closed">
+        <i />
+        Position closed · {r.reasonLbl}
+      </span>
+      <Chart
+        id="rc-chart"
+        className="minichart"
+        style={{ height: 140, position: "relative", border: "var(--bw) solid var(--ink)", borderRadius: "var(--r-m)" }}
+        label="Your drawn path against what the price did"
+        opts={{
+          m: { price: r.entry, dp: m.dp },
+          hist: r.hist,
+          tMin: -2,
+          tMax: Math.max(6, r.path[r.path.length - 1]!.t + 0.5),
+          path: r.path,
+          faint: true,
+          actual: r.actual,
+          levels: false,
+          small: true,
+          room: 0.02,
+          base: r.base,
+          nowLabel: "Open",
+          mode: "pos",
+        }}
+      />
+      <div className="kv">
+        <span>Entry → exit</span>
+        <span>
+          {usd(r.entry)} → {usd(r.exit)}
+        </span>
+        <span>Exposure</span>
+        <span>{money(r.E, 0)}</span>
+      </div>
+      <div className="recon">
+        <div>
+          <span>Price movement result</span>
+          <b className={r.priceResult >= 0 ? "g" : "l"}>{sgn(r.priceResult)}</b>
+        </div>
+        <div>
+          <span>
+            Trading fees{" "}
+            <span className="muted mono" style={{ fontSize: 11 }}>
+              open {money(r.feeOpen)} + close {money(r.feeClose)}
+            </span>
+          </span>
+          <b className="l">−{money(r.fees)}</b>
+        </div>
+        <div>
+          <span>{VENUE.carryLabel} fee</span>
+          <b className={r.carry > 0 ? "l" : "g"}>
+            {r.carry > 0.005 ? "−" : r.carry < -0.005 ? "+" : ""}
+            {money(Math.abs(r.carry))}
+          </b>
+        </div>
+        <div className="net">
+          <span>Net result</span>
+          <b className={r.net >= 0 ? "g" : "l"}>{sgn(r.net)}</b>
+        </div>
+      </div>
+      <div className="kv">
+        <span>Collateral returned</span>
+        <span>{money(r.coll)}</span>
+        <span>Plus net result</span>
+        <span>{sgn(r.net)}</span>
+        <span className="tot">To trading balance</span>
+        <span className="tot">{money(r.returned)} USDC</span>
+      </div>
+    </Modal>
+  );
+}
+
+function Onboarding() {
+  const s = useApp();
+  const auth = useAuth();
+  const st = s.onb!;
+  const dots = (
+    <div className="onb-dots" aria-label={`Step ${st + 1} of 5`}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <i key={i} className={i <= st ? "on" : ""} />
+      ))}
+    </div>
+  );
+  const next = () => actions.set({ onb: st + 1 });
+  const steps: [string, React.ReactNode][] = [
+    [
+      "Sign in",
+      <>
+        <div className="onb-art">
+          <Icon n="pen" size={56} />
+        </div>
+        <p style={{ margin: 0 }}>Draw your trade on the chart. Get a perp position you can understand.</p>
+        <button
+          type="button"
+          className="btn pri"
+          onClick={account.google}
+          disabled={auth.phase === "oauth" || auth.phase === "loading"}
+        >
+          {auth.phase === "oauth" ? "Opening Google…" : "Continue with Google"}
+        </button>
+        {auth.phase === "error" && (
+          <p className="fine" style={{ color: "var(--loss)" }}>
+            {auth.error}
+          </p>
+        )}
+        <p className="fine">
+          {AUTH_MODE === "privy"
+            ? "Google signs you in. We never see your password. A Solana wallet is created for you and only you can sign with it."
+            : "Simulated sign-in. This build doesn't contact Google or ask for a password."}
+        </p>
+      </>,
+    ],
+    [
+      "Your wallet is ready",
+      <>
+        <div
+          className="onb-art"
+          style={{ flexDirection: "column", gap: 6, display: "flex", alignItems: "center", justifyContent: "center" }}
+        >
+          <span className="lbl">Solana wallet</span>
+          {AUTH_MODE === "privy" && !auth.wallet ? (
+            <span className="addr">{auth.phase === "error" ? "Wallet setup failed" : "Creating your wallet…"}</span>
+          ) : (
+            <span className="addr">{AUTH_MODE === "privy" ? auth.wallet : s.wallet.addr}</span>
+          )}
+        </div>
+        <div className="row">
+          <span className="chipi">
+            <Icon n="check" size={14} /> You own it
+          </span>
+          <span
+            className="chipi"
+            tabIndex={0}
+            data-tip="Sign in with the same Google account to recover it. Export the key from Account."
+          >
+            Recover with Google
+            <Ti />
+          </span>
+        </div>
+        <button type="button" className="btn pri" onClick={next} disabled={AUTH_MODE === "privy" && !auth.wallet}>
+          Next
+        </button>
+      </>,
+    ],
+    [
+      "Add demo funds",
+      <>
+        <div className="flow">
+          <span>Demo USDC</span>
+          <i />
+          <span>Wallet</span>
+          <i />
+          <span>Trading balance</span>
+        </div>
+        <div className="choice" style={{ gridTemplateColumns: "repeat(3,1fr)" }}>
+          {[250, 500, 1000].map((v) => (
+            <button type="button" key={v} className={s.onbFund === v ? "on" : ""} onClick={() => actions.set({ onbFund: v })}>
+              ${v}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="btn pri" onClick={account.addFunds}>
+          Add {money(s.onbFund, 0)} demo USDC
+        </button>
+        <p className="fine">Lands in your wallet, then moves to your trading balance. Withdraw any time in Account.</p>
+      </>,
+    ],
+    [
+      "Choose a risk budget",
+      <>
+        <p style={{ margin: 0 }}>The most you plan to lose on one trade if its exit triggers.</p>
+        <div className="choice">
+          {[10, 25, 50, 100].map((v) => (
+            <button type="button" key={v} className={s.budget === v ? "on" : ""} onClick={() => actions.set({ budget: v })}>
+              ${v}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="btn pri" onClick={next}>
+          Continue
+        </button>
+      </>,
+    ],
+    [
+      "Make your first trade",
+      <>
+        <div className="onb-art">
+          <svg viewBox="0 0 200 100" width="200" height="100" aria-hidden="true">
+            <path d="M10 70 L60 60 L90 72" fill="none" stroke="currentColor" strokeWidth="2" />
+            <line x1="90" x2="90" y1="10" y2="95" stroke="currentColor" strokeWidth="1.5" />
+            <path className="c-ghost" style={{ opacity: 0.6 }} d="M90 72 C110 90 130 80 150 50 S180 25 190 20" />
+          </svg>
+        </div>
+        <p style={{ margin: 0 }}>
+          Drag from <b>Now</b> into the shaded area. The trade preview fills in as you draw.
+        </p>
+        <button type="button" className="btn pri" onClick={account.finishOnboarding}>
+          <Icon n="pen" /> Start drawing
+        </button>
+      </>,
+    ],
+  ];
+  const [t, b] = steps[st]!;
+  return (
+    <Modal title={t} id="onh" head={dots} onClose={() => actions.set({ onb: null, pendingTrade: false })}>
+      {b}
+    </Modal>
+  );
+}

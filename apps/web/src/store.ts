@@ -1,0 +1,887 @@
+/* App state and the simulated trading engine (SimClient). Every number comes from @easyperp/core.
+   Live trading (Phase 5) will replace the order/position engine behind the same actions. */
+import {
+  calc,
+  carryRate,
+  clock,
+  cosI,
+  type EntryMode,
+  type ExitMode,
+  type ExitReason,
+  isTrade,
+  JUPITER,
+  MARKETS,
+  makeActual,
+  money,
+  type OptionPatch,
+  type PracticeOutcome,
+  type Pt,
+  practiceOutcome,
+  SCENARIOS,
+  type Settlement,
+  settle,
+  sgn,
+  type Trade,
+  type TradeInput,
+  typicalMove,
+} from "@easyperp/core";
+import { create } from "zustand";
+import { AUTH_MODE, useAuth } from "./auth/store";
+import { clamp, setEnd } from "./lib/chart";
+
+export const VENUE = JUPITER;
+export const GUEST_BAL = 500;
+export const ORDER_STEPS = ["Moving funds", "Submitting order", "Waiting to fill", "Position open"] as const;
+
+export type Tab = "trade" | "positions" | "crowd" | "practice" | "account" | "earn";
+/** Which product the app shows: perps trading, or Earn (stake USDC in the funding vault). */
+export type Product = "trade" | "earn";
+/** Time ranges to the right of Now, in hours: 15m, 1h, 4h, 1d. */
+export const SPANS = [0.25, 1, 4, 24] as const;
+export type Span = (typeof SPANS)[number];
+export const SPAN_LABEL: Record<Span, string> = { 0.25: "15m", 1: "1h", 4: "4h", 24: "1d" };
+/** How much history to show for each range (hours). */
+export const SPAN_PAST: Record<Span, number> = { 0.25: 1, 1: 4, 4: 12, 24: 48 };
+/** Candle size (seconds) used for each time range. */
+export const SPAN_G: Record<Span, number> = { 0.25: 60, 1: 300, 4: 900, 24: 3600 };
+export type Device = "auto" | "phone" | "phone360";
+type Undo = { path: Pt[]; entryMode: EntryMode; exitMode: ExitMode; stopPrice: number | null; targets: number[]; lev?: number };
+
+export interface Position {
+  id: number;
+  sym: string;
+  dir: "up" | "down";
+  g: 1 | -1;
+  entryPrice: number;
+  E: number;
+  coll: number;
+  lev: number;
+  stop: number;
+  target: number;
+  liq: number;
+  tEnd: number;
+  timed: boolean;
+  path: Pt[];
+  hist: Pt[];
+  feeOpen: number;
+  carryPaid: number;
+  carryN: number;
+  rate: number;
+  /** Targets in order; each closes its share when reached. */
+  targets: { p: number; share: number; hit: boolean }[];
+  tNow: number;
+  tick: number;
+  state: "open" | "exit";
+  base: number;
+  actual: Pt[];
+}
+
+export interface Receipt extends Settlement {
+  id: number;
+  sym: string;
+  dir: "up" | "down";
+  entry: number;
+  E: number;
+  path: Pt[];
+  actual: Pt[];
+  hist: Pt[];
+  stop: number;
+  target: number;
+  reasonLbl: string;
+  closedClock: string;
+  base: number;
+}
+
+export interface Order {
+  status: "confirm" | "running" | "failed" | "done";
+  c: Trade;
+  sym: string;
+  path: Pt[];
+  key: string;
+  step: number;
+  failAt?: number;
+  fillPrice?: number;
+  /** Live (Jupiter mainnet) order fields. */
+  live?: boolean;
+  liveLevels?: { price: number; stop: number; target: number; liq: number };
+  orderId?: string;
+  positionId?: string;
+  note?: string;
+  error?: string;
+  protect?: "pending" | "ok" | "failed";
+}
+
+export interface Prac {
+  i: number;
+  path: Pt[];
+  undo: Pt[][];
+  entryMode: EntryMode;
+  exitMode: ExitMode;
+  reveal: number;
+  phase: "draw" | "reveal" | "done";
+  streak: number;
+  best: number;
+  played: number;
+  result: { o: PracticeOutcome; dirRight: boolean; targetHit: boolean } | null;
+}
+
+export interface Toast {
+  text: string;
+  receiptId?: number;
+}
+
+export interface State {
+  mode: "dark" | "light";
+  device: Device;
+  tab: Tab;
+  product: Product;
+  user: { name: string } | null;
+  wallet: { addr: string; usdc: number };
+  trading: number;
+  budget: number;
+  lev: number;
+  timed: boolean;
+  mkt: string;
+  input: "draw" | "updown";
+  path: Pt[];
+  undo: Undo[];
+  entryMode: EntryMode;
+  exitMode: ExitMode;
+  dir: "up" | "down";
+  horizon: number;
+  /** Time range to the right of Now (hours). */
+  span: Span;
+  /** Price history drawn as a line or candlesticks. */
+  chartStyle: "line" | "candle";
+  /** Planned exit moved by the user (null = suggested exit). */
+  stopPrice: number | null;
+  /** Extra targets added by the user (prices); the drawing's end is always the last target. */
+  targets: number[];
+  conf: number;
+  tool: "draw" | "move";
+  sheetOpen: boolean;
+  sigOpen: boolean;
+  quick: boolean;
+  menu: "mkt" | null;
+  positions: Position[];
+  receipts: Receipt[];
+  order: Order | null;
+  receiptId: number | null;
+  onb: number | null;
+  onbFund: number;
+  pendingTrade: boolean;
+  failNext: boolean;
+  /** sim = demo engine; live = real orders on Jupiter Perps (needs Privy sign-in). */
+  venueMode: "sim" | "live";
+  /** Bumped on every live price tick so screens re-render. */
+  mktVer: number;
+  /** live = real prices and history; sim = built-in demo market data. */
+  priceSource: "sim" | "live" | "loading";
+  toast: Toast | null;
+  prac: Prac;
+}
+
+const store = {
+  get(k: string) {
+    try {
+      return localStorage.getItem(`ep.${k}`);
+    } catch {
+      return null;
+    }
+  },
+  set(k: string, v: string) {
+    try {
+      localStorage.setItem(`ep.${k}`, v);
+    } catch {}
+  },
+};
+
+const initialPrac = (): Prac => ({
+  i: 0,
+  path: [],
+  undo: [],
+  entryMode: "now",
+  exitMode: "tight",
+  reveal: 0,
+  phase: "draw",
+  streak: 0,
+  best: 0,
+  played: 0,
+  result: null,
+});
+
+export const useApp = create<State>(() => ({
+  mode: store.get("mode") === "light" ? "light" : "dark",
+  device: "auto",
+  tab: "trade",
+  product: "trade",
+  user: null,
+  wallet: { addr: "7xKp9wQe…R2mf3fQa", usdc: 0 },
+  trading: 0,
+  budget: 50,
+  lev: 5,
+  timed: false,
+  mkt: "SOL",
+  input: "draw",
+  path: [],
+  undo: [],
+  entryMode: "now",
+  exitMode: "tight",
+  dir: "up",
+  horizon: 4,
+  span: 4,
+  chartStyle: store.get("chartStyle") === "candle" ? "candle" : "line",
+  stopPrice: null,
+  targets: [],
+  conf: 70,
+  tool: "draw",
+  sheetOpen: false,
+  sigOpen: false,
+  quick: false,
+  menu: null,
+  positions: [],
+  receipts: [],
+  order: null,
+  receiptId: null,
+  onb: null,
+  onbFund: 500,
+  pendingTrade: false,
+  failNext: false,
+  venueMode: "sim",
+  mktVer: 0,
+  priceSource: "loading",
+  toast: null,
+  prac: initialPrac(),
+}));
+
+const get = useApp.getState;
+const set = useApp.setState;
+const setPrac = (p: Partial<Prac>) => set((s) => ({ prac: { ...s.prac, ...p } }));
+
+/* ---------- derived ---------- */
+export const mkt = (s: State = get()) => MARKETS[s.mkt]!;
+export const bal = (s: State = get()) =>
+  s.user ? s.trading + (s.order && s.order.status === "running" ? s.order.c.coll : 0) : GUEST_BAL;
+export function tradeInput(s: State = get()): TradeInput {
+  return {
+    m: mkt(s),
+    venue: VENUE,
+    mode: s.input,
+    path: s.path,
+    dir: s.dir,
+    horizon: s.horizon,
+    conf: s.conf,
+    budget: s.budget,
+    entryMode: s.entryMode,
+    exitMode: s.exitMode,
+    lev: s.lev,
+    balance: bal(s),
+    stopPrice: s.stopPrice,
+    targets: s.targets,
+  };
+}
+export const scn = (s: State = get()) => SCENARIOS[s.prac.i]!;
+export function pracInput(s: State = get()): TradeInput {
+  const p = s.prac;
+  return {
+    m: scn(s),
+    venue: VENUE,
+    mode: "draw",
+    path: p.path,
+    budget: 50,
+    entryMode: p.entryMode,
+    exitMode: p.exitMode,
+    lev: 5,
+    balance: 1000,
+  };
+}
+
+/* ---------- toast ---------- */
+let toastT: ReturnType<typeof setTimeout> | undefined;
+export function toast(text: string, ms = 3200, receiptId?: number) {
+  set({ toast: { text, receiptId } });
+  clearTimeout(toastT);
+  toastT = setTimeout(() => set({ toast: null }), ms);
+}
+
+/* ---------- trade drafting ---------- */
+const snap = (s: State): Undo => ({
+  path: s.path,
+  entryMode: s.entryMode,
+  exitMode: s.exitMode,
+  stopPrice: s.stopPrice,
+  targets: s.targets,
+  lev: s.lev,
+});
+/** A new drawing starts from the suggested exit and a single target. */
+const FRESH = { entryMode: "now" as EntryMode, exitMode: "tight" as ExitMode, stopPrice: null, targets: [] as number[] };
+export const actions = {
+  setTab(tab: Tab) {
+    set({ tab, menu: null, sheetOpen: false });
+  },
+  /** Trade ⇄ Earn switch. Account is shared; other tabs belong to one product. */
+  setProduct(product: Product) {
+    const tab = get().tab;
+    set({
+      product,
+      menu: null,
+      sheetOpen: false,
+      tab: tab === "account" ? "account" : product === "earn" ? "earn" : "trade",
+    });
+  },
+  setChartStyle(chartStyle: "line" | "candle") {
+    store.set("chartStyle", chartStyle);
+    set({ chartStyle });
+  },
+  setMode(mode: "dark" | "light") {
+    store.set("mode", mode);
+    set({ mode });
+  },
+  toggleMode() {
+    actions.setMode(get().mode === "dark" ? "light" : "dark");
+  },
+  toggleDevice() {
+    set((s) => ({ device: s.device === "auto" ? "phone" : "auto" }));
+  },
+  setMarket(sym: string) {
+    set({ mkt: sym, menu: null, path: [], undo: [], ...FRESH });
+  },
+  /** Before a drawing change: remember the current path for undo. */
+  pushUndo() {
+    set((s) => ({ undo: [...s.undo, snap(s)] }));
+  },
+  commitPath(path: Pt[], fresh: boolean) {
+    set(fresh ? { path, ...FRESH } : { path });
+  },
+  undo() {
+    const s = get();
+    const u = s.undo[s.undo.length - 1];
+    if (u) set({ ...u, lev: u.lev ?? s.lev, undo: s.undo.slice(0, -1) });
+  },
+  clear() {
+    set((s) => (s.path.length ? { undo: [...s.undo, snap(s)], path: [], sheetOpen: false, ...FRESH } : { sheetOpen: false }));
+  },
+  sample() {
+    const P = mkt().price;
+    const A: [number, number][] = [
+      [0, 1],
+      [0.5, 0.988],
+      [1.25, 0.9715],
+      [2, 0.99],
+      [3, 1.0366],
+      [4, 1.0772],
+    ];
+    const path: Pt[] = [];
+    // Same shape at any range: time scaled to the range, size scaled like a typical move (√time).
+    const span = get().span;
+    const k = Math.sqrt(span / 4);
+    for (let t = 0; t <= 4.001; t += 0.25) path.push({ t: +((t * span) / 4).toFixed(4), p: P * (1 + (cosI(A, t) - 1) * k) });
+    set((s) => ({ undo: [...s.undo, snap(s)], path, input: "draw", ...FRESH }));
+  },
+  // The dip fixes pick the exit for you, so they replace a manually moved exit.
+  setEntry(v: EntryMode) {
+    set(v === "dip" ? { entryMode: "dip", exitMode: "tight", stopPrice: null } : { entryMode: v });
+  },
+  setExitWide() {
+    set({ exitMode: "wide", entryMode: "now", stopPrice: null });
+  },
+  keep() {
+    set({ entryMode: "now", exitMode: "tight", stopPrice: null });
+  },
+  /** Apply a coach option (one change to the current setup). Undo brings the previous setup back. */
+  applyOption(patch: OptionPatch, title: string) {
+    set((s) => ({ undo: [...s.undo, snap(s)], ...patch }));
+    toast(`${title} applied. Undo to go back.`);
+  },
+  /** Move the planned exit or a target (index into the trade's targets; the last one is the drawing's end). */
+  setLevel(which: "exit" | number, price: number) {
+    const s = get();
+    if (which === "exit") return set({ stopPrice: price });
+    const c = calc(tradeInput(s));
+    if (!isTrade(c)) return;
+    const extras = c.targets.slice(0, -1).map((t) => t.p);
+    if (which >= extras.length) {
+      if (s.input !== "draw" || s.path.length < 2) return;
+      const e = s.path[s.path.length - 1]!;
+      return set({ path: setEnd(s.path, e.t, price, mkt(s).price) });
+    }
+    extras[which] = price;
+    set({ targets: extras });
+  },
+  /** Exit −/+: +1 moves it further from entry (more room, smaller position), −1 closer. */
+  nudgeExit(d: number) {
+    const s = get();
+    const c = calc(tradeInput(s));
+    if (!isTrade(c)) return;
+    const step = Math.max(0.0005, typicalMove(mkt(s).vol4h, c.tEnd) * 0.1);
+    set({ undo: [...s.undo, snap(s)], stopPrice: c.stop * (1 - c.g * d * step) });
+  },
+  resetExit() {
+    set((s) => ({ undo: [...s.undo, snap(s)], stopPrice: null }));
+  },
+  /** Add a target in the biggest gap between entry and the existing targets (up to 4 targets). */
+  addTarget() {
+    const s = get();
+    const c = calc(tradeInput(s));
+    if (!isTrade(c)) return;
+    if (c.targets.length >= 4) return toast("Up to 4 targets");
+    const pts = [c.entry, ...c.targets.map((t) => t.p)];
+    let gi = 0;
+    for (let i = 1; i < pts.length - 1; i++) if (Math.abs(pts[i + 1]! - pts[i]!) > Math.abs(pts[gi + 1]! - pts[gi]!)) gi = i;
+    const mid = (pts[gi]! + pts[gi + 1]!) / 2;
+    set({ undo: [...s.undo, snap(s)], targets: [...c.targets.slice(0, -1).map((t) => t.p), mid] });
+  },
+  removeTarget(i: number) {
+    const s = get();
+    const c = calc(tradeInput(s));
+    if (!isTrade(c)) return;
+    set({
+      undo: [...s.undo, snap(s)],
+      targets: c.targets
+        .slice(0, -1)
+        .map((t) => t.p)
+        .filter((_p, j) => j !== i),
+    });
+  },
+  nudgeTarget(d: number) {
+    const s = get();
+    if (s.input !== "draw" || s.path.length < 2) return toast("In quick pick the target follows your direction and time");
+    const e = s.path[s.path.length - 1]!,
+      m = mkt(s);
+    set({ undo: [...s.undo, snap(s)], path: setEnd(s.path, e.t, e.p + d * m.price * 0.005, m.price) });
+  },
+  nudgeTime(d: number) {
+    const s = get();
+    if (s.input === "draw" && s.path.length > 1) {
+      const e = s.path[s.path.length - 1]!;
+      const step = s.span / 8;
+      set({ undo: [...s.undo, snap(s)], path: setEnd(s.path, clamp(e.t + d * step, step, s.span), e.p, mkt(s).price) });
+    } else {
+      const i = clamp(SPANS.indexOf(s.horizon as Span) + d, 0, SPANS.length - 1);
+      set({ horizon: SPANS[i]!, span: SPANS[i]! });
+    }
+  },
+  /** Time range to the right of Now. Keeps the drawing if it still fits, otherwise clears it (undo restores). */
+  setSpan(span: Span) {
+    const s = get();
+    const end = s.path[s.path.length - 1]?.t ?? 0;
+    const keep = end <= span + 1e-6 && end >= span * 0.05;
+    set(keep || !s.path.length ? { span } : { span, undo: [...s.undo, snap(s)], path: [], sheetOpen: false, ...FRESH });
+    if (!keep && s.path.length) toast("Range changed, so the drawing was cleared. Undo brings it back.");
+  },
+  nudgeBudget(d: number) {
+    const bs = [10, 25, 50, 75, 100, 150, 200];
+    const i = bs.indexOf(get().budget);
+    set({ budget: bs[clamp((i < 0 ? 2 : i) + d, 0, bs.length - 1)]! });
+  },
+  set(p: Partial<State>) {
+    set(p);
+  },
+};
+
+/* ---------- orders (simulated venue) ---------- */
+const newKey = () => `EP-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+let posSeq = 1;
+
+export function startOrder() {
+  const s = get();
+  const c = calc(tradeInput(s));
+  if (!isTrade(c)) return;
+  if (!s.user) return set({ onb: 0, pendingTrade: true });
+  if (c.belowMin)
+    return toast(`Collateral must be at least ${money(VENUE.minCollateral, 0)} on ${VENUE.label}. Raise the risk budget.`);
+  if (s.venueMode === "live") return startLiveOrder(c, s);
+  if (c.coll > s.trading) return toast("Not enough trading balance. Lower the risk budget or move funds in Account.");
+  set({ order: { status: "confirm", c, sym: s.mkt, path: s.path.slice(), key: newKey(), step: 0 } });
+}
+
+async function startLiveOrder(c: Trade, s: State) {
+  const bal = useAuth.getState().balances;
+  if (bal && bal.usdc < c.coll)
+    return toast(`Your wallet has ${money(bal.usdc)} USDC; this trade needs ${money(c.coll)}. Deposit in Account.`);
+  try {
+    const { livePrices, scaleToLive } = await import("./lib/live");
+    const px = (await livePrices())[s.mkt];
+    if (!px) return toast("No live price right now. Try again in a moment.");
+    const o: Order = { status: "confirm", c, sym: s.mkt, path: s.path.slice(), key: newKey(), step: 0, live: true };
+    set({ order: { ...o, liveLevels: scaleToLive(o, px) } });
+  } catch (e) {
+    toast(`Couldn't reach the server: ${(e as Error).message}`);
+  }
+}
+
+const patchOrder = (o: Order, p: Partial<Order>) => {
+  if (get().order?.key !== o.key) return null;
+  const n = { ...get().order!, ...p };
+  set({ order: n });
+  return n;
+};
+
+export function runOrder() {
+  const o = get().order;
+  if (!o || o.status === "running" || o.status === "done") return; // duplicate guard
+  if (o.live) {
+    set({ order: { ...o, status: "running", step: 0 } });
+    import("./lib/live").then((m) => m.runLive({ ...o, status: "running" }));
+    return;
+  }
+  const willFail = get().failNext;
+  set((s) => ({ order: { ...o, status: "running", step: 0 }, trading: s.trading - o.c.coll, failNext: false }));
+  const advance = () => {
+    const cur = get().order;
+    if (!cur || cur.key !== o.key) return;
+    if (willFail && cur.step === 2) {
+      set((s) => ({ order: { ...cur, status: "failed", failAt: 2 }, trading: s.trading + cur.c.coll }));
+      return;
+    }
+    const step = cur.step + 1;
+    if (step >= 3) {
+      const done = patchOrder(cur, { status: "done", step: 4, fillPrice: cur.c.entry })!;
+      openPosition(done);
+      return;
+    }
+    patchOrder(cur, { step });
+    setTimeout(advance, step === 2 && cur.c.entryMode === "dip" ? 1800 : 900);
+  };
+  setTimeout(advance, 900);
+}
+
+export function retryOrder() {
+  const o = get().order;
+  if (!o) return;
+  set({ order: { ...o, status: "confirm", key: newKey(), error: undefined, failAt: undefined } });
+  runOrder();
+}
+
+export function openPosition(o: Order) {
+  const c = o.c,
+    m = MARKETS[o.sym]!,
+    id = posSeq++;
+  const entry = c.entry,
+    shift = entry - m.price;
+  const src = o.path.length ? o.path : c.path;
+  const path = src.map((q) => ({ t: q.t, p: q.p + shift }));
+  const hist = m.hist.filter((h) => h.t >= -2.2).map((h) => ({ t: h.t, p: h.p + shift }));
+  const p: Position = {
+    id,
+    sym: o.sym,
+    dir: c.dir,
+    g: c.g,
+    entryPrice: entry,
+    E: c.E,
+    coll: c.coll,
+    lev: c.lev,
+    stop: c.stop,
+    target: c.target,
+    liq: c.liq,
+    tEnd: c.tEnd,
+    timed: get().timed,
+    path,
+    hist,
+    feeOpen: c.feeOpen,
+    carryPaid: 0,
+    carryN: 0,
+    rate: carryRate(m, c.g, VENUE),
+    targets: c.targets.map((t) => ({ ...t, hit: false })),
+    tNow: 0,
+    tick: 0,
+    state: "open",
+    base: 14 * 60 + 32,
+    actual: makeActual(entry, path, 1000 + id * 37),
+  };
+  set((s) => ({ positions: [...s.positions, p], path: [], undo: [], ...FRESH, sheetOpen: false }));
+  return p;
+}
+
+const REASON: Record<ExitReason, string> = {
+  exit: "Planned exit",
+  target: "Target reached",
+  manual: "You closed it",
+  time: "Time exit",
+  liq: "Forced close",
+};
+
+function makeReceipt(p: Position, exitP: number, reason: ExitReason): Receipt {
+  const r = settle(
+    {
+      g: p.g,
+      E: p.E,
+      entryPrice: p.entryPrice,
+      coll: p.coll,
+      feeOpen: p.feeOpen,
+      carryPaid: p.carryPaid,
+      // Targets already reached closed their share earlier (the last one, if reached, is the final close).
+      partials: p.targets.filter((t, i) => t.hit && !(reason === "target" && i === p.targets.length - 1)),
+    },
+    exitP,
+    reason,
+    VENUE,
+  );
+  return {
+    ...r,
+    id: p.id,
+    sym: p.sym,
+    dir: p.dir,
+    entry: p.entryPrice,
+    E: p.E,
+    path: p.path,
+    actual: p.actual.slice(0, p.tick + 1),
+    hist: p.hist,
+    stop: p.stop,
+    target: p.target,
+    reasonLbl: REASON[reason],
+    closedClock: clock(p.tNow, p.base),
+    base: p.base,
+  };
+}
+
+export function closePos(id: number, reason: ExitReason) {
+  const p = get().positions.find((x) => x.id === id);
+  if (!p || p.state !== "open") return;
+  set((s) => ({ positions: s.positions.map((x) => (x.id === id ? { ...x, state: "exit" } : x)) }));
+  setTimeout(() => {
+    const cur = get().positions.find((x) => x.id === id);
+    if (!cur) return;
+    const exitP = reason === "exit" ? cur.stop : reason === "target" ? cur.target : cur.actual[cur.tick]!.p;
+    const r = makeReceipt(cur, exitP, reason);
+    set((s) => ({
+      receipts: [...s.receipts, r],
+      trading: s.trading + r.returned,
+      positions: s.positions.filter((x) => x.id !== id),
+    }));
+    toast(`${cur.sym} trade closed · ${sgn(r.net)}`, 5000, r.id);
+  }, 1100);
+}
+
+/** Demo clock: 1 real second ≈ 3 market minutes (×180). */
+let last = performance.now();
+setInterval(() => {
+  const now = performance.now(),
+    dt = (now - last) / 1000;
+  last = now;
+  const s = get();
+  if (!s.positions.some((p) => p.state === "open")) return;
+  const closes: [number, ExitReason][] = [];
+  const positions = s.positions.map((p) => {
+    if (p.state !== "open") return p;
+    const prevH = Math.floor(p.tNow);
+    const tNow = Math.min(7.9, p.tNow + dt * 0.05);
+    const tick = Math.min(p.actual.length - 1, Math.floor(tNow * 30));
+    let { carryPaid, carryN } = p;
+    const open = 1 - p.targets.reduce((a, t) => a + (t.hit ? t.share : 0), 0);
+    if (Math.floor(tNow) > prevH) {
+      carryPaid += p.E * open * p.rate; // borrow only on the part still open
+      carryN++;
+    }
+    const q = p.actual[tick]!.p;
+    // Each target reached closes its share.
+    const targets = p.targets.map((t) => (!t.hit && p.g * (q - t.p) >= 0 ? { ...t, hit: true } : t));
+    const newHits = targets.filter((t, i) => t.hit && !p.targets[i]!.hit).length;
+    if (p.g * (q - p.stop) <= 0) closes.push([p.id, "exit"]);
+    else if (targets.every((t) => t.hit)) closes.push([p.id, "target"]);
+    else if (p.timed && tNow >= p.tEnd) closes.push([p.id, "time"]);
+    else if (newHits) toast(`${p.sym}: target reached, ${Math.round(newHits * targets[0]!.share * 100)}% closed`);
+    return { ...p, tNow, tick, carryPaid, carryN, targets };
+  });
+  set({ positions });
+  for (const [id, r] of closes) closePos(id, r);
+}, 250);
+
+/* ---------- onboarding & account (simulated) ---------- */
+export const account = {
+  signIn() {
+    set({ onb: 0 });
+  },
+  /** Google sign-in: Privy when configured (redirects to Google and back), otherwise simulated. */
+  google() {
+    if (AUTH_MODE === "privy") {
+      useAuth
+        .getState()
+        .api?.signIn()
+        .catch((e) => toast(`Sign-in failed: ${(e as Error).message}`));
+      return;
+    }
+    set({ user: { name: "Demo trader" }, onb: 1 });
+  },
+  async signOut() {
+    if (AUTH_MODE === "privy") await useAuth.getState().api?.signOut();
+    account.reset("Signed out");
+  },
+  /** Demo trading funds (trades stay simulated until live trading ships). */
+  demoFunds(amt = 100) {
+    set((s) => ({ trading: s.trading + amt }));
+    toast(`${money(amt, 0)} demo funds added to your trading balance`);
+  },
+  addFunds() {
+    const amt = get().onbFund;
+    set((s) => ({ wallet: { ...s.wallet, usdc: s.wallet.usdc + amt } }));
+    setTimeout(() => {
+      set((s) => ({ wallet: { ...s.wallet, usdc: s.wallet.usdc - amt }, trading: s.trading + amt, onb: 3 }));
+      toast(`${money(amt, 0)} demo USDC moved to your trading balance`);
+    }, 700);
+  },
+  finishOnboarding() {
+    const pending = get().pendingTrade && get().path.length > 0;
+    const earning = get().product === "earn";
+    set({ onb: null, ...(earning ? {} : { tab: "trade" as Tab }), tool: "draw", input: "draw", pendingTrade: false });
+    if (pending) startOrder();
+  },
+  move(from: "wallet" | "trading") {
+    const s = get();
+    if (from === "wallet") {
+      const amt = Math.min(100, Math.floor(s.wallet.usdc));
+      set({ wallet: { ...s.wallet, usdc: s.wallet.usdc - amt }, trading: s.trading + amt });
+    } else {
+      const amt = Math.min(100, Math.floor(s.trading));
+      set({ wallet: { ...s.wallet, usdc: s.wallet.usdc + amt }, trading: s.trading - amt });
+    }
+  },
+  deposit() {
+    set((s) => ({ wallet: { ...s.wallet, usdc: s.wallet.usdc + 100 } }));
+    toast("$100 demo USDC added to your wallet");
+  },
+  withdraw() {
+    const amt = Math.min(100, get().wallet.usdc);
+    set((s) => ({ wallet: { ...s.wallet, usdc: s.wallet.usdc - amt } }));
+    toast(`${money(amt, 0)} sent out of the demo wallet`);
+  },
+  reset(msg: string) {
+    set({
+      user: null,
+      trading: 0,
+      wallet: { ...get().wallet, usdc: 0 },
+      positions: [],
+      receipts: [],
+      path: [],
+      undo: [],
+      tab: "trade",
+    });
+    toast(msg);
+  },
+};
+
+/* ---------- practice ---------- */
+export const practice = {
+  pushUndo() {
+    setPrac({ undo: [...get().prac.undo, get().prac.path] });
+  },
+  commit(path: Pt[], fresh: boolean) {
+    setPrac(fresh ? { path, entryMode: "now", exitMode: "tight" } : { path });
+  },
+  undo() {
+    const u = get().prac.undo;
+    if (u.length) setPrac({ path: u[u.length - 1]!, undo: u.slice(0, -1) });
+  },
+  clear() {
+    const p = get().prac;
+    setPrac({ undo: [...p.undo, p.path], path: [] });
+  },
+  setVariant(v: "dip" | "wide" | "keep") {
+    setPrac(
+      v === "dip"
+        ? { entryMode: "dip", exitMode: "tight" }
+        : v === "wide"
+          ? { exitMode: "wide", entryMode: "now" }
+          : { entryMode: "now", exitMode: "tight" },
+    );
+  },
+  scenario(i: number) {
+    setPrac({ i, path: [], undo: [], phase: "draw", reveal: 0, result: null });
+  },
+  next() {
+    practice.scenario((get().prac.i + 1) % SCENARIOS.length);
+  },
+  redraw() {
+    setPrac({ phase: "draw", reveal: 0, path: [], result: null });
+  },
+  replay(v: "dip" | "wide" | "keep") {
+    practice.setVariant(v);
+    practice.reveal();
+  },
+  reveal() {
+    const c = calc(pracInput());
+    if (!isTrade(c)) return;
+    const s = scn();
+    setPrac({ phase: "reveal", reveal: 0 });
+    const o = practiceOutcome(c, s, VENUE),
+      end = s.actual[s.actual.length - 1]!;
+    const finish = () => {
+      const pr = get().prac;
+      const dirRight = c.g * (end.p - s.price) > 0;
+      const targetHit = s.actual.some((q) => c.g * (q.p - c.target) >= 0);
+      const streak = o.net > 0 ? pr.streak + 1 : 0;
+      setPrac({
+        phase: "done",
+        reveal: 6,
+        played: pr.played + 1,
+        streak,
+        best: Math.max(pr.best, streak),
+        result: { o, dirRight, targetHit },
+      });
+    };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
+    const t0 = performance.now();
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / 2600);
+      setPrac({ reveal: 6 * k });
+      if (k < 1) requestAnimationFrame(step);
+      else finish();
+    };
+    requestAnimationFrame(step);
+  },
+};
+
+/* ---------- QA hook: #shot=light,phone,signed,drawn,order,filling,pos,receipt,prac,pracdone,onb2,quick,sheet,updown ---------- */
+export function applyShot(list: string[]) {
+  const has = (k: string) => list.includes(k);
+  if (has("light")) set({ mode: "light" });
+  if (has("phone")) set({ device: "phone" });
+  if (has("phone360")) set({ device: "phone360" });
+  if (["signed", "pos", "receipt", "order", "filling"].some(has)) set({ user: { name: "Demo trader" }, trading: 500 });
+  if (["drawn", "order", "filling", "pos", "receipt"].some(has)) actions.sample();
+  if (has("wide")) set({ exitMode: "wide" });
+  if (has("sigs")) set({ sigOpen: true });
+  if (has("updown")) set({ input: "updown" });
+  if (has("sheet")) set({ sheetOpen: true });
+  if (has("quick")) set({ quick: true });
+  if (has("order")) startOrder();
+  if (has("filling")) {
+    startOrder();
+    const o = get().order!;
+    set((s) => ({ order: { ...o, status: "running", step: 2 }, trading: s.trading - o.c.coll }));
+  }
+  if (has("pos") || has("receipt")) {
+    startOrder();
+    const o = get().order!;
+    set((s) => ({ trading: s.trading - o.c.coll, order: null }));
+    const p = openPosition({ ...o, status: "done", fillPrice: o.c.entry });
+    const upd = { ...p, tNow: 1.6, tick: 48, carryPaid: p.E * p.rate, carryN: 1 };
+    set({ positions: [upd], tab: "positions" });
+    if (has("receipt")) {
+      const q = { ...upd, tNow: 2.1, tick: 63 };
+      const r = makeReceipt(q, q.actual[q.tick]!.p, "manual");
+      set((s) => ({ receipts: [r], trading: s.trading + r.returned, positions: [], receiptId: r.id }));
+    }
+  }
+  if (has("prac") || has("pracdone")) {
+    const s = SCENARIOS[0]!,
+      P = s.price,
+      A: [number, number][] = [
+        [0, 1],
+        [0.6, 0.99],
+        [1.4, 0.975],
+        [2.4, 1.0],
+        [4, 1.06],
+      ];
+    const path: Pt[] = [];
+    for (let t = 0; t <= 4.001; t += 0.25) path.push({ t, p: P * cosI(A, t) });
+    set({ tab: "practice" });
+    setPrac({ path });
+    if (has("pracdone")) practice.reveal();
+  }
+  const ob = list.find((k) => /^onb\d$/.test(k));
+  if (ob) {
+    const n = +ob.slice(3);
+    set({ onb: n, ...(n > 0 ? { user: { name: "Demo trader" } } : {}) });
+  }
+}

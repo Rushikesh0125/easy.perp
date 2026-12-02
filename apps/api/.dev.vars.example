@@ -1,0 +1,29 @@
+# Copy to .dev.vars (git-ignored) and fill in. Never commit real values.
+
+# Privy: app id + the verification key from Dashboard → Configuration → App settings (PEM, ES256).
+# Put the PEM on one line with literal \n between lines.
+PRIVY_APP_ID=
+PRIVY_VERIFICATION_KEY=
+# App secret (Dashboard → App settings). REQUIRED to register wallets: the server asks Privy which embedded
+# wallet belongs to the signed-in user before binding it.
+PRIVY_APP_SECRET=
+
+# Private Solana RPC (Helius/Triton). REQUIRED: the public mainnet RPC returns 403 to Worker requests.
+RPC_URL=
+
+# Fee payer for sponsored transactions: the JSON byte array from `solana-keygen new -o fee-payer.json`.
+# Use a dedicated wallet holding only a little SOL. Leave empty to turn sponsorship off.
+FEE_PAYER_KEY=
+SPONSOR_HOURLY_LIMIT=30
+# Whole-app cap per 24 hours: the most fee-payer spend a swarm of new accounts can cause.
+SPONSOR_DAILY_LIMIT=2000
+
+# Funding vault (onchain/): "1" adds the app fee to opens, the coverage checkpoint to closes, and runs the crank.
+# Leave off until the program is deployed and initialized (see onchain/README.md).
+# VAULT_ENABLED=1
+
+# AI explanations. Without a key the app uses rule-based signals.
+ANTHROPIC_API_KEY=
+# AI_MODEL=claude-opus-5-5
+# AI_GATEWAY_URL=https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/anthropic
+# AI_HOURLY_LIMIT=60

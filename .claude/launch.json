@@ -1,0 +1,118 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "R:/Projects/easy.perp/apps/web",
+        "exec",
+        "vite",
+        "--port",
+        "5173",
+        "--host",
+        "127.0.0.1",
+        "--strictPort"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "web-alt",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "R:/Projects/easy.perp/apps/web",
+        "exec",
+        "vite",
+        "--port",
+        "5174",
+        "--host",
+        "127.0.0.1",
+        "--strictPort"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "api",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "R:/Projects/easy.perp/apps/api",
+        "exec",
+        "wrangler",
+        "dev",
+        "--port",
+        "8787",
+        "--ip",
+        "127.0.0.1"
+      ],
+      "port": 8787
+    },
+    {
+      "name": "surfpool",
+      "runtimeExecutable": "C:/Users/hello/AppData/Local/Temp/claude/cc3b950b27c152ce/84c90db8-0bcd-4733-a9c1-d1225b9ccaad/scratchpad/tools/surfpool/surfpool.exe",
+      "runtimeArgs": [
+        "start",
+        "--rpc-url",
+        "https://api.mainnet-beta.solana.com",
+        "--port",
+        "8899",
+        "--ws-port",
+        "8900",
+        "--no-tui",
+        "--no-studio",
+        "--no-deploy"
+      ],
+      "port": 8899
+    },
+    {
+      "name": "api-e2e",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "R:/Projects/easy.perp/apps/api",
+        "exec",
+        "wrangler",
+        "dev",
+        "--port",
+        "8788",
+        "--ip",
+        "127.0.0.1",
+        "--env-file",
+        "R:/Projects/easy.perp/apps/api/.e2e/e2e.env",
+        "--persist-to",
+        "R:/Projects/easy.perp/apps/api/.wrangler/e2e"
+      ],
+      "port": 8788
+    },
+    {
+      "name": "prototype",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8737",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "R:/Projects/easy.perp/prototype"
+      ],
+      "port": 8737
+    },
+    {
+      "name": "concepts",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8738",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "R:/Projects/easy.perp/concepts"
+      ],
+      "port": 8738
+    }
+  ]
+}

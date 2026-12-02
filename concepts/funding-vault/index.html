@@ -1,0 +1,561 @@
+<meta charset="utf-8">
+<title>Funding Vault Simulator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: control rail on the left, results on the right (stacked on phones). easy.perp "Direction B" tokens. */
+:root{
+  --bg:#E9E1CD; --s1:#F6F1E4; --s2:#DCD3BD;
+  --ink:#161512; --tx:#161512; --tx2:#4D483E; --tx3:#6F695C;
+  --line2:rgba(22,21,18,.2); --line3:rgba(22,21,18,.09);
+  --brand:#E8452C; --good:#2C6A45; --bad:#C2391A; --warn:#8F5A0C;
+  --tint-bad:rgba(194,57,26,.14);
+  --s-1:#2a78d6; --s-2:#eb6834; --s-3:#1baf7a;
+  --fd:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fm:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11100E; --s1:#1A1916; --s2:#25231F;
+  --ink:#ECE5D2; --tx:#ECE5D2; --tx2:#B2AA97; --tx3:#8B8475;
+  --line2:rgba(236,229,210,.18); --line3:rgba(236,229,210,.08);
+  --brand:#FF6A4D; --good:#8FCFA2; --bad:#FF7650; --warn:#EBB352;
+  --tint-bad:rgba(255,118,80,.16);
+  --s-1:#3987e5; --s-2:#d95926; --s-3:#199e70; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11100E; --s1:#1A1916; --s2:#25231F;
+  --ink:#ECE5D2; --tx:#ECE5D2; --tx2:#B2AA97; --tx3:#8B8475;
+  --line2:rgba(236,229,210,.18); --line3:rgba(236,229,210,.08);
+  --brand:#FF6A4D; --good:#8FCFA2; --bad:#FF7650; --warn:#EBB352;
+  --tint-bad:rgba(255,118,80,.16);
+  --s-1:#3987e5; --s-2:#d95926; --s-3:#199e70; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--tx);font:15px/1.5 var(--fd);margin:0}
+.wrap{max-width:1360px;margin:0 auto;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:22px}
+header{display:flex;flex-direction:column;gap:8px;max-width:80ch}
+.eyebrow{font:600 11px var(--fm);letter-spacing:.08em;text-transform:uppercase;color:var(--tx3)}
+h1{margin:0;font-weight:850;font-stretch:118%;font-size:clamp(28px,4vw,40px);letter-spacing:-.02em;line-height:1.05;text-wrap:balance}
+h1 i{font-style:normal;color:var(--brand)}
+.lede{margin:0;color:var(--tx2);max-width:72ch}
+h2{margin:0;font-weight:800;font-stretch:115%;font-size:19px;letter-spacing:-.01em}
+.sub{margin:0;color:var(--tx3);font-size:13px}
+.grid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:22px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--s1);border:2px solid var(--ink);border-radius:14px}
+/* controls */
+.rail{position:sticky;top:max(12px,env(safe-area-inset-top,0px));padding:16px;display:flex;flex-direction:column;gap:16px;max-height:calc(100vh - 24px);overflow:auto}
+@media (max-width:900px){.rail{position:static;max-height:none}}
+.universe{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+.universe button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 10px;border:0;background:var(--s1);color:var(--tx);font:800 14px var(--fd);font-stretch:112%;cursor:pointer;text-align:left}
+.universe button+button{border-left:2px solid var(--ink)}
+.universe button small{font:500 10.5px var(--fm);color:var(--tx3)}
+.universe button[aria-pressed="true"]{background:var(--ink);color:var(--s1)}
+.universe button[aria-pressed="true"] small{color:var(--s2)}
+.universe button:focus-visible,.presets button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--tx2);cursor:pointer}
+.chk input{accent-color:var(--brand);width:16px;height:16px}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{font:600 12px var(--fd);padding:6px 10px;border:1.5px solid var(--ink);border-radius:8px;background:var(--s1);color:var(--tx);cursor:pointer}
+.presets button:hover{background:var(--s2)}
+.presets button[aria-pressed="true"]{background:var(--ink);color:var(--s1)}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+legend{font:600 11px var(--fm);letter-spacing:.08em;text-transform:uppercase;color:var(--tx3);margin-bottom:10px;padding:0}
+.ctl{display:flex;flex-direction:column;gap:4px}
+.ctl .row{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.ctl .row span{color:var(--tx2)}
+.ctl .row output{font:600 13px var(--fm);font-variant-numeric:tabular-nums}
+.ctl small{color:var(--tx3);font-size:11.5px;line-height:1.35}
+input[type=range]{width:100%;accent-color:var(--brand)}
+input[type=range]:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+/* results */
+.results{display:flex;flex-direction:column;gap:22px;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:2px solid var(--ink);border-radius:14px;background:var(--s1);overflow:hidden}
+@media (max-width:1100px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{padding:14px 16px;display:flex;flex-direction:column;gap:4px;border-left:1.5px solid var(--line2);border-top:1.5px solid var(--line2);margin:-1.5px 0 0 -1.5px;min-width:0}
+.tile .k{font:600 10.5px var(--fm);letter-spacing:.07em;text-transform:uppercase;color:var(--tx3)}
+.tile .v{font-weight:850;font-stretch:112%;font-size:clamp(22px,2vw,28px);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile .n{font-size:12.5px;color:var(--tx2);line-height:1.35}
+.pill{display:inline-flex;align-items:center;gap:5px;font:600 10.5px var(--fm);letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:4px;border:1.5px solid currentColor;width:max-content}
+.pill.good{color:var(--good)} .pill.bad{color:var(--bad)} .pill.warn{color:var(--warn)}
+.card{padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font:500 12px var(--fm);color:var(--tx2)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+.legend i.line{height:3px;border-radius:2px;vertical-align:3px}
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--s1);border:2px solid var(--ink);border-radius:8px;padding:8px 10px;font:12px/1.45 var(--fm);color:var(--tx);white-space:nowrap;box-shadow:4px 4px 0 var(--line2);z-index:5}
+.tip b{font-weight:600}
+.tip .sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.ax{font:500 10.5px var(--fm);fill:var(--tx3)}
+.grid-l{stroke:var(--line3);stroke-width:1}
+.zero-l{stroke:var(--tx3);stroke-width:1;stroke-dasharray:3 3}
+.multi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:1100px){.multi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mini{border:1.5px solid var(--line2);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.mini .t{display:flex;justify-content:space-between;gap:6px;font:600 12px var(--fm)}
+.mini .t span{color:var(--tx3);font-weight:500}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;text-align:right;border-bottom:1.5px solid var(--line3);white-space:nowrap}
+th{font:600 10.5px var(--fm);letter-spacing:.06em;text-transform:uppercase;color:var(--tx3);border-bottom-color:var(--line2)}
+th:first-child,td:first-child{text-align:left}
+td .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:8px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+@media (max-width:1100px){.two{grid-template-columns:minmax(0,1fr)}}
+.notes{margin:0;padding-left:18px;color:var(--tx2);font-size:13.5px;display:flex;flex-direction:column;gap:6px;max-width:90ch}
+.notes b{color:var(--tx)}
+.loading{font:500 13px var(--fm);color:var(--tx3)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">easy.perp · research · Hyperliquid funding, hourly</div>
+    <h1>Can stakers pay traders' <i>funding</i>?</h1>
+    <p class="lede">A funding vault pays traders' funding up to a cap per market and earns a share of the builder fee on every fill. Traders keep any funding paid to them. This replays 180 days of real Hyperliquid funding, <span id="lede-u">for blue-chip crypto and stock perps</span>. Move the dials to see when the vault stays solvent.</p>
+  </header>
+
+  <div class="grid">
+    <aside class="panel rail" aria-label="Simulation settings">
+      <div class="universe" role="group" aria-label="Markets traders can use">
+        <button type="button" data-u="bluechip" aria-pressed="true">Blue chips<small>BTC, ETH, SOL + 8 stocks</small></button>
+        <button type="button" data-u="crypto" aria-pressed="false">All crypto<small>incl. memecoins</small></button>
+      </div>
+      <div class="presets" role="group" aria-label="Scenarios">
+        <button type="button" data-preset="base" aria-pressed="true">Base case</button>
+        <button type="button" data-preset="holders" aria-pressed="false">Long holders</button>
+        <button type="button" data-preset="heavy" aria-pressed="false" id="p-heavy">Stock heavy</button>
+        <button type="button" data-preset="tight" aria-pressed="false">Tight caps</button>
+      </div>
+      <fieldset>
+        <legend>Trading flow</legend>
+        <div class="ctl"><div class="row"><span>New positions per day</span><output id="o-vol"></output></div><input type="range" id="vol" min="0" max="1000" step="1"></div>
+        <div class="ctl"><div class="row"><span>Average hold time</span><output id="o-hold"></output></div><input type="range" id="hold" min="0" max="1000" step="1"></div>
+        <div class="ctl"><div class="row"><span id="l-meme">Stock share of volume</span><output id="o-meme"></output></div><input type="range" id="meme" min="0" max="70" step="5"></div>
+        <div class="ctl"><div class="row"><span>Traders who go long</span><output id="o-bias"></output></div><input type="range" id="bias" min="40" max="80" step="1"><small>Retail is usually long.</small></div>
+        <div class="ctl"><div class="row"><span>Crowding when funding is hot</span><output id="o-crowd"></output></div><input type="range" id="crowd" min="0" max="40" step="1"><small>Extra traders who pile onto the paying side when funding is high.</small></div>
+      </fieldset>
+      <fieldset>
+        <legend>Vault</legend>
+        <div class="ctl"><div class="row"><span>Vault size at start</span><output id="o-tvl"></output></div><input type="range" id="tvl" min="0" max="1000" step="1"></div>
+        <div class="ctl"><div class="row"><span>Builder fee per fill</span><output id="o-fee"></output></div><input type="range" id="fee" min="1" max="10" step="0.5"><small>Hyperliquid allows up to 10 bps (0.1%) on perps.</small></div>
+        <div class="ctl"><div class="row"><span>Stakers' share of the fee</span><output id="o-share"></output></div><input type="range" id="share" min="10" max="100" step="5"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Coverage</legend>
+        <div class="ctl"><div class="row"><span>Covered for the first</span><output id="o-win"></output></div><input type="range" id="win" min="0" max="1000" step="1"><small>After this, the position pays funding itself.</small></div>
+        <div class="ctl"><div class="row"><span id="l-c1">Cap · BTC, ETH, SOL</span><output id="o-c1"></output></div><input type="range" id="c1" min="0" max="100" step="5"></div>
+        <div class="ctl"><div class="row"><span id="l-c2">Cap · index & mega caps</span><output id="o-c2"></output></div><input type="range" id="c2" min="0" max="100" step="5"></div>
+        <div class="ctl"><div class="row"><span id="l-c3">Cap · NVDA, TSLA</span><output id="o-c3"></output></div><input type="range" id="c3" min="0" max="100" step="5"><small id="n-caps"></small></div>
+        <div class="ctl" id="wkd-row"><label class="chk"><input type="checkbox" id="wkd"> Cover stocks on weekends</label><small>Stock perps trade all weekend while the stock market is closed. Most of their funding spikes land on Saturday and Sunday.</small></div>
+      </fieldset>
+    </aside>
+
+    <main class="results" aria-live="polite">
+      <section class="tiles" aria-label="Vault results">
+        <div class="tile"><div class="k">Staker yield</div><div class="v" id="k-apr">–</div><div class="n" id="k-apr-n"></div></div>
+        <div class="tile"><div class="k">Worst drawdown</div><div class="v" id="k-dd">–</div><div class="n" id="k-dd-n"></div></div>
+        <div class="tile"><div class="k">Fees cover payouts</div><div class="v" id="k-cov">–</div><div class="n" id="k-cov-n"></div></div>
+        <div class="tile"><div class="k">Break-even builder fee</div><div class="v" id="k-be">–</div><div class="n" id="k-be-n"></div></div>
+        <div class="tile"><div class="k">Trades with free funding</div><div class="v" id="k-free">–</div><div class="n" id="k-free-n"></div></div>
+        <div class="tile"><div class="k">Traders still pay</div><div class="v" id="k-left">–</div><div class="n" id="k-left-n"></div></div>
+        <div class="tile"><div class="k">Vault paid out</div><div class="v" id="k-paid">–</div><div class="n" id="k-paid-n"></div></div>
+        <div class="tile"><div class="k">Trader's deal, per $1k</div><div class="v" id="k-deal">–</div><div class="n" id="k-deal-n"></div></div>
+      </section>
+
+      <section class="panel card">
+        <div class="card-h"><div><h2>Vault balance</h2><p class="sub">Starting size plus fees earned minus funding paid, hour by hour.</p></div><div class="legend"><span><i class="line" style="background:var(--s-1)"></i>Balance</span><span><i class="line" style="background:var(--tx3)"></i>Starting size</span></div></div>
+        <div class="chart" id="ch-bal"><div class="loading">Loading funding history…</div></div>
+      </section>
+
+      <section class="panel card">
+        <div class="card-h"><div><h2>Daily fees vs. funding paid</h2><p class="sub">Bars: funding the vault paid each day, by market group. Line: fees earned.</p></div>
+          <div class="legend"><span><i style="background:var(--s-1)"></i><span id="lg-0"></span></span><span><i style="background:var(--s-2)"></i><span id="lg-1"></span></span><span><i style="background:var(--s-3)"></i><span id="lg-2"></span></span><span><i class="line" style="background:var(--ink)"></i>Fees earned</span></div></div>
+        <div class="chart" id="ch-day"></div>
+      </section>
+
+      <section class="panel card">
+        <div class="card-h"><div><h2>Funding by market, with your caps</h2><p class="sub">Yearly funding rate, hourly. Dashed line: the cap. Shaded: hours above the cap, where traders pay the excess.</p></div></div>
+        <div class="multi" id="multi"></div>
+      </section>
+
+      <section class="panel card">
+        <div class="card-h"><div><h2>Per market</h2><p class="sub">Over the whole 180 days, with the current settings.</p></div></div>
+        <div class="tablewrap"><table id="tbl" aria-label="Results per market"><thead><tr><th>Market</th><th>Volume share</th><th>Avg funding / yr</th><th>Hours above cap</th><th>Vault paid</th><th>Traders paid above cap</th><th>Traders kept (received)</th></tr></thead><tbody></tbody></table></div>
+      </section>
+
+      <section class="panel card">
+        <h2>How the model works</h2>
+        <ul class="notes">
+          <li><b>Funding:</b> real hourly Hyperliquid funding rates. Positive means longs pay shorts. Stocks are Hyperliquid's builder-deployed stock perps (the "xyz" market), which trade around the clock; XYZ100 is its Nasdaq-100-style index.</li>
+          <li><b>Positions:</b> open interest per market = new positions per day × hold time, split by the volume shares. Hold times are spread out (some trades are short, some long), so "covered for the first N hours" covers the matching share of open interest.</li>
+          <li><b>Who pays:</b> a share of traders is long; when funding gets hot, more pile onto the paying side ("crowding"). The vault pays the paying side's funding up to the cap, for positions inside the coverage window.</li>
+          <li><b>Fees:</b> every position pays the builder fee twice (open and close); stakers get their share.</li>
+          <li><b>Not modelled:</b> stakers leaving during spikes (use a withdrawal cooldown), the vault's own fees, hedging funding elsewhere, and users timing trades to hot funding. Treat results as a first sizing, not a forecast.</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  // Two market universes. Group "b" is the part the share slider controls (stocks, or memecoins).
+  const UNIVERSES = {
+    bluechip: {
+      file: "funding-bluechip.json", lede: "for blue-chip crypto and stock perps",
+      tiers: ["BTC, ETH, SOL", "Index & mega caps", "NVDA, TSLA"], shareLabel: "Stock share of volume", heavy: "Stock heavy",
+      capNote: "Funding a year the vault covers. Above it, the trader pays the excess. Resting rates: about 11% a year on crypto, 5.5% on stocks.",
+      markets: [
+        { c: "BTC", tier: 0, g: "a", w: 0.5 }, { c: "ETH", tier: 0, g: "a", w: 0.3 }, { c: "SOL", tier: 0, g: "a", w: 0.2 },
+        { c: "XYZ100", tier: 1, g: "b", w: 0.2, stock: true }, { c: "AAPL", tier: 1, g: "b", w: 0.1, stock: true },
+        { c: "MSFT", tier: 1, g: "b", w: 0.08, stock: true }, { c: "GOOGL", tier: 1, g: "b", w: 0.1, stock: true },
+        { c: "AMZN", tier: 1, g: "b", w: 0.08, stock: true }, { c: "META", tier: 1, g: "b", w: 0.09, stock: true },
+        { c: "NVDA", tier: 2, g: "b", w: 0.18, stock: true }, { c: "TSLA", tier: 2, g: "b", w: 0.17, stock: true },
+      ],
+      presets: { base: { meme: 40, c1: 30, c2: 25, c3: 25 }, heavy: { meme: 75, bias: 66, crowd: 25 }, tight: { c1: 15, c2: 10, c3: 10 } },
+    },
+    crypto: {
+      file: "funding.json", lede: "for eight crypto markets, memecoins included",
+      tiers: ["BTC, ETH", "SOL, HYPE", "Memecoins"], shareLabel: "Memecoin share of volume", heavy: "Meme season",
+      capNote: "Funding a year the vault covers. Above it, the trader pays the excess. Hyperliquid's resting rate is about 11% a year, so a cap below that always leaves traders paying.",
+      markets: [
+        { c: "BTC", tier: 0, g: "a", w: 0.4 }, { c: "ETH", tier: 0, g: "a", w: 0.27 },
+        { c: "SOL", tier: 1, g: "a", w: 0.2 }, { c: "HYPE", tier: 1, g: "a", w: 0.13 },
+        { c: "DOGE", tier: 2, g: "b", w: 0.3 }, { c: "kPEPE", tier: 2, g: "b", w: 0.22 }, { c: "WIF", tier: 2, g: "b", w: 0.22 }, { c: "FARTCOIN", tier: 2, g: "b", w: 0.26 },
+      ],
+      presets: { base: { meme: 25, c1: 30, c2: 50, c3: 20 }, heavy: { meme: 60, bias: 70, crowd: 30 }, tight: { c1: 15, c2: 15, c3: 15 } },
+    },
+  };
+  const TIER_VAR = ["--s-1", "--s-2", "--s-3"];
+  // Log-scale sliders: position 0..1000 → value
+  const logMap = (lo, hi) => ({ v: (x) => lo * Math.pow(hi / lo, x / 1000), x: (v) => (1000 * Math.log(v / lo)) / Math.log(hi / lo) });
+  const VOL = logMap(1e6, 2e8), HOLD = logMap(1, 336), TVL = logMap(1e5, 5e7), WIN = logMap(1, 336);
+  const COMMON = { vol: 2e7, hold: 12, bias: 62, crowd: 15, tvl: 2e6, fee: 5, share: 70, win: 24, wkd: true };
+  const presetFor = (u, name) => {
+    const P = UNIVERSES[u].presets;
+    const base = { ...COMMON, ...P.base };
+    if (name === "holders") return { ...base, hold: 96, win: 168 };
+    if (name === "heavy") return { ...base, ...P.heavy };
+    if (name === "tight") return { ...base, ...P.tight };
+    return base;
+  };
+  let U = "bluechip";
+  let DATA = null;
+  const CACHE = {};
+
+  const fmt$ = (v) => {
+    const a = Math.abs(v), s = v < 0 ? "−" : "";
+    if (a >= 1e9) return `${s}$${(a / 1e9).toFixed(2)}B`;
+    if (a >= 1e6) return `${s}$${(a / 1e6).toFixed(a >= 1e7 ? 1 : 2)}M`;
+    if (a >= 1e3) return `${s}$${(a / 1e3).toFixed(a >= 1e4 ? 0 : 1)}k`;
+    return `${s}$${a.toFixed(0)}`;
+  };
+  const pct = (v, d = 0) => `${(v * 100).toFixed(d)}%`;
+  const hrs = (h) => (h >= 48 ? `${(h / 24).toFixed(h >= 240 ? 0 : 1)} days` : `${Math.round(h)} h`);
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const dateOf = (i) => new Date(DATA.start + (i + 1) * 3600e3);
+  const dfmt = (d) => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+  function read() {
+    return {
+      vol: VOL.v(+$("vol").value), hold: HOLD.v(+$("hold").value), meme: +$("meme").value / 100,
+      bias: +$("bias").value / 100, crowd: +$("crowd").value / 100, tvl: TVL.v(+$("tvl").value),
+      fee: +$("fee").value, share: +$("share").value / 100, win: WIN.v(+$("win").value),
+      caps: [+$("c1").value / 100, +$("c2").value / 100, +$("c3").value / 100], wkd: $("wkd").checked,
+    };
+  }
+  function apply(p) {
+    $("vol").value = VOL.x(p.vol); $("hold").value = HOLD.x(p.hold); $("meme").value = p.meme; $("bias").value = p.bias;
+    $("crowd").value = p.crowd; $("tvl").value = TVL.x(p.tvl); $("fee").value = p.fee; $("share").value = p.share;
+    $("win").value = WIN.x(p.win); $("c1").value = p.c1; $("c2").value = p.c2; $("c3").value = p.c3; $("wkd").checked = !!p.wkd;
+  }
+  function universeText() {
+    const u = UNIVERSES[U];
+    $("lede-u").textContent = u.lede; $("l-meme").textContent = u.shareLabel; $("p-heavy").textContent = u.heavy;
+    u.tiers.forEach((t, i) => { $(`l-c${i + 1}`).textContent = `Cap · ${t}`; $(`lg-${i}`).textContent = t; });
+    $("n-caps").textContent = u.capNote;
+    $("wkd-row").hidden = U !== "bluechip";
+    document.querySelectorAll("[data-u]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.u === U)));
+  }
+  function labels(p) {
+    $("o-vol").textContent = fmt$(p.vol); $("o-hold").textContent = hrs(p.hold); $("o-meme").textContent = pct(p.meme);
+    $("o-bias").textContent = pct(p.bias); $("o-crowd").textContent = `+${pct(p.crowd)}`; $("o-tvl").textContent = fmt$(p.tvl);
+    $("o-fee").textContent = `${p.fee} bps`; $("o-share").textContent = pct(p.share); $("o-win").textContent = hrs(p.win);
+    $("o-c1").textContent = `${pct(p.caps[0])} / yr`; $("o-c2").textContent = `${pct(p.caps[1])} / yr`; $("o-c3").textContent = `${pct(p.caps[2])} / yr`;
+  }
+
+  /* ---------- the model ---------- */
+  function simulate(p) {
+    const H = DATA.hours, days = H / 24;
+    const covered = 1 - Math.exp(-p.win / p.hold); // share of open interest younger than the window (exponential holds)
+    const revH = ((2 * p.fee) / 1e4) * (p.vol / 24) * p.share;
+    const mk = UNIVERSES[U].markets.map((m) => {
+      const w = m.g === "b" ? p.meme * m.w : (1 - p.meme) * m.w; // weights within each group sum to 1
+      return { ...m, share: w, oi: (p.vol * w * p.hold) / 24, rates: DATA.coins[m.c], capY: p.caps[m.tier], cap: p.caps[m.tier] / 8760,
+        paid: 0, above: 0, beyond: 0, nov: 0, kept: 0, hAbove: 0, sumApr: 0, payP: 0, freeP: 0 };
+    });
+    // Saturday and Sunday (UTC): stock markets are closed while stock perps keep trading.
+    const weekend = Array.from({ length: H }, (_, t) => { const d = dateOf(t).getUTCDay(); return d === 6 || d === 0; });
+    let bal = p.tvl, peak = p.tvl, dd = 0, ddAt = 0, ruin = -1, minBal = p.tvl;
+    const balance = new Float64Array(H), dayPay = Array.from({ length: days }, () => [0, 0, 0]), dayRev = new Float64Array(days);
+    let paidAll = 0;
+    for (let t = 0; t < H; t++) {
+      let pay = 0;
+      for (const m of mk) {
+        const r = m.rates[t] / 1e8, a = Math.abs(r), apr = r * 8760;
+        const L = Math.min(0.95, Math.max(0.05, p.bias + p.crowd * Math.tanh(apr / 0.5)));
+        const P = r >= 0 ? L : 1 - L; // share of open interest on the paying side
+        const cap = m.stock && weekend[t] && !p.wkd ? 0 : m.cap;
+        const v = m.oi * covered * P * Math.min(a, cap);
+        m.paid += v; pay += v;
+        dayPay[(t / 24) | 0][m.tier] += v;
+        m.above += m.oi * covered * P * Math.max(0, a - cap);
+        m.beyond += m.oi * (1 - covered) * P * a;
+        m.nov += m.oi * P * a;
+        m.kept += m.oi * (1 - P) * a;
+        if (a > cap) m.hAbove++;
+        m.sumApr += apr;
+        m.payP += m.oi * P;
+        m.freeP += m.oi * P * covered * (a <= cap ? 1 : 0);
+      }
+      paidAll += pay;
+      bal += revH - pay;
+      dayRev[(t / 24) | 0] += revH;
+      balance[t] = bal;
+      if (bal > peak) peak = bal;
+      if (peak - bal > dd) { dd = peak - bal; ddAt = t; }
+      if (bal < minBal) minBal = bal;
+      if (bal < 0 && ruin < 0) ruin = t;
+    }
+    const rev = revH * H;
+    const sum = (k) => mk.reduce((s, m) => s + m[k], 0);
+    return {
+      mk, balance, dayPay, dayRev, rev, paid: paidAll, dd, ddAt, ruin, minBal, end: bal, days, covered,
+      apr: ((bal - p.tvl) / p.tvl) * (365 / days),
+      beFee: (paidAll / (2 * (p.vol / 24) * H * p.share)) * 1e4,
+      free: sum("freeP") / sum("payP"),
+      left: (sum("above") + sum("beyond")) / sum("nov"),
+      above: sum("above"), beyond: sum("beyond"), nov: sum("nov"), kept: sum("kept"),
+    };
+  }
+
+  /* ---------- charts ---------- */
+  const NS = "http://www.w3.org/2000/svg";
+  function svgEl(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function niceTicks(lo, hi, n) {
+    const span = hi - lo || 1, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+    const step = [1, 2, 2.5, 5, 10].map((s) => s * mag).find((s) => span / s <= n) || 10 * mag;
+    const out = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+    return out;
+  }
+  function tipAt(box, html, x, y) {
+    let tip = box.querySelector(".tip");
+    if (!tip) { tip = document.createElement("div"); tip.className = "tip"; box.appendChild(tip); }
+    tip.innerHTML = html; tip.hidden = false;
+    const bw = box.clientWidth, tw = tip.offsetWidth;
+    tip.style.left = `${Math.min(Math.max(0, x + 14), bw - tw)}px`;
+    tip.style.top = `${Math.max(0, y - tip.offsetHeight - 10)}px`;
+  }
+  const hideTip = (box) => { const t = box.querySelector(".tip"); if (t) t.hidden = true; };
+
+  function monthTicks(W, x, H) {
+    const out = [];
+    const d0 = dateOf(0), d1 = dateOf(H - 1);
+    const d = new Date(d0.getFullYear(), d0.getMonth() + 1, 1);
+    while (d <= d1) { out.push({ i: (d - DATA.start) / 3600e3 - 1, label: d.toLocaleDateString(undefined, { month: "short" }) }); d.setMonth(d.getMonth() + 1); }
+    return out;
+  }
+
+  function drawBalance(r, p) {
+    const box = $("ch-bal"); box.innerHTML = "";
+    const W = box.clientWidth, Hh = 260, m = { l: 58, r: 12, t: 12, b: 26 };
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${Hh}`, height: Hh, role: "img", "aria-label": `Vault balance over ${r.days} days, from ${fmt$(p.tvl)} to ${fmt$(r.end)}` }, box);
+    const N = r.balance.length;
+    let lo = Math.min(0, r.minBal, p.tvl), hi = Math.max(p.tvl, ...r.balance);
+    const pad = (hi - lo) * 0.06; lo -= r.minBal < 0 ? pad : 0; hi += pad;
+    const x = (i) => m.l + (i / (N - 1)) * (W - m.l - m.r);
+    const y = (v) => m.t + ((hi - v) / (hi - lo)) * (Hh - m.t - m.b);
+    for (const v of niceTicks(lo, hi, 5)) {
+      svgEl("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: v === 0 ? "zero-l" : "grid-l" }, svg);
+      svgEl("text", { x: m.l - 8, y: y(v) + 3.5, "text-anchor": "end", class: "ax" }, svg).textContent = fmt$(v);
+    }
+    for (const t of monthTicks(W, x, N)) svgEl("text", { x: x(t.i), y: Hh - 8, "text-anchor": "middle", class: "ax" }, svg).textContent = t.label;
+    if (r.minBal < 0) svgEl("rect", { x: m.l, y: y(0), width: W - m.l - m.r, height: Math.max(0, y(lo) - y(0)), fill: "var(--tint-bad)" }, svg);
+    svgEl("line", { x1: m.l, x2: W - m.r, y1: y(p.tvl), y2: y(p.tvl), stroke: "var(--tx3)", "stroke-width": 1.5, "stroke-dasharray": "5 4" }, svg);
+    let d = "", step = Math.max(1, Math.floor(N / (W * 1.5)));
+    for (let i = 0; i < N; i += step) d += `${i ? "L" : "M"}${x(i).toFixed(1)},${y(r.balance[i]).toFixed(1)}`;
+    d += `L${x(N - 1).toFixed(1)},${y(r.balance[N - 1]).toFixed(1)}`;
+    svgEl("path", { d: `${d}L${x(N - 1)},${y(Math.max(lo, 0))}L${m.l},${y(Math.max(lo, 0))}Z`, fill: "var(--s-1)", opacity: 0.12 }, svg);
+    svgEl("path", { d, fill: "none", stroke: "var(--s-1)", "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+    const end = svgEl("circle", { cx: x(N - 1), cy: y(r.balance[N - 1]), r: 4.5, fill: "var(--s-1)", stroke: "var(--s1)", "stroke-width": 2 }, svg);
+    if (r.ruin >= 0) {
+      svgEl("circle", { cx: x(r.ruin), cy: y(0), r: 5, fill: "var(--bad)", stroke: "var(--s1)", "stroke-width": 2 }, svg);
+      svgEl("text", { x: Math.min(x(r.ruin) + 8, W - 140), y: y(0) - 8, class: "ax", style: "fill:var(--bad);font-weight:600" }, svg).textContent = `Empty on ${dfmt(dateOf(r.ruin))}`;
+    }
+    // hover
+    const cross = svgEl("line", { y1: m.t, y2: Hh - m.b, stroke: "var(--tx2)", "stroke-width": 1, visibility: "hidden" }, svg);
+    const dot = svgEl("circle", { r: 4.5, fill: "var(--s-1)", stroke: "var(--s1)", "stroke-width": 2, visibility: "hidden" }, svg);
+    const hit = svgEl("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: Hh - m.t - m.b, fill: "transparent" }, svg);
+    hit.addEventListener("pointermove", (e) => {
+      const rect = svg.getBoundingClientRect(), px = ((e.clientX - rect.left) * W) / rect.width;
+      const i = Math.max(0, Math.min(N - 1, Math.round(((px - m.l) / (W - m.l - m.r)) * (N - 1))));
+      cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+      dot.setAttribute("cx", x(i)); dot.setAttribute("cy", y(r.balance[i])); dot.setAttribute("visibility", "visible");
+      const dt = dateOf(i);
+      tipAt(box, `<b>${dfmt(dt)} ${String(dt.getHours()).padStart(2, "0")}:00</b><br>Balance ${fmt$(r.balance[i])}<br>vs start ${r.balance[i] >= p.tvl ? "+" : ""}${fmt$(r.balance[i] - p.tvl)}`, x(i) * (rect.width / W), y(r.balance[i]) * (rect.height / Hh));
+    });
+    hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); hideTip(box); });
+  }
+
+  function drawDaily(r) {
+    const box = $("ch-day"); box.innerHTML = "";
+    const W = box.clientWidth, Hh = 230, m = { l: 58, r: 12, t: 12, b: 26 };
+    const days = r.days;
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${Hh}`, height: Hh, role: "img", "aria-label": "Daily funding paid by market group, and daily fees earned" }, box);
+    const tot = r.dayPay.map((d) => d[0] + d[1] + d[2]);
+    const hi = Math.max(...tot, ...r.dayRev) * 1.08 || 1;
+    const bw = (W - m.l - m.r) / days;
+    const x = (i) => m.l + i * bw;
+    const y = (v) => m.t + ((hi - v) / hi) * (Hh - m.t - m.b);
+    for (const v of niceTicks(0, hi, 4)) {
+      svgEl("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: "grid-l" }, svg);
+      svgEl("text", { x: m.l - 8, y: y(v) + 3.5, "text-anchor": "end", class: "ax" }, svg).textContent = fmt$(v);
+    }
+    for (const t of monthTicks(W, null, days * 24)) svgEl("text", { x: x(t.i / 24), y: Hh - 8, "text-anchor": "middle", class: "ax" }, svg).textContent = t.label;
+    const gap = bw > 4 ? 1 : 0;
+    for (let i = 0; i < days; i++) {
+      let base = 0;
+      for (let k = 0; k < 3; k++) {
+        const v = r.dayPay[i][k];
+        if (v <= 0) continue;
+        const y0 = y(base), y1 = y(base + v);
+        svgEl("rect", { x: x(i) + gap / 2, y: y1, width: Math.max(0.5, bw - gap), height: Math.max(0, y0 - y1 - (base > 0 ? 1 : 0)), fill: `var(${TIER_VAR[k]})` }, svg);
+        base += v;
+      }
+    }
+    let d = "";
+    for (let i = 0; i < days; i++) d += `${i ? "L" : "M"}${(x(i) + bw / 2).toFixed(1)},${y(r.dayRev[i]).toFixed(1)}`;
+    svgEl("path", { d, fill: "none", stroke: "var(--ink)", "stroke-width": 2 }, svg);
+    const hl = svgEl("rect", { y: m.t, height: Hh - m.t - m.b, width: bw, fill: "var(--line3)", visibility: "hidden" }, svg);
+    const hit = svgEl("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: Hh - m.t - m.b, fill: "transparent" }, svg);
+    hit.addEventListener("pointermove", (e) => {
+      const rect = svg.getBoundingClientRect(), px = ((e.clientX - rect.left) * W) / rect.width;
+      const i = Math.max(0, Math.min(days - 1, Math.floor((px - m.l) / bw)));
+      hl.setAttribute("x", x(i)); hl.setAttribute("visibility", "visible");
+      const row = (k) => `<span class="sw" style="background:var(${TIER_VAR[k]})"></span>${UNIVERSES[U].tiers[k]} ${fmt$(r.dayPay[i][k])}`;
+      tipAt(box, `<b>${dfmt(dateOf(i * 24))}</b><br>Fees earned ${fmt$(r.dayRev[i])}<br>Funding paid ${fmt$(tot[i])}<br>${row(0)}<br>${row(1)}<br>${row(2)}`, (x(i) + bw / 2) * (rect.width / W), y(Math.max(tot[i], r.dayRev[i])) * (rect.height / Hh));
+    });
+    hit.addEventListener("pointerleave", () => { hl.setAttribute("visibility", "hidden"); hideTip(box); });
+  }
+
+  function drawMulti(r, p) {
+    const wrap = $("multi"); wrap.innerHTML = "";
+    for (const mk of r.mk) {
+      const card = document.createElement("div"); card.className = "mini";
+      const apr = mk.rates.map((v) => (v / 1e8) * 8760);
+      const mx = Math.max(...apr), mn = Math.min(...apr);
+      card.innerHTML = `<div class="t">${mk.c}<span>max ${pct(mx)} / yr</span></div>`;
+      const box = document.createElement("div"); box.className = "chart"; card.appendChild(box); wrap.appendChild(card);
+      const W = Math.max(120, box.clientWidth), Hh = 84, m = { l: 2, r: 2, t: 4, b: 4 };
+      const cap = p.caps[mk.tier];
+      const lo = Math.min(mn, -cap), hi = Math.max(mx, cap) * 1.05;
+      const N = apr.length;
+      const x = (i) => m.l + (i / (N - 1)) * (W - m.l - m.r);
+      const y = (v) => m.t + ((hi - v) / (hi - lo)) * (Hh - m.t - m.b);
+      const svg = svgEl("svg", { viewBox: `0 0 ${W} ${Hh}`, height: Hh, role: "img", "aria-label": `${mk.c} funding, max ${pct(mx)} a year, cap ${pct(cap)}` }, box);
+      svgEl("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), class: "grid-l" }, svg);
+      // shade hours above the cap (either sign)
+      const step = Math.max(1, Math.floor(N / W));
+      for (let i = 0; i < N; i += step) {
+        let a = 0;
+        for (let j = i; j < Math.min(N, i + step); j++) a = Math.max(a, Math.abs(apr[j]));
+        if (a > cap) svgEl("rect", { x: x(i), y: m.t, width: Math.max(1, x(i + step) - x(i)), height: Hh - m.t - m.b, fill: "var(--tint-bad)" }, svg);
+      }
+      let d = "";
+      for (let i = 0; i < N; i += step) {
+        let v = apr[i];
+        for (let j = i; j < Math.min(N, i + step); j++) if (Math.abs(apr[j]) > Math.abs(v)) v = apr[j];
+        d += `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+      }
+      svgEl("path", { d, fill: "none", stroke: "var(--tx2)", "stroke-width": 1.2, "stroke-linejoin": "round" }, svg);
+      for (const c of [cap, -cap]) svgEl("line", { x1: m.l, x2: W - m.r, y1: y(c), y2: y(c), stroke: "var(--brand)", "stroke-width": 1.5, "stroke-dasharray": "4 3" }, svg);
+      const hit = svgEl("rect", { x: 0, y: 0, width: W, height: Hh, fill: "transparent" }, svg);
+      hit.addEventListener("pointermove", (e) => {
+        const rect = svg.getBoundingClientRect(), px = ((e.clientX - rect.left) * W) / rect.width;
+        const i = Math.max(0, Math.min(N - 1, Math.round(((px - m.l) / (W - m.l - m.r)) * (N - 1))));
+        tipAt(box, `<b>${mk.c} · ${dfmt(dateOf(i))}</b><br>Funding ${pct(apr[i], 1)} / yr<br>Cap ${pct(cap)} / yr`, x(i) * (rect.width / W), y(apr[i]) * (rect.height / Hh));
+      });
+      hit.addEventListener("pointerleave", () => hideTip(box));
+    }
+  }
+
+  function drawTable(r) {
+    const tb = $("tbl").querySelector("tbody");
+    tb.innerHTML = r.mk.map((m) => `<tr><td><span class="sw" style="background:var(${TIER_VAR[m.tier]})"></span>${m.c}</td><td>${pct(m.share)}</td><td>${pct(m.sumApr / DATA.hours, 1)}</td><td>${pct(m.hAbove / DATA.hours, 1)}</td><td>${fmt$(m.paid)}</td><td>${fmt$(m.above)}</td><td>${fmt$(m.kept)}</td></tr>`).join("");
+  }
+
+  function tiles(r, p) {
+    const set = (id, v, note, cls) => { $(id).textContent = v; $(`${id}-n`).innerHTML = note; if (cls !== undefined) $(id).style.color = cls; };
+    const good = r.apr > 0;
+    set("k-apr", pct(r.apr, 1), r.ruin >= 0 ? `<span class="pill bad">✕ Vault ran empty</span>` : good ? `<span class="pill good">✓ Stakers earn</span> a year on ${fmt$(p.tvl)}` : `<span class="pill bad">↓ Stakers lose</span>`, good ? "var(--good)" : "var(--bad)");
+    const ddp = r.dd / p.tvl;
+    set("k-dd", r.dd < 1 ? "None" : `−${pct(ddp, ddp < 0.01 ? 1 : 0)}`, `${fmt$(r.dd)} from the high, by ${dfmt(dateOf(r.ddAt))}` + (ddp > 0.25 ? ` <span class="pill warn">! Deep</span>` : ""), ddp > 0.5 ? "var(--bad)" : "");
+    const cov = r.paid > 0 ? r.rev / r.paid : Infinity;
+    set("k-cov", cov === Infinity ? "∞" : `${cov.toFixed(2)}×`, cov >= 1 ? `${fmt$(r.rev)} fees ÷ ${fmt$(r.paid)} funding paid` : `<span class="pill bad">✕ Short</span> fees don't cover payouts`, cov >= 1 ? "" : "var(--bad)");
+    set("k-be", `${r.beFee.toFixed(1)} bps`, r.beFee > 10 ? `<span class="pill bad">✕ Above 10 bps</span> Hyperliquid's max` : `Per fill, at a ${pct(p.share)} staker share`, r.beFee > 10 ? "var(--bad)" : "");
+    set("k-free", pct(r.free), `of paying-side positions pay no funding (within the window and under the cap)`);
+    set("k-left", pct(r.left), `of the funding they'd pay without the vault: ${fmt$(r.above)} above the cap, ${fmt$(r.beyond)} after ${hrs(p.win)}`);
+    set("k-paid", fmt$(r.paid), `funding covered over ${r.days} days`);
+    // Per $1,000 position: builder fee paid (both fills) vs the funding the vault saved that trader, on average.
+    const feeK = (2 * p.fee) / 10, saveK = (r.paid / (p.vol * r.days)) * 1000;
+    set("k-deal", `$${feeK.toFixed(2)} → $${saveK.toFixed(2)}`, saveK >= feeK ? `<span class="pill good">✓ Saves more than it costs</span>` : "Builder fee paid → funding saved, on average. Traders buy protection from spikes, not a discount.", saveK >= feeK ? "var(--good)" : "");
+  }
+
+  let pending = 0;
+  function run() {
+    const p = read(); labels(p);
+    if (!DATA) return;
+    clearTimeout(pending);
+    pending = setTimeout(() => {
+      const r = simulate(p);
+      tiles(r, p); drawBalance(r, p); drawDaily(r); drawMulti(r, p); drawTable(r);
+    }, 0);
+  }
+
+  document.querySelectorAll("input[type=range], input[type=checkbox]").forEach((el) => el.addEventListener("input", () => {
+    document.querySelectorAll("[data-preset]").forEach((b) => b.setAttribute("aria-pressed", "false"));
+    run();
+  }));
+  document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => {
+    apply(presetFor(U, b.dataset.preset));
+    document.querySelectorAll("[data-preset]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    run();
+  }));
+  let rw = 0;
+  new ResizeObserver(() => { if (document.body.clientWidth !== rw) { rw = document.body.clientWidth; run(); } }).observe(document.body);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", run);
+
+  function load(u) {
+    U = u; universeText();
+    apply(presetFor(U, "base"));
+    document.querySelectorAll("[data-preset]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.preset === "base")));
+    labels(read());
+    const file = UNIVERSES[U].file;
+    if (CACHE[file]) { DATA = CACHE[file]; run(); return; }
+    DATA = null;
+    fetch(file).then((r) => r.json()).then((d) => { CACHE[file] = d; if (UNIVERSES[U].file === file) { DATA = d; run(); } })
+      .catch(() => { $("ch-bal").innerHTML = `<div class="loading">Could not load the funding history (${file}). Reload the page to try again.</div>`; });
+  }
+  document.querySelectorAll("[data-u]").forEach((b) => b.addEventListener("click", () => { if (b.dataset.u !== U) load(b.dataset.u); }));
+  load("bluechip");
+})();
+</script>

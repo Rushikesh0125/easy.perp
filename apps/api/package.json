@@ -1,0 +1,35 @@
+{
+  "name": "@easyperp/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply easyperp --local",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "e2e:vault:setup": "tsx scripts/e2e-vault-setup.ts",
+    "e2e:vault": "tsx scripts/e2e-vault.ts",
+    "e2e:earn": "tsx scripts/e2e-earn.ts",
+    "e2e:social": "tsx scripts/e2e-social.ts 8788 .e2e/auth.json"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.11.0",
+    "@easyperp/core": "workspace:*",
+    "@easyperp/jupiter": "workspace:*",
+    "@easyperp/vault": "workspace:*",
+    "@solana/kit": "^8.6.0",
+    "hono": "^4.13.19",
+    "jose": "^6.2.18"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261119.1",
+    "@solana-program/compute-budget": "^0.20.0",
+    "@solana-program/system": "^0.16.0",
+    "@solana-program/token": "^0.18.0",
+    "tsx": "^4.23.15",
+    "vitest": "^5.1.1",
+    "wrangler": "^4.165.0"
+  }
+}

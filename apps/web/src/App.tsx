@@ -1,0 +1,209 @@
+import { money } from "@easyperp/core";
+import { useEffect, useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
+import { Icon, type IconName } from "./components/Icons";
+import { TipLayer } from "./components/Tips";
+import { Overlays } from "./Overlays";
+import { Account } from "./screens/Account";
+import { Crowd } from "./screens/Crowd";
+import { Earn } from "./screens/Earn";
+import { Positions } from "./screens/Positions";
+import { Practice } from "./screens/Practice";
+import { Trade } from "./screens/Trade";
+import { account, actions, type Product, type Tab, useApp } from "./store";
+
+const NAVS: Record<Product, [Tab, string, IconName][]> = {
+  trade: [
+    ["trade", "Trade", "trade"],
+    ["positions", "Positions", "pos"],
+    ["crowd", "Crowd", "crowd"],
+    ["practice", "Practice", "prac"],
+    ["account", "Account", "acct"],
+  ],
+  earn: [
+    ["earn", "Earn", "coins"],
+    ["account", "Account", "acct"],
+  ],
+};
+
+/** Badge count on a nav item: open positions. */
+function useCounts() {
+  const open = useApp((s) => s.positions.length);
+  return (k: Tab) => (k === "positions" ? open : 0);
+}
+
+function ModeSwitch() {
+  const product = useApp((s) => s.product);
+  return (
+    <div className="mode" data-v={product} role="group" aria-label="Product">
+      <span className="knob" aria-hidden="true" />
+      <button
+        type="button"
+        className={product === "trade" ? "on" : ""}
+        aria-pressed={product === "trade"}
+        onClick={() => actions.setProduct("trade")}
+      >
+        <Icon n="candles" />
+        Trade
+      </button>
+      <button
+        type="button"
+        className={product === "earn" ? "on" : ""}
+        aria-pressed={product === "earn"}
+        onClick={() => actions.setProduct("earn")}
+        data-tip="Stake USDC in the funding vault. It earns from easy.perp's trading fees and pays back traders' first-day borrow fees."
+      >
+        <Icon n="coins" />
+        Earn
+      </button>
+    </div>
+  );
+}
+
+/** Phone layout when the app itself is narrower than 720px (also inside the phone preview frame). */
+function useIsPhone(ref: React.RefObject<HTMLDivElement | null>) {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const el = ref.current!;
+    const ro = new ResizeObserver(() => setPhone(el.clientWidth < 720));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return phone;
+}
+
+function TopBar() {
+  const s = useApp();
+  const count = useCounts();
+  const NAV = NAVS[s.product];
+  return (
+    <header className="top">
+      <div className="brand">
+        <i aria-hidden="true" />
+        easy.perp
+      </div>
+      <ModeSwitch />
+      <nav className="navtabs" aria-label="Sections">
+        {NAV.map(([k, n]) => (
+          <button
+            type="button"
+            key={k}
+            className={s.tab === k ? "on" : ""}
+            aria-current={s.tab === k ? "page" : undefined}
+            onClick={() => actions.setTab(k)}
+          >
+            {n}
+            {count(k) > 0 && <span className="cnt">{count(k)}</span>}
+          </button>
+        ))}
+      </nav>
+      <div className="top-r">
+        {s.venueMode === "live" ? (
+          <span
+            className="demo live"
+            tabIndex={0}
+            data-tip="Live trading: orders go to Jupiter Perps on Solana mainnet with real USDC."
+          >
+            Live
+          </span>
+        ) : (
+          <span
+            className="demo"
+            tabIndex={0}
+            data-tip={
+              s.priceSource === "live"
+                ? "Prices are live. Trades, balances and fills are simulated with Jupiter Perps fees. No real funds move."
+                : "Prices, balances and fills are simulated with Jupiter Perps fees. No real funds move."
+            }
+          >
+            Demo
+          </span>
+        )}
+        {s.user ? (
+          <button
+            type="button"
+            className="balbtn"
+            onClick={() => actions.setTab("account")}
+            data-tip="Trading balance: money available for demo trades. Your Solana wallet is separate."
+          >
+            <small>Trading balance</small>
+            <b>{money(s.trading)}</b>
+          </button>
+        ) : (
+          <button type="button" className="btn sm" onClick={account.signIn}>
+            Sign in
+          </button>
+        )}
+        <button
+          type="button"
+          className="ibtn"
+          onClick={actions.toggleMode}
+          aria-label={`Switch to ${s.mode === "dark" ? "light" : "dark"} mode`}
+        >
+          <Icon n={s.mode === "dark" ? "sun" : "moon"} />
+        </button>
+        <button
+          type="button"
+          className={`ibtn devbtn ${s.device === "auto" ? "auto" : ""}`}
+          onClick={actions.toggleDevice}
+          aria-label={s.device !== "auto" ? "Show desktop layout" : "Preview phone layout"}
+          data-tip={s.device !== "auto" ? "Back to full width" : "Preview the phone layout"}
+        >
+          <Icon n={s.device !== "auto" ? "desk" : "phone"} />
+        </button>
+      </div>
+    </header>
+  );
+}
+
+function TabBar() {
+  const tab = useApp((s) => s.tab);
+  const product = useApp((s) => s.product);
+  const count = useCounts();
+  return (
+    <nav className="tabbar" aria-label="Sections">
+      {NAVS[product].map(([k, n, ic]) => (
+        <button
+          type="button"
+          key={k}
+          className={tab === k ? "on" : ""}
+          aria-current={tab === k ? "page" : undefined}
+          onClick={() => actions.setTab(k)}
+        >
+          <Icon n={ic} />
+          {n}
+          {count(k) > 0 && <span className="cnt">{count(k)}</span>}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+export function App() {
+  const appRef = useRef<HTMLDivElement>(null);
+  const phone = useIsPhone(appRef);
+  const { mode, device, tab, tool } = useApp(useShallow((s) => ({ mode: s.mode, device: s.device, tab: s.tab, tool: s.tool })));
+  useEffect(() => {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", mode === "dark" ? "#11100E" : "#E9E1CD");
+  }, [mode]);
+  return (
+    <div className="stage" data-device={device}>
+      <div className="app" ref={appRef} data-mode={mode} data-tool={tool}>
+        <TopBar />
+        <main className="main">
+          <div className="screen" style={tab === "trade" || tab === "practice" ? { overflow: "hidden" } : undefined}>
+            {tab === "trade" && <Trade phone={phone} />}
+            {tab === "positions" && <Positions />}
+            {tab === "crowd" && <Crowd />}
+            {tab === "practice" && <Practice phone={phone} />}
+            {tab === "account" && <Account />}
+            {tab === "earn" && <Earn />}
+          </div>
+        </main>
+        <TabBar />
+        <Overlays />
+        <TipLayer />
+      </div>
+    </div>
+  );
+}

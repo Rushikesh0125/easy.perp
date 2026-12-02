@@ -1,0 +1,367 @@
+/* Earn: stake USDC in the funding vault. The vault earns most of easy.perp's trading fee and uses it to pay back
+   traders' borrow fees for their first 24 hours. Live on Solana when signed in for live trading; simulated in demo. */
+import { useCallback, useEffect, useState } from "react";
+import { Icon, Ti } from "../components/Icons";
+import {
+  COOLDOWN_DAYS,
+  demoAct,
+  demoMine,
+  demoSkipCooldown,
+  demoStats,
+  type EarnAction,
+  fetchMine,
+  fetchStats,
+  fmt,
+  liveAct,
+  type MyStake,
+  timeLeft,
+  useDemoEarn,
+  type VaultStats,
+} from "../lib/earn";
+import { account, useApp } from "../store";
+
+const pct = (v: number, dp = 1) => `${(v * 100).toFixed(dp)}%`;
+const compact = (v: number) =>
+  v >= 1e6 ? `$${(v / 1e6).toFixed(2)}M` : v >= 1e4 ? `$${(v / 1e3).toFixed(1)}k` : fmt(v, v >= 100 ? 0 : 2);
+
+/** Vault data for the current mode, refreshed every 15s live and every second in demo (so the stake visibly grows). */
+function useEarn() {
+  const live = useApp((s) => s.venueMode === "live" && !!s.user);
+  const signedIn = useApp((s) => !!s.user);
+  useDemoEarn(); // re-render on demo changes
+  const trading = useApp((s) => s.trading);
+  const [stats, setStats] = useState<VaultStats | null>(null);
+  const [mine, setMine] = useState<MyStake | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  const load = useCallback(async () => {
+    if (!live) {
+      const now = Date.now() / 1000;
+      setStats(demoStats(now));
+      setMine(signedIn ? demoMine(now) : null);
+      return;
+    }
+    try {
+      const s = await fetchStats();
+      setStats(s);
+      if (s.enabled) setMine(await fetchMine());
+      setErr(null);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }, [live, signedIn]);
+  useEffect(() => {
+    load();
+    const t = setInterval(() => setTick((x) => x + 1), live ? 15_000 : 1000);
+    return () => clearInterval(t);
+  }, [load, live]);
+  useEffect(() => {
+    if (tick) load();
+  }, [tick, load]);
+  // demo: reflect deposits and balance changes immediately
+  useEffect(() => {
+    if (!live) load();
+  }, [trading, live, load]);
+  const act = async (a: EarnAction, amount?: number) => {
+    if (live) {
+      const ok = await liveAct(a, amount);
+      if (ok) await load();
+      return ok;
+    }
+    demoAct(a, amount);
+    await load();
+    return true;
+  };
+  return { live, signedIn, stats, mine, err, act };
+}
+
+export function Earn() {
+  const { live, signedIn, stats, mine, err, act } = useEarn();
+  const [busy, setBusy] = useState(false);
+  const [amount, setAmount] = useState("");
+  const [open, setOpen] = useState<"deposit" | "withdraw" | null>(null);
+  const run = async (a: EarnAction, amt?: number) => {
+    setBusy(true);
+    const ok = await act(a, amt);
+    setBusy(false);
+    if (ok) {
+      setOpen(null);
+      setAmount("");
+    }
+  };
+
+  if (live && stats && !stats.enabled)
+    return (
+      <div className="page earn">
+        <Header live={live} />
+        <div className="blank">
+          <b>The vault opens soon</b>
+          <span className="muted">Staking goes live once the vault is deployed and audited. Switch to demo to try it.</span>
+        </div>
+      </div>
+    );
+  if (!stats)
+    return (
+      <div className="page earn">
+        <Header live={live} />
+        <p className="muted">{err ?? "Loading the vault…"}</p>
+      </div>
+    );
+
+  const now = Date.now() / 1000;
+  const fill = stats.maxTotalAssets ? Math.min(1, (stats.totalAssets ?? 0) / stats.maxTotalAssets) : 0;
+  const w = mine?.withdrawal ?? null;
+  const ready = !!w && now >= w.unlockTs;
+  const amt = Number(amount);
+  const max = mine?.walletUsdc ?? 0;
+  const status = stats.paused
+    ? {
+        t: "Paused",
+        tip: "Deposits, new cover and payouts are paused for safety (72 hours at most). Withdrawals keep working.",
+        cls: "warn",
+      }
+    : stats.breaker
+      ? {
+          t: "New cover paused",
+          tip: "The vault lost more than its loss limit, so it stopped covering new trades until it recovers. Existing cover still pays.",
+          cls: "warn",
+        }
+      : { t: "Open", tip: "Taking deposits and covering new trades.", cls: "ok" };
+
+  return (
+    <div className="page earn">
+      <Header live={live} />
+
+      <section className="earn-hero">
+        <div className="panel ehero-yield">
+          <span className="lbl">Vault yield{stats.aprDays ? `, last ${Math.round(stats.aprDays)} days` : ""}</span>
+          {stats.apr != null ? <b className="apr">{pct(stats.apr)}</b> : <b className="apr muted">New</b>}
+          <span className="muted sub">
+            {stats.apr != null ? "a year, in USDC. " : "Yield shows after the vault's first day. "}
+            Paid from easy.perp's trading fees ({stats.stakerSharePct}% of every fee). Your balance grows by itself; nothing to
+            claim.
+          </span>
+          <div className="meter" role="img" aria-label={`Vault ${pct(fill, 0)} full`}>
+            <i style={{ width: `${fill * 100}%` }} />
+          </div>
+          <span className="muted small">
+            {compact(stats.totalAssets ?? 0)} staked of {compact(stats.maxTotalAssets ?? 0)} cap
+          </span>
+        </div>
+
+        <div className="panel ehero-mine">
+          <span className="lbl">Your stake</span>
+          {signedIn && mine ? (
+            <>
+              <b className="mine">{fmt(mine.value)}</b>
+              <span className="muted sub">
+                {mine.value > 0 ? `${pct(mine.shareOfVault, 3)} of the vault` : "Nothing staked yet"}
+                {mine.value > 0 && stats.apr != null
+                  ? ` · about ${fmt((mine.value * stats.apr) / 365, 3)} a day at today's yield`
+                  : ""}
+              </span>
+              {!open && !w && (
+                <div className="row">
+                  <button type="button" className="btn pri" onClick={() => setOpen("deposit")} disabled={busy || stats.paused}>
+                    <Icon n="arrow" /> Stake
+                  </button>
+                  <button type="button" className="btn" onClick={() => setOpen("withdraw")} disabled={busy || mine.value <= 0}>
+                    Withdraw
+                  </button>
+                </div>
+              )}
+              {open === "deposit" && (
+                <div className="eform">
+                  <label className="lbl" htmlFor="stake-amt">
+                    Amount (USDC)
+                  </label>
+                  <div className="row">
+                    <input
+                      id="stake-amt"
+                      inputMode="decimal"
+                      value={amount}
+                      placeholder="0.00"
+                      onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
+                    />
+                    <button type="button" className="btn sm" onClick={() => setAmount(String(Math.floor(max * 100) / 100))}>
+                      Max
+                    </button>
+                  </div>
+                  <span className="muted small">
+                    {live ? "In your wallet" : "Trading balance"}: {fmt(max)}
+                    {amt > 0 && stats.apr != null ? ` · about ${fmt((amt * stats.apr) / 12)} a month at today's yield` : ""}
+                  </span>
+                  <p className="fine">
+                    Withdrawals take {COOLDOWN_DAYS} days. During the wait, losses still apply and gains don't.
+                  </p>
+                  <div className="row">
+                    <button
+                      type="button"
+                      className="btn pri"
+                      disabled={busy || !(amt >= 1) || amt > max}
+                      onClick={() => run("deposit", amt)}
+                    >
+                      {busy ? "Approving…" : amt >= 1 ? `Stake ${fmt(amt)}` : "Stake"}
+                    </button>
+                    <button type="button" className="btn" onClick={() => setOpen(null)} disabled={busy}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+              {open === "withdraw" && (
+                <div className="eform">
+                  <p style={{ margin: 0 }}>
+                    Withdraw everything (<b>{fmt(mine.value)}</b>)? It takes {COOLDOWN_DAYS} days. You'll get the lower of today's
+                    value and the value when it's ready.
+                  </p>
+                  <div className="row">
+                    <button type="button" className="btn pri" disabled={busy} onClick={() => run("request")}>
+                      {busy ? "Approving…" : "Start withdrawal"}
+                    </button>
+                    <button type="button" className="btn" onClick={() => setOpen(null)} disabled={busy}>
+                      Keep staking
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <b className="mine muted">$0.00</b>
+              <span className="muted sub">Sign in to stake. Demo money first, real USDC when you go live.</span>
+              <button type="button" className="btn pri" style={{ width: "auto" }} onClick={account.signIn}>
+                Sign in
+              </button>
+            </>
+          )}
+        </div>
+      </section>
+
+      {w && (
+        <section className={`panel ewd ${ready ? "ready" : ""}`}>
+          <div className="ewd-h">
+            <Icon n={ready ? "check" : "prac"} />
+            <b>{ready ? "Your withdrawal is ready" : `Withdrawal ready in ${timeLeft(w.unlockTs - now)}`}</b>
+          </div>
+          <div className="kv">
+            <span>Value when you asked</span>
+            <span>{fmt(w.valueAtRequest)}</span>
+            <span>Value now</span>
+            <span>{fmt(w.valueNow)}</span>
+            <span className="tot">You'll get</span>
+            <span className="tot">{fmt(Math.min(w.valueAtRequest, w.valueNow))}</span>
+          </div>
+          <p className="fine">The lower of the two, so nobody can leave just ahead of a loss and leave it to the others.</p>
+          <div className="row">
+            <button type="button" className="btn pri" disabled={!ready || busy} onClick={() => run("complete")}>
+              {busy ? "Approving…" : ready ? `Withdraw ${fmt(Math.min(w.valueAtRequest, w.valueNow))}` : "Not ready yet"}
+            </button>
+            <button type="button" className="btn" disabled={busy} onClick={() => run("cancel")}>
+              Cancel and keep staking
+            </button>
+            {!live && !ready && (
+              <button type="button" className="btn sm" onClick={demoSkipCooldown}>
+                Skip {COOLDOWN_DAYS} days (demo)
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      <section className="etiles">
+        <div className="panel etile">
+          <span className="lbl" tabIndex={0} data-tip={status.tip}>
+            Status <Ti />
+          </span>
+          <b className={status.cls}>
+            <i className={`dot ${status.cls}`} /> {status.t}
+          </b>
+        </div>
+        <div className="panel etile">
+          <span
+            className="lbl"
+            tabIndex={0}
+            data-tip="The most the vault could still owe traders on cover that's running now. It can't be withdrawn, so stakers always leave at a fair price."
+          >
+            Set aside for traders <Ti />
+          </span>
+          <b>{compact(stats.reserved ?? 0)}</b>
+        </div>
+        <div className="panel etile">
+          <span
+            className="lbl"
+            tabIndex={0}
+            data-tip={`Borrow fees paid back to traders today. The vault pays out at most ${compact(stats.dailyPayoutCap ?? 0)} a day; anything above waits for tomorrow.`}
+          >
+            Paid back today <Ti />
+          </span>
+          <b>{compact(stats.paidToday ?? 0)}</b>
+        </div>
+        <div className="panel etile">
+          <span className="lbl" tabIndex={0} data-tip="Charged once per trade on its size, when it opens.">
+            Fee per trade <Ti />
+          </span>
+          <b>{((stats.feeBps ?? 0) / 100).toFixed(2)}%</b>
+        </div>
+      </section>
+
+      <section className="panel ehow">
+        <h2>How it earns</h2>
+        <ol className="esteps">
+          <li>
+            <b>Traders pay a small fee</b>
+            <span>{((stats.feeBps ?? 0) / 100).toFixed(2)}% of each trade's size, once, when it opens.</span>
+          </li>
+          <li>
+            <b>{stats.stakerSharePct}% of it comes to the vault</b>
+            <span>Shared by stakers in proportion to their stake, added gradually over a day.</span>
+          </li>
+          <li>
+            <b>The vault covers their first day</b>
+            <span>It pays back each trader's borrow fee for 24 hours, up to a yearly cap. What's left is your yield.</span>
+          </li>
+        </ol>
+      </section>
+
+      <section className="panel erisk">
+        <h2>
+          <Icon n="warn" /> Before you stake
+        </h2>
+        <ul>
+          <li>
+            <b>You can lose money.</b> If borrow fees run very high for a long time, the vault pays out more than it earns. In
+            22,000 simulations since 2020 it never lost money over 6 months, but the future can differ.
+          </li>
+          <li>
+            <b>Withdrawals take {COOLDOWN_DAYS} days</b>, and you get the lower of the value when you ask and when it's ready.
+          </li>
+          <li>
+            <b>Built-in limits:</b> a daily payout cap, a loss limit that stops new cover, and a pause of up to 72 hours. No one
+            can change these beyond fixed bounds.
+          </li>
+          {live && (
+            <li>
+              <b>New code.</b> The vault program is new. Only stake what you can afford to lose.
+            </li>
+          )}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function Header({ live }: { live: boolean }) {
+  return (
+    <div className="page-h">
+      <h1>Earn</h1>
+      <span
+        className={`chipi ${live ? "" : "demo-chip"}`}
+        tabIndex={0}
+        data-tip={live ? "Real USDC in the vault program on Solana." : "A simulated vault with demo money. Nothing real moves."}
+      >
+        {live ? "Live · Solana" : "Demo · simulated"} <Ti />
+      </span>
+    </div>
+  );
+}

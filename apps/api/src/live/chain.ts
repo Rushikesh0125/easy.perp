@@ -1,0 +1,130 @@
+/* Solana access for the API: RPC, fee payer, venue cache, and the one place signed transactions are relayed. */
+import { loadVenue, readPosition, requestPending, usd6, type Venue } from "@easyperp/jupiter";
+import {
+  type Address,
+  address,
+  createKeyPairSignerFromBytes,
+  createSolanaRpc,
+  getBase64EncodedWireTransaction,
+  getBase64Encoder,
+  getTransactionDecoder,
+  partiallySignTransaction,
+  type Signature,
+} from "@solana/kit";
+import type { Env } from "../env";
+import { confirmSponsorSlot, releaseSponsorSlot, reserveSponsorSlot } from "../limits";
+import { checkSponsorPolicy } from "../sponsor";
+import type { ChainView } from "./flow";
+import { getPrices as displayPrices, tradePrices as freshPrices } from "./prices";
+
+export const rpcOf = (env: Env) => createSolanaRpc(env.RPC_URL || "https://api.mainnet-beta.solana.com");
+
+let feePayer: { raw: string; signer: Awaited<ReturnType<typeof createKeyPairSignerFromBytes>> } | null = null;
+export async function sponsorSigner(env: Env) {
+  if (!env.FEE_PAYER_KEY) return null;
+  if (feePayer?.raw !== env.FEE_PAYER_KEY)
+    feePayer = {
+      raw: env.FEE_PAYER_KEY,
+      signer: await createKeyPairSignerFromBytes(Uint8Array.from(JSON.parse(env.FEE_PAYER_KEY))),
+    };
+  return feePayer.signer;
+}
+/** The sponsor pays network fees when configured; otherwise the user's wallet does. */
+export async function feePayerFor(env: Env, wallet: Address) {
+  return (await sponsorSigner(env))?.address ?? wallet;
+}
+
+let venue: { at: number; v: Venue } | null = null;
+export async function getVenue(env: Env) {
+  if (!venue || Date.now() - venue.at > 30_000) venue = { at: Date.now(), v: await loadVenue(rpcOf(env)) };
+  return venue.v;
+}
+/** Display prices (may fall back to the last good value). For anything that builds a trade, use tradePrices. */
+export const getPrices = (_env: Env) => displayPrices();
+/** Prices fetched in the last few seconds, or PriceUnavailable. Use these to build or validate trades. */
+export const tradePrices = (_env: Env) => freshPrices();
+
+export async function sha256hex(bytes: Uint8Array | ArrayBufferLike) {
+  const d = await crypto.subtle.digest("SHA-256", bytes as ArrayBuffer);
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+export async function messageHashOfWire(b64: string) {
+  const tx = getTransactionDecoder().decode(new Uint8Array(getBase64Encoder().encode(b64)));
+  return sha256hex(new Uint8Array(tx.messageBytes));
+}
+
+export type Relay =
+  | { ok: true; signature: string }
+  | { ok: false; status: 400 | 409 | 422 | 429; error: string; logs?: readonly string[] };
+
+/** Relays a wallet-signed transaction, but only if its message is exactly the one we built (expectHash).
+ *  This is the ONLY place the fee payer signs: never for a transaction the server didn't build.
+ *  If sponsored, it also passes the sponsor policy and takes a slot from the sponsorship budget (atomic, see limits.ts). */
+export async function relay(env: Env, userId: string, wallet: string, b64: string, expectHash: string | null): Promise<Relay> {
+  let wire: Uint8Array;
+  let tx: ReturnType<ReturnType<typeof getTransactionDecoder>["decode"]>;
+  try {
+    wire = new Uint8Array(getBase64Encoder().encode(b64));
+    tx = getTransactionDecoder().decode(wire);
+  } catch {
+    return { ok: false, status: 400, error: "transaction must be a base64 Solana transaction" };
+  }
+  if (!expectHash || (await sha256hex(new Uint8Array(tx.messageBytes))) !== expectHash)
+    return { ok: false, status: 409, error: "this transaction doesn't match the one we prepared; start again" };
+  if (!tx.signatures[wallet as Address]) return { ok: false, status: 422, error: "your wallet hasn't signed this transaction" };
+  let out = tx;
+  let slot: string | null = null;
+  const s = await sponsorSigner(env);
+  if (s) {
+    const verdict = checkSponsorPolicy(wire, s.address, address(wallet));
+    if (!verdict.ok) return { ok: false, status: 422, error: verdict.reason };
+    const r = await reserveSponsorSlot(env, userId);
+    if (!r.ok)
+      return {
+        ok: false,
+        status: 429,
+        error: r.reason === "user" ? "hourly limit reached; try again later" : "network fees are paused for now; try again later",
+      };
+    slot = r.slot;
+    out = await partiallySignTransaction([s.keyPair], tx);
+  }
+  const b = getBase64EncodedWireTransaction(out);
+  const rpc = rpcOf(env);
+  try {
+    const sim = await rpc.simulateTransaction(b, { encoding: "base64", sigVerify: true }).send();
+    if (sim.value.err) {
+      if (slot) await releaseSponsorSlot(env, slot);
+      return {
+        ok: false,
+        status: 422,
+        error: "the network rejected this transaction in simulation",
+        logs: sim.value.logs?.slice(-8),
+      };
+    }
+  } catch (e) {
+    if (slot) await releaseSponsorSlot(env, slot); // nothing was sent
+    throw e;
+  }
+  // From here the transaction may land even if the call errors, so the slot stays used.
+  const sig = await rpc.sendTransaction(b, { encoding: "base64", skipPreflight: true }).send();
+  if (slot) await confirmSponsorSlot(env, slot, sig);
+  return { ok: true, signature: sig };
+}
+
+export function chainView(env: Env): ChainView {
+  const rpc = rpcOf(env);
+  return {
+    async sigStatus(sig) {
+      const r = await rpc.getSignatureStatuses([sig as Signature]).send();
+      const st = r.value[0];
+      if (!st) return "pending";
+      if (st.err) return "err";
+      return st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized" ? "ok" : "pending";
+    },
+    requestPending: (a) => requestPending(rpc, address(a)),
+    async position(a) {
+      const p = await readPosition(rpc, address(a));
+      return p ? { size: usd6(p.sizeUsd), entry: usd6(p.price), coll: usd6(p.collateralUsd), pnl: usd6(p.realisedPnlUsd) } : null;
+    },
+  };
+}

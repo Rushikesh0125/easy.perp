@@ -1,0 +1,10 @@
+{
+  "name": "easy.perp",
+  "short_name": "easy.perp",
+  "description": "Draw your trade on the chart, get a perpetual position you can understand.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#11100E",
+  "theme_color": "#11100E",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

@@ -1,0 +1,30 @@
+{
+  "name": "@easyperp/jupiter",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "codegen": "tsx scripts/codegen.ts",
+    "read": "tsx scripts/read-pool.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "simulate": "tsx scripts/simulate.ts",
+    "live": "tsx scripts/live.ts",
+    "simulate:trades": "tsx scripts/simulate-trades.ts"
+  },
+  "dependencies": {
+    "@solana-program/compute-budget": "^0.20.0",
+    "@solana-program/system": "^0.16.0",
+    "@solana-program/token": "^0.18.0",
+    "@solana/kit": "^8.6.0",
+    "@solana/program-client-core": "^8.6.0"
+  },
+  "devDependencies": {
+    "@codama/nodes-from-anchor": "^1.5.6",
+    "@codama/renderers-js": "^2.9.0",
+    "codama": "^1.11.0",
+    "tsx": "^4.23.15"
+  }
+}

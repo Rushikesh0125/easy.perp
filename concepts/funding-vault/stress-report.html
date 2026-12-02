@@ -1,0 +1,334 @@
+<meta charset="utf-8">
+<title>Funding Vault Stress Test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: a research report. Verdict and key numbers first, then one section per test family. easy.perp tokens. */
+:root{
+  --bg:#E9E1CD; --s1:#F6F1E4; --s2:#DCD3BD;
+  --ink:#161512; --tx:#161512; --tx2:#4D483E; --tx3:#6F695C;
+  --line2:rgba(22,21,18,.2); --line3:rgba(22,21,18,.09);
+  --brand:#E8452C; --good:#2C6A45; --bad:#C2391A; --warn:#8F5A0C;
+  --s-1:#2a78d6; --s-2:#eb6834; --s-3:#1baf7a; --s-4:#eda100;
+  --div-pos:#2a78d6; --div-neg:#e34948; --div-mid:#f0efec;
+  --seq-lo:#cde2fb; --seq-hi:#184f95;
+  --fd:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --fm:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11100E; --s1:#1A1916; --s2:#25231F;
+  --ink:#ECE5D2; --tx:#ECE5D2; --tx2:#B2AA97; --tx3:#8B8475;
+  --line2:rgba(236,229,210,.18); --line3:rgba(236,229,210,.08);
+  --brand:#FF6A4D; --good:#8FCFA2; --bad:#FF7650; --warn:#EBB352;
+  --s-1:#3987e5; --s-2:#d95926; --s-3:#199e70; --s-4:#c98500;
+  --div-pos:#3987e5; --div-neg:#e66767; --div-mid:#383835;
+  --seq-lo:#25231F; --seq-hi:#3987e5; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11100E; --s1:#1A1916; --s2:#25231F;
+  --ink:#ECE5D2; --tx:#ECE5D2; --tx2:#B2AA97; --tx3:#8B8475;
+  --line2:rgba(236,229,210,.18); --line3:rgba(236,229,210,.08);
+  --brand:#FF6A4D; --good:#8FCFA2; --bad:#FF7650; --warn:#EBB352;
+  --s-1:#3987e5; --s-2:#d95926; --s-3:#199e70; --s-4:#c98500;
+  --div-pos:#3987e5; --div-neg:#e66767; --div-mid:#383835;
+  --seq-lo:#25231F; --seq-hi:#3987e5; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--tx);font:15px/1.55 var(--fd);margin:0}
+.wrap{max-width:1180px;margin:0 auto;padding-block:30px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:26px}
+header{display:flex;flex-direction:column;gap:10px}
+.eyebrow{font:600 11px var(--fm);letter-spacing:.08em;text-transform:uppercase;color:var(--tx3)}
+h1{margin:0;font-weight:850;font-stretch:118%;font-size:clamp(28px,4.2vw,42px);letter-spacing:-.02em;line-height:1.05;text-wrap:balance;max-width:24ch}
+h1 i{font-style:normal;color:var(--brand)}
+.lede{margin:0;color:var(--tx2);max-width:74ch}
+h2{margin:0;font-weight:800;font-stretch:115%;font-size:21px;letter-spacing:-.01em;text-wrap:balance}
+h3{margin:0;font-weight:800;font-stretch:112%;font-size:16px}
+.sub{margin:0;color:var(--tx3);font-size:13.5px;max-width:80ch}
+.panel{background:var(--s1);border:2px solid var(--ink);border-radius:14px}
+.card{padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.verdict{padding:18px 20px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start;border-color:var(--good)}
+.verdict .mark{font:800 13px var(--fm);color:var(--good);border:2px solid var(--good);border-radius:6px;padding:4px 8px;white-space:nowrap}
+.verdict p{margin:0;max-width:86ch}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:2px solid var(--ink);border-radius:14px;background:var(--s1);overflow:hidden}
+@media (max-width:900px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{padding:14px 16px;display:flex;flex-direction:column;gap:4px;border-left:1.5px solid var(--line2);border-top:1.5px solid var(--line2);margin:-1.5px 0 0 -1.5px;min-width:0}
+.tile .k{font:600 10.5px var(--fm);letter-spacing:.07em;text-transform:uppercase;color:var(--tx3)}
+.tile .v{font-weight:850;font-stretch:112%;font-size:clamp(22px,2.4vw,30px);line-height:1.1;font-variant-numeric:tabular-nums}
+.tile .n{font-size:12.5px;color:var(--tx2);line-height:1.4}
+.pill{display:inline-flex;align-items:center;gap:5px;font:600 10.5px var(--fm);letter-spacing:.05em;text-transform:uppercase;padding:2px 7px;border-radius:4px;border:1.5px solid currentColor;white-space:nowrap}
+.pill.good{color:var(--good)} .pill.bad{color:var(--bad)} .pill.warn{color:var(--warn)}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 10px;text-align:right;border-bottom:1.5px solid var(--line3);white-space:nowrap;vertical-align:middle}
+th{font:600 10.5px var(--fm);letter-spacing:.06em;text-transform:uppercase;color:var(--tx3);border-bottom-color:var(--line2);vertical-align:bottom;white-space:normal;min-width:72px}
+th:first-child,td:first-child{text-align:left}
+td.name b{display:block;font-weight:800}
+td.name span{display:block;color:var(--tx3);font-size:12px;white-space:normal;min-width:220px;max-width:300px}
+tr.hl td{background:var(--line3)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font:500 12px var(--fm);color:var(--tx2)}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
+.legend i.box{height:12px;width:12px;border-radius:3px;vertical-align:-2px}
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;overflow:visible}
+.ax{font:500 10.5px var(--fm);fill:var(--tx3)}
+.lab{font:600 11px var(--fm);fill:var(--tx2)}
+.grid-l{stroke:var(--line3);stroke-width:1}
+.tip{position:absolute;pointer-events:none;background:var(--s1);border:2px solid var(--ink);border-radius:8px;padding:8px 10px;font:12px/1.45 var(--fm);color:var(--tx);white-space:nowrap;box-shadow:4px 4px 0 var(--line2);z-index:5}
+.tip .sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.heat td.c{text-align:center;font:600 12.5px var(--fm);min-width:84px}
+.heat td.name{min-width:200px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+@media (max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+ol.recs{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;max-width:86ch}
+ol.recs li b{font-weight:800}
+ul.notes{margin:0;padding-left:18px;color:var(--tx2);font-size:13.5px;display:flex;flex-direction:column;gap:6px;max-width:90ch}
+ul.notes b{color:var(--tx)}
+.loading{font:500 13px var(--fm);color:var(--tx3)}
+.toggle{display:flex;gap:6px;flex-wrap:wrap}
+.toggle button{font:600 12px var(--fd);padding:5px 10px;border:1.5px solid var(--ink);border-radius:8px;background:var(--s1);color:var(--tx);cursor:pointer}
+.toggle button[aria-pressed="true"]{background:var(--ink);color:var(--s1)}
+.toggle button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">easy.perp · research · funding vault</div>
+    <h1>Does the funding vault <i>survive</i>?</h1>
+    <p class="lede" id="lede">Stakers pay traders' funding up to a cap and earn part of the builder fee. We ran the system through six years of real funding, thousands of random conditions and a dozen invented disasters, for seven different designs.</p>
+  </header>
+
+  <section class="panel verdict" id="verdict"><span class="mark">Verdict</span><p class="loading">Loading results…</p></section>
+
+  <section class="tiles" id="tiles" aria-label="Key results for the Standard design"></section>
+
+  <section class="panel card">
+    <h2>Seven designs, compared</h2>
+    <p class="sub">Monte Carlo: random 180-day windows from Sep 2020 to Nov 2026, each with randomly drawn trader behaviour and vault size. "Stakers' return" is a yearly rate. Payout ratio is funding paid ÷ fees earned: under 100% means the vault makes money, whatever its size.</p>
+    <div class="tablewrap"><table id="designs" aria-label="Design comparison"></table></div>
+  </section>
+
+  <section class="panel card">
+    <div><h2>Every 6-month stretch since 2020</h2><p class="sub">Stakers' yearly return for each 180-day window, starting every 15 days, with typical trader behaviour. The chart below it shows how hot crypto funding was in each window.</p></div>
+    <div class="legend" id="hist-legend"></div>
+    <div class="chart" id="ch-hist"></div>
+    <div class="chart" id="ch-btc"></div>
+  </section>
+
+  <section class="panel card">
+    <div><h2>Spread of outcomes</h2><p class="sub">Stakers' yearly return across 3,000 random runs per design. Thin line: 5th to 95th percentile. Box: middle half. Tick: median.</p></div>
+    <div class="chart" id="ch-mc"></div>
+  </section>
+
+  <section class="panel card">
+    <div><h2>Invented disasters</h2><p class="sub">Stakers' yearly return in each hypothetical scenario. Blue: stakers earn. Red: stakers lose. Hover a cell for the worst drawdown.</p></div>
+    <div class="tablewrap"><table class="heat" id="heat" aria-label="Hypothetical scenarios by design"></table></div>
+  </section>
+
+  <div class="two">
+    <section class="panel card">
+      <div><h2>What moves the result</h2><p class="sub">How strongly each condition helps (right) or hurts (left) the vault, Standard design, across the random runs. Rank correlation with the payout ratio.</p></div>
+      <div class="chart" id="ch-sens"></div>
+    </section>
+    <section class="panel card">
+      <div><h2>Fee needed, by conditions</h2><p class="sub">Builder fee (bps per fill) that covers the funding paid in 95% of runs, for the Standard coverage rules. Rows: average hold time. Columns: average BTC funding in the window.</p></div>
+      <div class="tablewrap"><table class="heat" id="feemap" aria-label="Fee needed by hold time and funding level"></table></div>
+    </section>
+  </div>
+
+  <section class="panel card">
+    <h2>What to build</h2>
+    <ol class="recs" id="recs"></ol>
+  </section>
+
+  <section class="panel card">
+    <h2>How the test works</h2>
+    <ul class="notes" id="notes">
+      <li><b>Markets:</b> BTC, ETH, SOL and eight Hyperliquid stock perps (AAPL, MSFT, GOOGL, AMZN, META, NVDA, TSLA, XYZ100).</li>
+      <li><b>Funding:</b> crypto uses Binance 8-hour funding until May 2023, then Hyperliquid hourly. Both rest at about 11% a year. Stock perps only exist since November 2025. For earlier windows their funding is rebuilt from their own history in week-long blocks that keep weekends on weekends.</li>
+      <li><b>Traders:</b> volume, hold time, long share, crowding onto the paying side, stock share and vault size are drawn at random for each run. Volume and hold times can rise when funding is hot.</li>
+      <li><b>Carry farmers:</b> traders who hedge elsewhere and only want the vault's coverage. They appear when the covered funding over the window beats their fees (builder fee, Hyperliquid's 4.5 bps taker fee each way and spread).</li>
+      <li><b>Stakers:</b> after a 15% drawdown, a random share of stakers withdraws once a 7-day cooldown has passed. The circuit breaker pauses coverage below 30% of the starting vault and resumes at 45%.</li>
+      <li><b>Not modelled:</b> operating costs, smart-contract or custody failure, Hyperliquid downtime, legal limits, and traders who game the rules in ways not listed here. The trader behaviour is modelled, not measured; real flow could differ.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const pct = (v, d = 0) => `${v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(d)}%`;
+  const money = (v) => `$${v.toFixed(2)}`;
+  const SERIES = [["standard", "--s-1"], ["generous", "--s-2"], ["balanced", "--s-3"], ["thin", "--s-4"]];
+  let S = null;
+
+  function tipAt(box, html, x, y) {
+    let tip = box.querySelector(".tip");
+    if (!tip) { tip = document.createElement("div"); tip.className = "tip"; box.appendChild(tip); }
+    tip.innerHTML = html; tip.hidden = false;
+    const bw = box.clientWidth, tw = tip.offsetWidth;
+    tip.style.left = `${Math.min(Math.max(0, x + 14), bw - tw)}px`;
+    tip.style.top = `${Math.max(0, y - tip.offsetHeight - 10)}px`;
+  }
+  const hideTip = (box) => { const t = box.querySelector(".tip"); if (t) t.hidden = true; };
+  function ticks(lo, hi, n) {
+    const span = hi - lo || 1, s0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(s0)));
+    const step = [1, 2, 2.5, 5, 10].map((s) => s * mag).find((s) => span / s <= n) || 10 * mag;
+    const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10)); return out;
+  }
+  const D = (id) => S.designs.find((d) => d.id === id);
+  const MC = (id) => S.monteCarlo[id].summary;
+  const HIST = (id) => S.historical.find((h) => h.design === id);
+
+  function verdict() {
+    const st = MC("standard"), bal = MC("balanced"), gen = MC("generous"), thin = MC("thin");
+    const hist = HIST("standard").summary;
+    const total = (S.historical[0].windows.length + S.runs + S.hypothetical.length) * S.designs.length;
+    $("lede").textContent = `Stakers pay traders' funding up to a cap and earn part of the builder fee. We ran ${total.toLocaleString()} simulations: every 6-month stretch of real funding from ${S.data.from.slice(0, 7)} to ${S.data.to.slice(0, 7)}, ${S.runs.toLocaleString()} random conditions and ${S.hypothetical.length} invented disasters, for ${S.designs.length} designs.`;
+    $("verdict").innerHTML = `<span class="mark">✓ Verdict</span><p>The system holds up, as long as coverage stays short. With 24-hour coverage, the vault lost money in <b>${pct(st.loss)}</b> of ${S.runs.toLocaleString()} random runs and in none of the ${S.historical[0].windows.length} real 6-month stretches since 2020, the 2021 mania included. The danger is long coverage: a 7-day window draws carry farmers and lost money in <b>${pct(gen.loss)}</b> of runs. The 5 bps fee is more than the vault needs. A 2 bps fee that rises when funding runs hot (<b>Balanced</b>) stayed profitable everywhere while charging traders about half as much.</p>`;
+    const tiles = [
+      ["Runs where stakers lost", pct(st.loss), `Standard design, ${S.runs.toLocaleString()} random runs. Ruined: ${pct(st.ruin)}.`],
+      ["Worst real 6 months", `${pct(hist.apr.p5 > 0 ? Math.min(...HIST("standard").windows.map((w) => w.apr)) : hist.apr.p5)}/yr`, "Stakers' return in the worst 180-day stretch since 2020."],
+      ["Fee that covers 95% of runs", `${st.beFee.p95.toFixed(1)} bps`, `Per fill, with 24-hour coverage. Worst run: ${st.beFee.max.toFixed(1)} bps. Standard charges 5.`],
+      ["Trader pays → saves, per $1k", `${money(bal.feePer1k)} → ${money(bal.savedPer1k)}`, `Balanced design, median run. Standard: ${money(st.feePer1k)} → ${money(st.savedPer1k)}.`],
+    ];
+    $("tiles").innerHTML = tiles.map(([k, v, n]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="n">${n}</div></div>`).join("");
+  }
+
+  function designTable() {
+    const rows = S.designs.map((d) => {
+      const s = MC(d.id);
+      const verdict = s.loss === 0 && s.ruin === 0 ? `<span class="pill good">✓ Safe</span>` : s.loss < 0.1 ? `<span class="pill warn">! Marginal</span>` : `<span class="pill bad">✕ Risky</span>`;
+      return `<tr class="${d.id === "balanced" ? "hl" : ""}"><td class="name"><b>${d.name}</b><span>${d.what}</span></td><td>${verdict}</td><td>${pct(s.apr.p5)} / <b>${pct(s.apr.p50)}</b> / ${pct(s.apr.p95)}</td><td>${pct(s.payout.p50)} / ${pct(s.payout.p95)}</td><td>${pct(s.loss)}</td><td>${pct(s.ruin)}</td><td>${pct(s.dd.p95)}</td><td>${pct(s.pausedAny)}</td><td>${pct(s.arbShare)}</td><td>${pct(s.free)}</td><td>${money(s.feePer1k)} → ${money(s.savedPer1k)}</td></tr>`;
+    });
+    $("designs").innerHTML = `<thead><tr><th>Design</th><th>Result</th><th>Stakers' return / yr<br>p5 / median / p95</th><th>Payout ratio<br>median / p95</th><th>Runs that lost</th><th>Runs ruined</th><th>Drawdown, p95</th><th>Runs with coverage paused</th><th>Paid to carry farmers</th><th>Paying traders who pay nothing</th><th>Trader fee → saved, per $1k</th></tr></thead><tbody>${rows.join("")}</tbody>`;
+  }
+
+  function lineChart(box, series, opts) {
+    box.innerHTML = "";
+    const W = box.clientWidth, H = opts.h, m = { l: 52, r: 14, t: 10, b: 24 };
+    const n = series[0].vals.length;
+    let lo = Math.min(opts.min ?? Infinity, ...series.flatMap((s) => s.vals)), hi = Math.max(...series.flatMap((s) => s.vals));
+    if (opts.zero) lo = Math.min(lo, 0);
+    const pad = (hi - lo) * 0.08; hi += pad; if (lo < 0) lo -= pad;
+    const x = (i) => m.l + (i / (n - 1)) * (W - m.l - m.r);
+    const y = (v) => m.t + ((hi - v) / (hi - lo)) * (H - m.t - m.b);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": opts.label }, box);
+    for (const v of ticks(lo, hi, 4)) {
+      el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: "grid-l", ...(v === 0 ? { stroke: "var(--tx3)", "stroke-dasharray": "3 3" } : {}) }, svg);
+      el("text", { x: m.l - 8, y: y(v) + 3.5, "text-anchor": "end", class: "ax" }, svg).textContent = opts.fmt(v);
+    }
+    let lastYear = "";
+    opts.xlabels.forEach((lab, i) => { const yr = lab.slice(0, 4); if (yr !== lastYear && lab.slice(5, 7) <= "01") { lastYear = yr; el("text", { x: x(i), y: H - 6, "text-anchor": "middle", class: "ax" }, svg).textContent = yr; } });
+    for (const s of series) {
+      el("path", { d: s.vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(""), fill: "none", stroke: `var(${s.color})`, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+    }
+    const cross = el("line", { y1: m.t, y2: H - m.b, stroke: "var(--tx2)", "stroke-width": 1, visibility: "hidden" }, svg);
+    const dots = series.map((s) => el("circle", { r: 4, fill: `var(${s.color})`, stroke: "var(--s1)", "stroke-width": 2, visibility: "hidden" }, svg));
+    const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
+    hit.addEventListener("pointermove", (e) => {
+      const rect = svg.getBoundingClientRect(), px = ((e.clientX - rect.left) * W) / rect.width;
+      const i = Math.max(0, Math.min(n - 1, Math.round(((px - m.l) / (W - m.l - m.r)) * (n - 1))));
+      cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+      series.forEach((s, k) => { dots[k].setAttribute("cx", x(i)); dots[k].setAttribute("cy", y(s.vals[i])); dots[k].setAttribute("visibility", "visible"); });
+      tipAt(box, `<b>${opts.tipTitle(i)}</b><br>${series.map((s) => `<span class="sw" style="background:var(${s.color})"></span>${s.name} ${opts.fmt(s.vals[i])}`).join("<br>")}`, x(i) * (rect.width / W), y(Math.max(...series.map((s) => s.vals[i]))) * (rect.height / H));
+    });
+    hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); hideTip(box); });
+  }
+
+  function historical() {
+    const series = SERIES.map(([id, color]) => ({ name: D(id).name, color, vals: HIST(id).windows.map((w) => w.apr) }));
+    $("hist-legend").innerHTML = series.map((s) => `<span><i style="background:var(${s.color})"></i>${s.name}</span>`).join("");
+    const w = HIST("standard").windows;
+    const tipTitle = (i) => `${w[i].start} → ${w[i].end}`;
+    lineChart($("ch-hist"), series, { h: 260, zero: true, fmt: (v) => pct(v), xlabels: w.map((x) => x.start), tipTitle, label: "Stakers' yearly return per 180-day window since 2020, four designs" });
+    lineChart($("ch-btc"), [{ name: "BTC funding / yr", color: "--tx2", vals: w.map((x) => x.btcApr) }], { h: 120, zero: true, fmt: (v) => pct(v), xlabels: w.map((x) => x.start), tipTitle, label: "Average BTC funding per window" });
+  }
+
+  function monteCarlo() {
+    const box = $("ch-mc"); box.innerHTML = "";
+    const ds = S.designs;
+    const W = box.clientWidth, rowH = 34, m = { l: 110, r: 16, t: 8, b: 26 }, H = m.t + m.b + rowH * ds.length;
+    const all = ds.flatMap((d) => [MC(d.id).apr.p5, MC(d.id).apr.p95]);
+    let lo = Math.min(0, ...all), hi = Math.max(...all); const pad = (hi - lo) * 0.05; lo -= pad; hi += pad;
+    const x = (v) => m.l + ((v - lo) / (hi - lo)) * (W - m.l - m.r);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "Spread of stakers' yearly return by design" }, box);
+    for (const v of ticks(lo, hi, 6)) {
+      el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b, class: "grid-l", ...(v === 0 ? { stroke: "var(--tx3)", "stroke-dasharray": "3 3" } : {}) }, svg);
+      el("text", { x: x(v), y: H - 8, "text-anchor": "middle", class: "ax" }, svg).textContent = pct(v);
+    }
+    ds.forEach((d, k) => {
+      const s = MC(d.id).apr, cy = m.t + rowH * k + rowH / 2;
+      const neg = s.p50 < 0 || MC(d.id).loss > 0.05;
+      const col = neg ? "var(--bad)" : "var(--s-1)";
+      el("text", { x: m.l - 10, y: cy + 4, "text-anchor": "end", class: "lab" }, svg).textContent = d.name;
+      el("line", { x1: x(s.p5), x2: x(s.p95), y1: cy, y2: cy, stroke: col, "stroke-width": 2 }, svg);
+      el("rect", { x: x(s.p25), y: cy - 8, width: Math.max(2, x(s.p75) - x(s.p25)), height: 16, rx: 4, fill: col, opacity: 0.25, stroke: col, "stroke-width": 1.5 }, svg);
+      el("line", { x1: x(s.p50), x2: x(s.p50), y1: cy - 10, y2: cy + 10, stroke: "var(--ink)", "stroke-width": 2.5 }, svg);
+      const hit = el("rect", { x: 0, y: cy - rowH / 2, width: W, height: rowH, fill: "transparent" }, svg);
+      hit.addEventListener("pointermove", (e) => { const rect = svg.getBoundingClientRect(); tipAt(box, `<b>${d.name}</b><br>p5 ${pct(s.p5)} · p25 ${pct(s.p25)}<br>median ${pct(s.p50)}<br>p75 ${pct(s.p75)} · p95 ${pct(s.p95)}<br>lost money in ${pct(MC(d.id).loss)} of runs`, (e.clientX - rect.left), cy * (rect.height / H)); });
+      hit.addEventListener("pointerleave", () => hideTip(box));
+    });
+  }
+
+  const divColor = (v, scale) => {
+    const t = Math.max(-1, Math.min(1, v / scale));
+    const w = Math.round(Math.abs(t) * 70);
+    return `color-mix(in oklab, var(${t >= 0 ? "--div-pos" : "--div-neg"}) ${w}%, var(--div-mid))`;
+  };
+  function heat() {
+    const ds = S.designs.filter((d) => d.id !== "nobreaker");
+    const head = `<thead><tr><th>Scenario</th>${ds.map((d) => `<th style="text-align:center">${d.name}</th>`).join("")}</tr></thead>`;
+    const rows = S.hypothetical.map((h) => `<tr><td class="name"><b>${h.name}</b><span>${h.what}</span></td>${ds.map((d) => { const r = h.results[d.id]; return `<td class="c" style="background:${divColor(r.apr, 0.6)}" title="${d.name} · ${h.name}: ${pct(r.apr)} a year, worst drawdown ${pct(r.dd)}${r.ruin ? ", vault emptied" : ""}">${pct(r.apr)}${r.ruin ? " ✕" : ""}</td>`; }).join("")}</tr>`).join("");
+    $("heat").innerHTML = head + `<tbody>${rows}</tbody>`;
+  }
+
+  function sensitivity() {
+    const box = $("ch-sens"); box.innerHTML = "";
+    const s = S.sensitivity;
+    const W = box.clientWidth, rowH = 28, m = { l: Math.min(230, W * 0.48), r: 40, t: 4, b: 22 }, H = m.t + m.b + rowH * s.length;
+    const x = (v) => m.l + ((v + 1) / 2) * (W - m.l - m.r);
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": "What helps or hurts the vault" }, box);
+    for (const v of [-1, -0.5, 0, 0.5, 1]) {
+      el("line", { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b, class: "grid-l", ...(v === 0 ? { stroke: "var(--tx3)" } : {}) }, svg);
+      el("text", { x: x(v), y: H - 6, "text-anchor": "middle", class: "ax" }, svg).textContent = v > 0 ? `+${v}` : `${v}`;
+    }
+    s.forEach((r, k) => {
+      const cy = m.t + rowH * k + rowH / 2, x0 = x(0), x1 = x(r.corr);
+      el("text", { x: m.l - 10, y: cy + 4, "text-anchor": "end", class: "lab", style: "font-family:var(--fd);font-weight:500;font-size:12px;fill:var(--tx2)" }, svg).textContent = r.name;
+      el("rect", { x: Math.min(x0, x1), y: cy - 8, width: Math.max(2, Math.abs(x1 - x0)), height: 16, rx: 3, fill: r.corr >= 0 ? "var(--div-pos)" : "var(--div-neg)" }, svg);
+      el("text", { x: r.corr >= 0 ? x1 + 6 : x0 + 6, y: cy + 4, "text-anchor": "start", class: "ax", style: "fill:var(--tx2)" }, svg).textContent = r.corr > 0 ? `+${r.corr.toFixed(2)}` : r.corr.toFixed(2);
+    });
+  }
+
+  function feeMap() {
+    const { holdBins, heatBins, cells } = S.ruinMap;
+    const max = Math.max(...cells.flat().map((c) => c.beFee ?? 0));
+    const hl = (a, b) => `${a}–${b === 241 ? "240" : b} h`;
+    const fl = (a, b) => `${a < 0 ? "below" : pct(a)}${a < 0 ? " " + pct(b) : "–" + pct(b)}`;
+    const head = `<thead><tr><th>Avg hold</th>${heatBins.slice(0, -1).map((b, j) => `<th style="text-align:center">BTC funding ${fl(b, heatBins[j + 1])}</th>`).join("")}</tr></thead>`;
+    const rows = cells.map((row, i) => `<tr><td>${hl(holdBins[i], holdBins[i + 1])}</td>${row.map((c) => c.n < 8 || c.beFee == null ? `<td class="c" style="color:var(--tx3)">–</td>` : `<td class="c" style="background:color-mix(in oklab, var(--seq-hi) ${Math.round((c.beFee / max) * 75)}%, var(--seq-lo))" title="${c.n} runs · median payout ratio ${pct(c.payout)}">${c.beFee.toFixed(1)}</td>`).join("")}</tr>`).join("");
+    $("feemap").innerHTML = head + `<tbody>${rows}</tbody>`;
+  }
+
+  function recs() {
+    const st = MC("standard"), bal = MC("balanced"), gen = MC("generous"), thin = MC("thin");
+    const items = [
+      `<b>Keep coverage short: 24 hours.</b> The window caps what any one position can cost the vault. At 7 days, carry farmers took ${pct(gen.arbShare)} of payouts and the vault lost money in ${pct(gen.loss)} of runs; its 95th-percentile break-even fee (${gen.beFee.p95.toFixed(1)} bps) is near Hyperliquid's 10 bps ceiling.`,
+      `<b>Use a low base fee that rises with funding heat (Balanced).</b> 2 bps in calm markets, climbing toward 10 bps when 7-day crypto funding runs hot. It never lost money in any test and costs traders ${money(bal.feePer1k)} per $1,000 instead of ${money(st.feePer1k)}.`,
+      `<b>Don't go below about 2 bps flat.</b> At 1.5 bps the vault lost money in ${pct(thin.loss)} of runs. 95% of conditions need ${st.beFee.p95.toFixed(1)} bps or less; the worst run needed ${st.beFee.max.toFixed(1)}.`,
+      `<b>Watch hold times first, funding level second.</b> They are by far the strongest drivers. Publish the coverage window clearly and show its countdown on every position.`,
+      `<b>Keep the circuit breaker and the withdrawal cooldown.</b> With 24-hour coverage the breaker never fired. Under 7-day coverage it paused coverage in ${pct(gen.pausedAny)} of runs, and no run emptied the vault. It costs nothing in normal times.`,
+      `<b>Sell protection, not a discount.</b> In a median run a trader pays more in fees than the vault saves them in funding (${money(bal.feePer1k)} vs ${money(bal.savedPer1k)} per $1,000). The value is that funding never surprises them: ${pct(st.free)} of positions on the paying side pay no funding at all.`,
+    ];
+    $("recs").innerHTML = items.map((x) => `<li>${x}</li>`).join("");
+  }
+
+  function render() { if (!S) return; verdict(); designTable(); historical(); monteCarlo(); heat(); sensitivity(); feeMap(); recs(); }
+  let rw = 0;
+  new ResizeObserver(() => { if (document.body.clientWidth !== rw) { rw = document.body.clientWidth; render(); } }).observe(document.body);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+  fetch("stress.json").then((r) => r.json()).then((d) => { S = d; render(); })
+    .catch(() => { $("verdict").innerHTML = '<span class="mark">!</span><p>Could not load the results (stress.json). Reload the page to try again.</p>'; });
+})();
+</script>
