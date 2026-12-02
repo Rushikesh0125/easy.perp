@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { useAuth } from "../auth/store";
 import { type Order, toast, useApp } from "../store";
 import { api } from "./api";
+import { signWithExternal } from "./extWallet";
 
 const b64ToBytes = (s: string) => new Uint8Array(getBase64Encoder().encode(s));
 const bytesToB64 = (b: Uint8Array) => getBase64Decoder().decode(b);
@@ -13,7 +14,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function sign(b64: string) {
   const a = useAuth.getState().api;
   if (!a) throw new Error("Sign in first");
-  return bytesToB64(await a.signTransaction(b64ToBytes(b64)));
+  const tx = b64ToBytes(b64);
+  return bytesToB64(useAuth.getState().walletKind === "external" ? await signWithExternal(tx) : await a.signTransaction(tx));
 }
 
 /* ---------- funding vault ---------- */

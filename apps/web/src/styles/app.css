@@ -2756,3 +2756,20 @@ details.adj[open] > summary::after {
   text-transform: uppercase;
   color: var(--tx2);
 }
+
+/* Outside wallet (Account) */
+.xw {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: var(--bw) solid var(--line2);
+}
+.xw p {
+  margin: 0;
+  font-size: 13.5px;
+  text-align: left;
+}
+.xw .btn img {
+  border-radius: 4px;
+}

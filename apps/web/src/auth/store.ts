@@ -19,7 +19,13 @@ export interface AuthState {
   phase: AuthPhase;
   error?: string;
   email?: string;
+  /** The trading wallet: the embedded one, or a linked outside wallet (walletKind "external"). */
   wallet?: string;
+  walletKind?: "embedded" | "external";
+  /** The server allows linking an outside wallet (EXTERNAL_WALLETS=1). */
+  externalOn?: boolean;
+  /** Our account id (the Privy user id), from POST /me. */
+  accountId?: string;
   balances?: { sol: number; usdc: number } | null;
   api: AuthApi | null;
 }

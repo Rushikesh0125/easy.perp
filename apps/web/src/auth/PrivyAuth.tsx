@@ -4,6 +4,7 @@ import { PrivyProvider, useLoginWithOAuth, usePrivy } from "@privy-io/react-auth
 import { useCreateWallet, useExportWallet, useSignTransaction, useWallets } from "@privy-io/react-auth/solana";
 import { type ReactNode, useEffect, useRef } from "react";
 import { api, refreshBalances } from "../lib/api";
+import { resumeExternal } from "../lib/extWallet";
 import { useApp } from "../store";
 import { onbFlag, PRIVY_APP_ID, useAuth } from "./store";
 
@@ -54,7 +55,14 @@ function PrivyBridge() {
         signOut: async () => {
           await logout();
           registered.current = null;
-          useAuth.setState({ phase: "out", email: undefined, wallet: undefined, balances: undefined });
+          useAuth.setState({
+            phase: "out",
+            email: undefined,
+            wallet: undefined,
+            walletKind: undefined,
+            accountId: undefined,
+            balances: undefined,
+          });
         },
         getToken: () => getAccessToken(),
         signTransaction: async (tx) => {
@@ -94,10 +102,20 @@ function PrivyBridge() {
     if (registered.current === embedded.address) return;
     useAuth.setState({ phase: "register", email, wallet: embedded.address });
     registered.current = embedded.address;
-    api("/me", { method: "POST", json: { wallet: embedded.address } })
-      .then(() => {
-        useAuth.setState({ phase: "in" });
+    api<{ id: string; wallet: string; kind?: "embedded" | "external"; external?: boolean }>("/me", {
+      method: "POST",
+      json: { wallet: embedded.address },
+    })
+      .then((me) => {
+        useAuth.setState({
+          phase: "in",
+          accountId: me.id,
+          wallet: me.wallet,
+          walletKind: me.kind ?? "embedded",
+          externalOn: !!me.external,
+        });
         refreshBalances();
+        resumeExternal();
       })
       .catch((e) => {
         // The API may not be configured yet in local dev; the wallet still works.

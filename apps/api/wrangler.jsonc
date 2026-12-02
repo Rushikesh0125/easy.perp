@@ -26,6 +26,7 @@
     { "tag": "v2", "new_sqlite_classes": ["MarketFeed"] }
   ],
   "vars": { "VENUE": "jupiter" }
+  // Optional vars: SOCIAL_HOURLY_LIMIT (default 10), EXTERNAL_WALLETS ("1" to allow outside wallets, default off)
   // Secrets (set with `wrangler secret put`, or locally in .dev.vars):
   //   ANTHROPIC_API_KEY, PRIVY_APP_ID, PRIVY_APP_SECRET, RPC_URL, FEE_PAYER_KEY
 }

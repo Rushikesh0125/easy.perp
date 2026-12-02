@@ -24,6 +24,8 @@ export interface Env {
   SPONSOR_DAILY_LIMIT?: string;
   /** Crowd ideas a user may post per hour (default 10). */
   SOCIAL_HOURLY_LIMIT?: string;
+  /** "1" lets users trade from an outside Wallet Standard wallet they link by signing a message (default off). */
+  EXTERNAL_WALLETS?: string;
   ANTHROPIC_API_KEY?: string;
   /** Model for explanations (default claude-opus-5-5 at low effort). */
   AI_MODEL?: string;

@@ -9,3 +9,4 @@ export * from "./sim";
 export * from "./social";
 export * from "./types";
 export * from "./venue";
+export * from "./walletLink";

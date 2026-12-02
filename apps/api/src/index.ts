@@ -11,6 +11,7 @@ import { cachedCandles, GRANULARITY_HOURS, PRODUCTS } from "./market/feed";
 import { socialAuthed, socialPublic } from "./social";
 import { vaultInfo } from "./vault";
 import { verifyWalletOwnership } from "./wallet";
+import { externalWalletsOn, linkWallet, unlinkWallet } from "./walletLink";
 
 export type { Env };
 
@@ -98,9 +99,20 @@ authed.post("/me", async (c) => {
   const { wallet } = await c.req.json<{ wallet?: string }>();
   if (!wallet || !isAddress(wallet)) return c.json({ error: "wallet address required" }, 400);
   const id = c.get("userId");
-  const row = await c.env.DB.prepare("SELECT wallet FROM users WHERE privy_id = ?").bind(id).first<{ wallet: string | null }>();
-  if (row?.wallet && row.wallet !== wallet) return c.json({ error: "this account is bound to a different wallet" }, 409);
-  if (row?.wallet === wallet) return c.json({ id, wallet });
+  const row = await c.env.DB.prepare("SELECT wallet, embedded_wallet, wallet_kind FROM users WHERE privy_id = ?")
+    .bind(id)
+    .first<{ wallet: string | null; embedded_wallet: string | null; wallet_kind: string }>();
+  // `wallet` here is always the Privy embedded wallet; the trading wallet may be a linked outside one.
+  const embedded = row?.embedded_wallet ?? row?.wallet;
+  const me = () => ({
+    id,
+    wallet: row?.wallet ?? wallet,
+    kind: row?.wallet_kind ?? "embedded",
+    embedded: wallet,
+    external: externalWalletsOn(c.env),
+  });
+  if (embedded && embedded !== wallet) return c.json({ error: "this account is bound to a different wallet" }, 409);
+  if (embedded === wallet) return c.json(me());
   const taken = await c.env.DB.prepare("SELECT privy_id FROM users WHERE wallet = ? AND privy_id != ?")
     .bind(wallet, id)
     .first<{ privy_id: string }>();
@@ -108,11 +120,22 @@ authed.post("/me", async (c) => {
   const check = await verifyWalletOwnership(c.env, id, wallet);
   if (!check.ok) return c.json({ error: check.error }, check.status);
   await c.env.DB.prepare(
-    "INSERT INTO users (id, privy_id, wallet) VALUES (?1, ?1, ?2) ON CONFLICT(privy_id) DO UPDATE SET wallet = excluded.wallet",
+    `INSERT INTO users (id, privy_id, wallet, embedded_wallet) VALUES (?1, ?1, ?2, ?2)
+     ON CONFLICT(privy_id) DO UPDATE SET wallet = excluded.wallet, embedded_wallet = excluded.wallet, wallet_kind = 'embedded'`,
   )
     .bind(id, wallet)
     .run();
-  return c.json({ id, wallet });
+  return c.json({ id, wallet, kind: "embedded", embedded: wallet, external: externalWalletsOn(c.env) });
+});
+
+/** Trade from an outside wallet instead (EXTERNAL_WALLETS=1): proven by a signed message, see walletLink.ts. */
+authed.put("/me/wallet", async (c) => {
+  const r = await linkWallet(c.env, c.get("userId"), await c.req.json().catch(() => ({})));
+  return r.ok ? c.json(r) : c.json({ error: r.error }, r.status);
+});
+authed.delete("/me/wallet", async (c) => {
+  const r = await unlinkWallet(c.env, c.get("userId"));
+  return r.ok ? c.json(r) : c.json({ error: r.error }, r.status);
 });
 
 /** SOL and USDC balances of the user's wallet, via our RPC (keeps the RPC key server-side). */

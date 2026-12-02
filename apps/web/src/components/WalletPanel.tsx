@@ -3,11 +3,13 @@ import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { useAuth } from "../auth/store";
 import { refreshBalances } from "../lib/api";
+import { discoverWallets, extWallet, useExt } from "../lib/extWallet";
 import { toast } from "../store";
 import { Icon, Ti } from "./Icons";
 
 export function WalletPanel() {
-  const { wallet, balances, phase, error, api } = useAuth();
+  const { wallet, balances, phase, error, api, walletKind, externalOn } = useAuth();
+  const external = walletKind === "external";
   const [qr, setQr] = useState("");
   const [showQr, setShowQr] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -62,9 +64,13 @@ export function WalletPanel() {
             <span
               className="chipi"
               tabIndex={0}
-              data-tip="Created for you at sign-in. Only you can sign with it; easy.perp never holds the key."
+              data-tip={
+                external
+                  ? "Your own wallet app signs every trade. easy.perp never holds the key."
+                  : "Created for you at sign-in. Only you can sign with it; easy.perp never holds the key."
+              }
             >
-              You own this wallet
+              {external ? "Your wallet app" : "You own this wallet"}
               <Ti />
             </span>
             <span
@@ -83,9 +89,11 @@ export function WalletPanel() {
             <button type="button" className="btn sm" onClick={refresh} disabled={busy}>
               {busy ? "Refreshing…" : "Refresh"}
             </button>
-            <button type="button" className="btn sm" onClick={() => api?.exportWallet().catch((e) => toast(String(e)))}>
-              Export key
-            </button>
+            {!external && (
+              <button type="button" className="btn sm" onClick={() => api?.exportWallet().catch((e) => toast(String(e)))}>
+                Export key
+              </button>
+            )}
           </div>
           {showQr && (
             <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
@@ -102,6 +110,7 @@ export function WalletPanel() {
               </p>
             </div>
           )}
+          {externalOn && phase === "in" && <OutsideWallet />}
           {error && phase === "in" && (
             <p className="fine" style={{ textAlign: "left", margin: 0 }}>
               {error}
@@ -110,5 +119,59 @@ export function WalletPanel() {
         </>
       )}
     </section>
+  );
+}
+
+/** Trade from Phantom, Solflare or another installed wallet instead of the one made at sign-in. */
+function OutsideWallet() {
+  const { wallets, active, busy } = useExt();
+  const { wallet, walletKind } = useAuth();
+  useEffect(discoverWallets, []);
+  if (walletKind === "external")
+    return (
+      <div className="xw">
+        <p className="muted">
+          {active ? (
+            <>
+              Trades are signed in <b>{active.wallet.name}</b>.
+            </>
+          ) : (
+            "Trades are signed in your wallet app. Connect it to sign."
+          )}
+        </p>
+        <div className="row">
+          {!active &&
+            wallets.map((w) => (
+              <button key={w.name} type="button" className="btn sm" onClick={() => extWallet.reconnect(w)}>
+                <img src={w.icon} alt="" width={18} height={18} /> Connect {w.name}
+              </button>
+            ))}
+          <button type="button" className="btn sm" disabled={busy} onClick={extWallet.unlink}>
+            Use my Google wallet
+          </button>
+        </div>
+        {!active && wallets.length === 0 && (
+          <p className="fine">No wallet app found in this browser for {wallet?.slice(0, 4)}….</p>
+        )}
+      </div>
+    );
+  return (
+    <div className="xw">
+      <p className="muted">
+        Prefer your own wallet app? Link it and trades are signed there. You'll sign a short message to prove it's yours; it costs
+        nothing.
+      </p>
+      {wallets.length ? (
+        <div className="row">
+          {wallets.map((w) => (
+            <button key={w.name} type="button" className="btn sm" disabled={busy} onClick={() => extWallet.link(w)}>
+              <img src={w.icon} alt="" width={18} height={18} /> {busy ? "Waiting for the wallet…" : `Use ${w.name}`}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="fine">No Solana wallet app found in this browser (Phantom, Solflare, Backpack…).</p>
+      )}
+    </div>
   );
 }
