@@ -2599,15 +2599,13 @@ details.adj[open] > summary::after {
 .earn .dot.warn {
   background: var(--warnf);
 }
-.earn .ehow,
-.earn .erisk {
+.earn .ehow {
   padding: 16px 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
-.earn .ehow h2,
-.earn .erisk h2 {
+.earn .ehow h2 {
   margin: 0;
   font-size: var(--t-l);
   font-stretch: 115%;
@@ -2615,61 +2613,156 @@ details.adj[open] > summary::after {
   align-items: center;
   gap: 8px;
 }
-.earn .esteps {
+/* How it earns: worked example of the money flow, then the risks as chips */
+.earn .eflow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.15fr) auto minmax(0, 1.3fr);
+  align-items: stretch;
+  gap: 8px;
+}
+.earn .enode {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px;
+  border: var(--bw) solid var(--line2);
+  border-radius: var(--r-m);
+  background: var(--s2);
+  min-width: 0;
+}
+.earn .enode small {
+  font: 500 11px var(--fm);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--tx2);
+}
+.earn .enode > b {
+  font-size: 22px;
+  font-stretch: 115%;
+  font-weight: 800;
+}
+.earn .eico svg {
+  width: 26px;
+  height: 26px;
+}
+.earn .earrow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--tx2);
+  font: 600 11px var(--fm);
+  white-space: nowrap;
+}
+.earn .earrow svg {
+  width: 26px;
+  height: 26px;
+  color: var(--tx);
+}
+.earn .esplit {
+  display: flex;
+  height: 28px;
+  border: var(--bw) solid var(--ink);
+  border-radius: 6px;
+  overflow: hidden;
+  font: 700 11.5px var(--fm);
+}
+.earn .esplit i {
+  font-style: normal;
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  background: var(--s1);
+  color: var(--tx2);
+}
+.earn .esplit i:first-child {
+  flex-grow: 0;
+  flex-shrink: 0;
+  background: var(--gainf);
+  color: var(--tx);
+  border-right: var(--bw) solid var(--ink);
+}
+.earn .ekey {
+  font-size: var(--t-s);
+  color: var(--tx2);
+}
+.earn .ekey b {
+  color: var(--tx);
+}
+.earn .evault {
+  border-color: var(--ink);
+}
+.earn .eout {
   margin: 0;
   padding: 0;
   list-style: none;
-  counter-reset: s;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-.earn .esteps li {
-  counter-increment: s;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 12px;
-  border: var(--bw) solid var(--line2);
-  border-radius: var(--r-m);
-  font-size: var(--t-s);
-  color: var(--tx2);
+  gap: 6px;
 }
-.earn .esteps li::before {
-  content: counter(s);
-  font: 800 12px var(--fm);
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--sel);
-  color: var(--onsel);
-}
-.earn .esteps b {
-  color: var(--tx);
-  font-size: var(--t-m);
-}
-.earn .erisk ul {
-  margin: 0;
-  padding-left: 18px;
+.earn .eout li {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--s1);
   font-size: var(--t-s);
-  color: var(--tx2);
-  max-width: 90ch;
+  font-weight: 600;
 }
-.earn .erisk b {
-  color: var(--tx);
+.earn .eout li.you {
+  background: var(--gainf);
+}
+.earn .eout svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.earn .erisks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.earn .erisks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: var(--bw) solid var(--line2);
+  border-radius: 999px;
+  font-size: var(--t-s);
+  font-weight: 600;
+}
+.earn .erisks li.bad {
+  border-color: var(--warnf);
+  color: var(--warn);
+}
+.earn .erisks svg {
+  width: 16px;
+  height: 16px;
 }
 .chipi.demo-chip {
   border-style: dashed;
 }
 @container app (max-width: 719px) {
   .earn .earn-hero,
-  .earn .esteps {
+  .earn .eflow {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .earn .earrow {
+    flex-direction: row;
+    gap: 8px;
+  }
+  .earn .earrow svg {
+    transform: rotate(90deg);
   }
   .earn .etiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2684,8 +2777,7 @@ details.adj[open] > summary::after {
   width: auto;
   min-width: 120px;
 }
-.earn .ewd-h svg,
-.earn .erisk h2 svg {
+.earn .ewd-h svg {
   width: 18px;
   height: 18px;
   flex: none;

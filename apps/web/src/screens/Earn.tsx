@@ -306,48 +306,89 @@ export function Earn() {
         </div>
       </section>
 
-      <section className="panel ehow">
-        <h2>How it earns</h2>
-        <ol className="esteps">
-          <li>
-            <b>Traders pay a small fee</b>
-            <span>{((stats.feeBps ?? 0) / 100).toFixed(2)}% of each trade's size, once, when it opens.</span>
-          </li>
-          <li>
-            <b>{stats.stakerSharePct}% of it comes to the vault</b>
-            <span>Shared by stakers in proportion to their stake, added gradually over a day.</span>
-          </li>
-          <li>
-            <b>The vault covers their first day</b>
-            <span>It pays back each trader's borrow fee for 24 hours, up to a yearly cap. What's left is your yield.</span>
-          </li>
-        </ol>
-      </section>
-
-      <section className="panel erisk">
-        <h2>
-          <Icon n="warn" /> Before you stake
-        </h2>
-        <ul>
-          <li>
-            <b>You can lose money.</b> If borrow fees run very high for a long time, the vault pays out more than it earns. In
-            22,000 simulations since 2020 it never lost money over 6 months, but the future can differ.
-          </li>
-          <li>
-            <b>Withdrawals take {COOLDOWN_DAYS} days</b>, and you get the lower of the value when you ask and when it's ready.
-          </li>
-          <li>
-            <b>Built-in limits:</b> a daily payout cap, a loss limit that stops new cover, and a pause of up to 72 hours. No one
-            can change these beyond fixed bounds.
-          </li>
-          {live && (
-            <li>
-              <b>New code.</b> The vault program is new. Only stake what you can afford to lose.
-            </li>
-          )}
-        </ul>
-      </section>
+      <HowItEarns feeBps={stats.feeBps ?? 0} sharePct={stats.stakerSharePct ?? 0} live={live} />
     </div>
+  );
+}
+
+/** The money flow on one worked example, then the risks as short chips (details in each tooltip). */
+function HowItEarns({ feeBps, sharePct, live }: { feeBps: number; sharePct: number; live: boolean }) {
+  const trade = 1000;
+  const fee = (trade * feeBps) / 10_000;
+  const toVault = (fee * sharePct) / 100;
+  const usd = (v: number) => `$${v.toFixed(2)}`;
+  return (
+    <section className="panel ehow" aria-labelledby="ehow-h">
+      <h2 id="ehow-h">How it earns</h2>
+      <div className="eflow">
+        <div className="enode">
+          <span className="eico">
+            <Icon n="candles" />
+          </span>
+          <small>A trader opens</small>
+          <b>{fmt(trade, 0)}</b>
+        </div>
+        <div className="earrow" aria-hidden="true">
+          <span>{(feeBps / 100).toFixed(2)}% fee</span>
+          <Icon n="arrow" />
+        </div>
+        <div className="enode">
+          <small>Fee {usd(fee)}</small>
+          <div
+            className="esplit"
+            role="img"
+            aria-label={`${sharePct}% of the fee goes to the vault, ${100 - sharePct}% to easy.perp`}
+          >
+            <i style={{ flexBasis: `${sharePct}%` }}>{sharePct}% vault</i>
+            <i>{100 - sharePct}%</i>
+          </div>
+          <span className="ekey">
+            <b>{usd(toVault)}</b> to the vault
+          </span>
+        </div>
+        <div className="earrow" aria-hidden="true">
+          <span>over a day</span>
+          <Icon n="arrow" />
+        </div>
+        <div className="enode evault">
+          <span className="eico">
+            <Icon n="coins" />
+          </span>
+          <b>Vault</b>
+          <ul className="eout">
+            <li tabIndex={0} data-tip="Each trader's borrow fee for their first 24 hours, up to a yearly cap.">
+              <Icon n="undo" /> Pays back traders' first day
+            </li>
+            <li className="you" tabIndex={0} data-tip="Shared by stakers in proportion to their stake.">
+              <Icon n="check" /> The rest is your yield
+            </li>
+          </ul>
+        </div>
+      </div>
+      <ul className="erisks" aria-label="Before you stake">
+        <li
+          className="bad"
+          tabIndex={0}
+          data-tip="If borrow fees run very high for a long time, the vault pays out more than it earns. In 22,000 simulations since 2020 it never lost money over 6 months, but the future can differ."
+        >
+          <Icon n="warn" /> You can lose money <Ti />
+        </li>
+        <li tabIndex={0} data-tip="You get the lower of the value when you ask and when it's ready.">
+          <Icon n="prac" /> Withdrawals take {COOLDOWN_DAYS} days <Ti />
+        </li>
+        <li
+          tabIndex={0}
+          data-tip="A daily payout cap, a loss limit that stops new cover, and a pause of up to 72 hours. No one can change these beyond fixed bounds."
+        >
+          <Icon n="grid" /> Built-in limits <Ti />
+        </li>
+        {live && (
+          <li className="bad" tabIndex={0} data-tip="The vault program is new. Only stake what you can afford to lose.">
+            <Icon n="warn" /> New code <Ti />
+          </li>
+        )}
+      </ul>
+    </section>
   );
 }
 
