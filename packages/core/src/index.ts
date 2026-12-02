@@ -4,6 +4,7 @@ export * from "./daily";
 export * from "./format";
 export * from "./history";
 export * from "./markets";
+export * from "./progress";
 export * from "./series";
 export * from "./signals";
 export * from "./sim";
