@@ -1,12 +1,13 @@
 /* Crowd: drawn ideas you can take onto your chart, and the leaderboard (live trades from the server, or the demo
    board). Real ideas come first; the simulated crowd fills in and stands in when the API can't be reached. */
-import { fmtDur, MARKETS, px } from "@easyperp/core";
-import { useEffect } from "react";
+import { BADGES, fmtDur, LEVELS, levelOf, MARKETS, px } from "@easyperp/core";
+import { useEffect, useState } from "react";
 import { Chart } from "../components/Chart";
 import { Icon, Ti } from "../components/Icons";
 import {
   board,
   crowd,
+  crowdWritable,
   feed,
   handle,
   type Idea,
@@ -20,7 +21,10 @@ import {
   weekOf,
   weekRanks,
 } from "../lib/crowd";
+import { shareCard } from "../lib/share";
+import { useProgress } from "../lib/xp";
 import { account, actions, useApp } from "../store";
+import { Daily } from "./Daily";
 
 const SIM_TIP =
   "Can't reach the server, so every trader here is simulated. Ideas still follow real prices; your demo rank comes from your own closed demo trades.";
@@ -48,6 +52,7 @@ export function Crowd() {
           {online ? "Real + simulated" : "Simulated crowd"}
           <Ti />
         </span>
+        <MyName />
         <span className="sp" />
         <div className="seg" role="group" aria-label="Crowd view">
           <button
@@ -60,25 +65,179 @@ export function Crowd() {
           </button>
           <button
             type="button"
+            className={view === "daily" ? "on" : ""}
+            aria-pressed={view === "daily"}
+            onClick={() => crowd.setView("daily")}
+          >
+            Daily
+          </button>
+          <button
+            type="button"
             className={view === "board" ? "on" : ""}
             aria-pressed={view === "board"}
             onClick={() => crowd.setView("board")}
           >
             Leaderboard
           </button>
+          <button
+            type="button"
+            className={view === "you" ? "on" : ""}
+            aria-pressed={view === "you"}
+            onClick={() => crowd.setView("you")}
+          >
+            <LevelBadge />
+          </button>
         </div>
       </div>
-      {view === "ideas" ? <Ideas now={now} /> : <Board now={now} />}
+      {view === "ideas" ? <Ideas now={now} /> : view === "daily" ? <Daily /> : view === "board" ? <Board now={now} /> : <You />}
     </div>
+  );
+}
+
+/** Your public name in Crowd (signed in with Privy), with an inline editor. */
+function MyName() {
+  const myHandle = useCrowd((s) => s.myHandle);
+  const [edit, setEdit] = useState(false);
+  const [val, setVal] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  if (!crowdWritable() || !myHandle) return null;
+  if (!edit)
+    return (
+      <button
+        type="button"
+        className="chipi cr-myname"
+        onClick={() => {
+          setVal(myHandle);
+          setErr(null);
+          setEdit(true);
+        }}
+        data-tip="Your public name on ideas and the leaderboard. You can change it once a day."
+      >
+        You are <b>@{myHandle}</b> <Icon n="pen" size={13} />
+      </button>
+    );
+  const save = async () => {
+    const e = await crowd.rename(val);
+    if (e) setErr(e);
+    else setEdit(false);
+  };
+  return (
+    <form
+      className="cr-rename"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <label className="sr-only" htmlFor="cr-handle">
+        Your public name
+      </label>
+      <span aria-hidden="true">@</span>
+      <input
+        id="cr-handle"
+        value={val}
+        maxLength={21}
+        onChange={(e) => setVal(e.target.value)}
+        autoComplete="off"
+        spellCheck={false}
+      />
+      <button type="submit" className="btn sm pri">
+        Save
+      </button>
+      <button type="button" className="btn sm" onClick={() => setEdit(false)}>
+        Cancel
+      </button>
+      {err && (
+        <span className="cr-err" role="alert">
+          {err}
+        </span>
+      )}
+    </form>
+  );
+}
+
+/** "Lv 2" with a small progress ring, for the view switch. */
+function LevelBadge() {
+  const xp = useProgress((s) => s.xp);
+  const lv = levelOf(xp);
+  return (
+    <span className="cr-lv" aria-label={`Your progress, level ${lv.n}`}>
+      <i style={{ "--f": lv.frac } as React.CSSProperties} aria-hidden="true" />
+      Lv {lv.n}
+    </span>
+  );
+}
+
+/* ---------- you: level and badges ---------- */
+function You() {
+  const { xp, badges } = useProgress();
+  const lv = levelOf(xp);
+  return (
+    <>
+      <div className="panel cr-level">
+        <div className="cr-level-h">
+          <span className="cr-lvnum">{lv.n}</span>
+          <div>
+            <small className="muted">Level</small>
+            <b className="cr-big">{lv.name}</b>
+          </div>
+          <span className="sp" />
+          <span className="mono">
+            {xp} XP{lv.next ? ` / ${lv.next}` : ""}
+          </span>
+        </div>
+        <div
+          className="cr-bar"
+          role="progressbar"
+          aria-label="Progress to the next level"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(lv.frac * 100)}
+        >
+          <i style={{ width: `${lv.frac * 100}%` }} />
+        </div>
+        <span className="muted" style={{ fontSize: 13 }}>
+          {lv.next ? `${lv.next - xp} XP to ${LEVELS[lv.n]!.name}.` : "Top level. Keep your streaks going."} XP comes from good
+          habits: reaching targets, letting your planned exit do its job, practice, sharing ideas and the Daily Chart. Size and
+          leverage never earn XP.
+        </span>
+      </div>
+      <div className="page-h">
+        <h1 style={{ fontSize: 19 }}>
+          Badges{" "}
+          <span className="muted">
+            {badges.length}/{Object.keys(BADGES).length}
+          </span>
+        </h1>
+      </div>
+      <div className="cr-badges">
+        {Object.entries(BADGES).map(([id, b]) => {
+          const got = badges.includes(id);
+          return (
+            <div key={id} className={`cr-badge ${got ? "got" : ""}`}>
+              <span className="cr-medal" aria-hidden="true">
+                {got ? <Icon n="check" size={18} /> : "?"}
+              </span>
+              <div>
+                <b>{b.name}</b>
+                <span className="muted">{b.how}</span>
+              </div>
+              <span className="sr-only">{got ? "Earned" : "Not earned yet"}</span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="fine">Progress is saved on this device.</p>
+    </>
   );
 }
 
 /* ---------- ideas ---------- */
 function Ideas({ now }: { now: number }) {
   useApp((s) => s.mktVer);
-  const { ideas, remote, filter, online } = useCrowd();
+  const { ideas, remote, filter, online, hidden } = useCrowd();
   const ranks = weekRanks();
-  const shown = feed({ ideas, remote }).filter((i) => filter === "all" || i.sym === filter);
+  const shown = feed({ ideas, remote }).filter((i) => (filter === "all" || i.sym === filter) && !hidden.includes(i.id));
   return (
     <>
       <div className="row cr-filter" role="group" aria-label="Market filter">
@@ -198,13 +357,48 @@ function IdeaCard({ i, now, rank, simTag }: { i: Idea; now: number; rank?: numbe
             {v.ended ? `Ended · ${statusLbl.toLowerCase()}` : statusLbl}
           </span>
           {mine ? (
-            <span className="muted" style={{ fontSize: 13 }}>
-              Your idea
+            <span className="row" style={{ gap: 10 }}>
+              <span className="muted" style={{ fontSize: 13 }}>
+                Your idea
+              </span>
+              <button type="button" className="link cr-mod" onClick={() => crowd.remove(i.id)}>
+                Delete
+              </button>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() =>
+                  shareCard(
+                    {
+                      title: `${i.dir === "up" ? "Long" : "Short"} ${i.sym} · ${fmtDur(v.h)}`,
+                      result: pct(v.move, 2),
+                      good: v.move >= 0,
+                      sub: `My call: $${px(v.p0, m.dp)} → $${px(v.target, m.dp)}. ${v.ended ? "Ended" : statusLbl}.`,
+                      who: useCrowd.getState().myHandle ? `@${useCrowd.getState().myHandle}` : "easy.perp trader",
+                      path: v.path,
+                      hist: m.hist.filter((q) => q.t >= -Math.max(1, v.ago + 1)),
+                    },
+                    "easyperp-idea.png",
+                  )
+                }
+              >
+                Share
+              </button>
             </span>
           ) : (
-            <button type="button" className={`btn sm ${i.took ? "" : "pri"}`} onClick={() => crowd.take(i.id)}>
-              {i.took ? "Take again" : "Take this trade"} <Icon n="arrow" />
-            </button>
+            <span className="row" style={{ gap: 10 }}>
+              <button
+                type="button"
+                className="link cr-mod"
+                onClick={() => crowd.report(i.id, "spam")}
+                data-tip={i.remote ? "Report as spam or abuse. You won't see it again." : "Hide this simulated idea."}
+              >
+                {i.remote ? "Report" : "Hide"}
+              </button>
+              <button type="button" className={`btn sm ${i.took ? "" : "pri"}`} onClick={() => crowd.take(i.id)}>
+                {i.took ? "Take again" : "Take this trade"} <Icon n="arrow" />
+              </button>
+            </span>
           )}
         </div>
       </div>
@@ -222,6 +416,7 @@ interface Line {
   wins: number;
   ror: number;
   me: boolean;
+  wallet?: string | null;
 }
 
 function Board({ now }: { now: number }) {
@@ -244,6 +439,7 @@ function Board({ now }: { now: number }) {
       wins: r.wins,
       ror: r.ror,
       me: r.me,
+      wallet: r.wallet,
     });
     lines = (b?.rows ?? []).map(toLine);
     me = b?.me ? toLine(b.me) : null;
@@ -357,6 +553,18 @@ function BoardLine({ l }: { l: Line }) {
           {l.me ? "★" : (l.name[1] ?? "?").toUpperCase()}
         </span>
         {l.name}
+        {l.wallet && (
+          <a
+            className="cr-scan"
+            href={`https://solscan.io/account/${l.wallet}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${l.name}'s trades on Solscan`}
+            data-tip="Check this trader's wallet and trades on Solscan."
+          >
+            <Icon n="eye" size={14} />
+          </a>
+        )}
       </span>
       <span className="mono">{l.trades}</span>
       <span className="mono">{l.trades ? Math.round((l.wins / l.trades) * 100) : 0}%</span>

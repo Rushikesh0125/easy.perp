@@ -5,6 +5,7 @@ import { Metrics } from "./components/Bits";
 import { Chart } from "./components/Chart";
 import { Icon, Ti } from "./components/Icons";
 import { loadVault, useVault, vaultTerms } from "./lib/live";
+import { shareCard } from "./lib/share";
 import { account, actions, ORDER_STEPS, retryOrder, runOrder, useApp, VENUE } from "./store";
 
 export function Overlays() {
@@ -465,6 +466,24 @@ function ReceiptModal() {
         <span className="tot">To trading balance</span>
         <span className="tot">{money(r.returned)} USDC</span>
       </div>
+      <button
+        type="button"
+        className="btn"
+        onClick={() =>
+          shareCard({
+            title: `${r.dir === "up" ? "Long" : "Short"} ${r.sym}`,
+            result: `${sgn(r.net)} · ${r.coll ? `${r.net >= 0 ? "+" : "−"}${Math.abs((r.net / r.coll) * 100).toFixed(1)}%` : ""}`,
+            good: r.net >= 0,
+            sub: `${r.reasonLbl} · $${px(r.entry, m.dp)} → $${px(r.exit, m.dp)} · demo trade`,
+            who: "easy.perp trader",
+            path: r.path,
+            actual: r.actual,
+            hist: r.hist.filter((q) => q.t >= -3),
+          })
+        }
+      >
+        <Icon n="arrow" /> Share this trade
+      </button>
     </Modal>
   );
 }

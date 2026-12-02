@@ -263,3 +263,243 @@
   width: auto;
   flex: none;
 }
+
+/* your name, rename form, moderation links, Solscan */
+.cr-myname b {
+  font-family: var(--fm);
+}
+.cr-rename {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font: 600 13px var(--fm);
+}
+.cr-rename input {
+  min-height: 32px;
+  width: 170px;
+  padding: 0 8px;
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r-s);
+  background: var(--s1);
+  color: var(--tx);
+  font: 13px var(--fm);
+}
+.cr-rename .btn {
+  width: auto;
+}
+.cr-err {
+  flex-basis: 100%;
+  color: var(--loss);
+  font-size: 12px;
+}
+.crowd .cr-mod {
+  font-size: 12.5px;
+  color: var(--tx3);
+}
+.cr-scan {
+  display: inline-grid;
+  place-items: center;
+  color: var(--tx3);
+  margin-left: 2px;
+}
+.cr-scan:hover {
+  color: var(--tx);
+}
+.crowd .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* level and badges */
+.cr-lv {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cr-lv i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: conic-gradient(var(--gain) calc(var(--f) * 360deg), var(--line2) 0);
+  border: 1px solid currentColor;
+}
+.cr-level {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+.cr-level-h {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.cr-level-h > div {
+  display: flex;
+  flex-direction: column;
+}
+.cr-lvnum {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  border: var(--bw2) solid var(--ink);
+  background: var(--warnf);
+  color: #161512;
+  font: 800 24px var(--fd);
+  font-stretch: 125%;
+}
+.cr-bar {
+  height: 12px;
+  border: var(--bw) solid var(--ink);
+  border-radius: 6px;
+  background: var(--s2);
+  overflow: hidden;
+}
+.cr-bar i {
+  display: block;
+  height: 100%;
+  background: var(--gain);
+}
+.cr-badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 10px;
+}
+.cr-badge {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: var(--bw) dashed var(--line2);
+  border-radius: var(--r-m);
+  background: var(--s1);
+}
+.cr-badge > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+.cr-badge.got {
+  border: var(--bw) solid var(--ink);
+}
+.cr-medal {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: var(--bw) solid var(--line2);
+  color: var(--tx3);
+  font: 700 14px var(--fm);
+}
+.cr-badge.got .cr-medal {
+  border-color: var(--ink);
+  background: var(--gain);
+  color: var(--onsel);
+}
+
+/* Daily Chart */
+.dy-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.dy-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dy-p {
+  margin: 0;
+  font-size: 14px;
+}
+.dy-pad {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 600 / 260;
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r-m);
+  background: var(--s1);
+  touch-action: none;
+  cursor: crosshair;
+}
+.dy-axes line {
+  stroke: var(--line3);
+  stroke-width: 1;
+}
+.dy-axes line.zero {
+  stroke: var(--line2);
+  stroke-dasharray: 4 5;
+}
+.dy-axes text {
+  fill: var(--tx3);
+  font: 10.5px var(--fm);
+}
+.dy-mine {
+  fill: none;
+  stroke: var(--tx);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dy-mine.dashed {
+  stroke-dasharray: 9 7;
+  stroke-width: 2.5;
+}
+.dy-real {
+  fill: none;
+  stroke: var(--gain);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.dy-start {
+  fill: var(--brand);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.dy-hint {
+  fill: var(--tx3);
+  font: 600 14px var(--fm);
+}
+.dy-top {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r-m);
+  overflow: hidden;
+}
+.dy-top li {
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-top: var(--bw) solid var(--line2);
+}
+.dy-top li:first-child {
+  border-top: 0;
+}
+.dy-top li.me {
+  background: var(--s2);
+  box-shadow: inset 4px 0 0 var(--brand);
+}
+@container app (max-width: 719px) {
+  .crowd .page-h .seg button {
+    padding-inline: 6px;
+  }
+}
+.dy-card .btn {
+  width: auto;
+}

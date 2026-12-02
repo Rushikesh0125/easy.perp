@@ -7,6 +7,7 @@ import { create } from "zustand";
 import { AUTH_MODE, useAuth } from "../auth/store";
 import { account, actions, SPANS, type Span, toast, tradeInput, useApp } from "../store";
 import { api } from "./api";
+import { award } from "./xp";
 
 export { weekOf };
 
@@ -133,6 +134,8 @@ export interface LiveRow {
   wins: number;
   ror: number;
   me: boolean;
+  /** Public Solana wallet, for a Solscan link. */
+  wallet: string | null;
 }
 export interface LiveBoard {
   rows: LiveRow[];
@@ -150,12 +153,16 @@ interface CState {
   online: boolean;
   /** Live leaderboards by scope, from the server. */
   live: Partial<Record<"week" | "all", LiveBoard>>;
-  view: "ideas" | "board";
+  view: "ideas" | "daily" | "board" | "you";
   /** Leaderboard: live trades (server) or the demo board (simulated crowd + your demo trades). */
   source: "live" | "demo";
   scope: "week" | "all";
   filter: "all" | string;
   seq: number;
+  /** Your handle on the server (signed in with Privy). */
+  myHandle: string | null;
+  /** Simulated ideas you hid on this device. */
+  hidden: string[];
 }
 
 const t0 = Date.now();
@@ -171,6 +178,8 @@ export const useCrowd = create<CState>(() => ({
   scope: "week",
   filter: "all",
   seq: 9,
+  myHandle: null,
+  hidden: [],
 }));
 const get = useCrowd.getState;
 const set = useCrowd.setState;
@@ -286,11 +295,26 @@ const fromServer = (i: IdeaOut): Idea => ({
 });
 
 /** Loads real ideas (and the live board if it's showing). Failures leave the simulated crowd in place. */
+/** Signed in with Privy: posts, takes, reports and names go to the server. */
+export const crowdWritable = () => canWrite();
+
 export async function syncCrowd() {
+  if (canWrite() && !get().myHandle)
+    api<{ handle: string }>("/social/me")
+      .then((r) => set({ myHandle: r.handle }))
+      .catch(() => {});
   try {
     const r = await api<{ ideas: IdeaOut[] }>("/social/ideas");
     const first = !get().online;
-    set({ remote: r.ideas.map(fromServer), online: true, ...(first ? { source: "live" as const } : {}) });
+    // Someone took one of your real ideas since the last sync.
+    const before = new Map((get().remote ?? []).filter((x) => x.mine).map((x) => [x.id, x.tails]));
+    const next = r.ideas.map(fromServer);
+    for (const x of next)
+      if (x.mine && before.has(x.id) && x.tails > before.get(x.id)!) {
+        toast(`Someone took your ${x.sym} idea`);
+        award({ k: "taken" });
+      }
+    set({ remote: next, online: true, ...(first ? { source: "live" as const } : {}) });
   } catch {
     set({ remote: null, online: false, source: "demo" });
     return;
@@ -322,6 +346,50 @@ export const crowd = {
     set({ source });
     if (source === "live") loadBoard(get().scope);
   },
+  /** Pick your public name (server checks it; once a day). Returns an error message or null. */
+  async rename(raw: string): Promise<string | null> {
+    try {
+      const r = await api<{ handle: string }>("/social/handle", { method: "PUT", json: { handle: raw } });
+      set((s) => ({
+        myHandle: r.handle,
+        remote: s.remote?.map((x) => (x.mine ? { ...x, handle: r.handle } : x)) ?? null,
+      }));
+      toast(`You're @${r.handle} in Crowd now`);
+      return null;
+    } catch (e) {
+      return (e as Error).message;
+    }
+  },
+  /** Report someone's real idea (hidden for you at once), or hide a simulated one on this device. */
+  async report(id: string, reason: "spam" | "abuse" | "misleading" | "other" = "other") {
+    const i = feed().find((x) => x.id === id);
+    if (!i) return;
+    if (!i.remote) {
+      set((s) => ({ hidden: [...s.hidden, id] }));
+      return toast("Hidden");
+    }
+    set((s) => ({ remote: s.remote?.filter((x) => x.id !== id) ?? null }));
+    if (canWrite())
+      await api(`/social/ideas/${id}/report`, { method: "POST", json: { reason } })
+        .then(() => toast("Reported. You won't see this idea again."))
+        .catch((e) => toast(`Couldn't report: ${(e as Error).message}`));
+  },
+  /** Delete your own idea (real ones on the server, demo ones here). */
+  async remove(id: string) {
+    const i = feed().find((x) => x.id === id);
+    if (!i) return;
+    if (!i.remote) {
+      set((s) => ({ ideas: s.ideas.filter((x) => x.id !== id) }));
+      return toast("Idea deleted");
+    }
+    try {
+      await api(`/social/ideas/${id}`, { method: "DELETE" });
+      set((s) => ({ remote: s.remote?.filter((x) => x.id !== id) ?? null }));
+      toast("Idea deleted");
+    } catch (e) {
+      toast(`Couldn't delete: ${(e as Error).message}`);
+    }
+  },
   setFilter(filter: string) {
     set({ filter });
   },
@@ -350,6 +418,7 @@ export const crowd = {
           .then((r) => set((s) => ({ remote: bump(s.remote, r.takes) })))
           .catch(() => {});
     } else if (!i.took) set((s) => ({ ideas: bump(s.ideas)! }));
+    if (!i.took) award({ k: "take" });
     toast(`${ideaName(i)}'s ${i.sym} drawing is on your chart, starting now. Set your risk, then confirm.`, 4500);
   },
   /** Share the drawing on the Trade chart as an idea. */
@@ -372,6 +441,7 @@ export const crowd = {
         const r = await api<{ idea: IdeaOut }>("/social/ideas", { method: "POST", json: { sym: s.mkt, dir: c.dir, shape } });
         set((st) => ({ remote: [fromServer(r.idea), ...(st.remote ?? [])], online: true }));
         toast(`Posted your ${s.mkt} idea to Crowd as @${r.idea.handle}`, 3500);
+        award({ k: "post" });
       } catch (e) {
         toast(`Couldn't post: ${(e as Error).message}`);
       }
@@ -381,6 +451,7 @@ export const crowd = {
     const mine: Idea = { id, who: -1, sym: s.mkt, dir: c.dir, postedAt: Date.now(), shape, p0: P, tails: 0 };
     set((st) => ({ ideas: [mine, ...st.ideas], seq: st.seq + 1 }));
     toast(`Posted your ${s.mkt} idea to the demo Crowd`, 3000);
+    award({ k: "post" });
     // Simulated crowd: a couple of traders take it.
     const g = seeded(Date.now() % 100_000);
     for (const ms of [6000, 15000]) {
@@ -388,6 +459,7 @@ export const crowd = {
         const who = Math.floor(g() * HANDLES.length);
         set((st) => ({ ideas: st.ideas.map((x) => (x.id === id ? { ...x, tails: x.tails + 1 } : x)) }));
         toast(`${handle(who)} took your ${mine.sym} idea`);
+        award({ k: "taken" });
       }, ms);
     }
   },

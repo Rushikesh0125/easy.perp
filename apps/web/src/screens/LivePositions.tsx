@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Metrics, PriceMap } from "../components/Bits";
 import { Icon, Ti } from "../components/Icons";
 import { type CoverageView, closeLive, fetchLivePositions, type LivePosition, type LiveReceipt, protect } from "../lib/live";
+import { shareCard } from "../lib/share";
 import { mapVars } from "../lib/view";
 import { actions } from "../store";
 
@@ -274,6 +275,27 @@ function LiveReceiptView({ r }: { r: LiveReceipt }) {
           </>
         )}
       </div>
+      <button
+        type="button"
+        className="btn sm"
+        style={{ width: "auto", alignSelf: "flex-start" }}
+        onClick={() =>
+          shareCard({
+            title: `${r.dir === "up" ? "Long" : "Short"} ${r.sym}`,
+            result: `${sgn(r.net)} · ${r.collUsd ? `${r.net >= 0 ? "+" : "−"}${Math.abs((r.net / r.collUsd) * 100).toFixed(1)}%` : ""}`,
+            good: r.net >= 0,
+            sub: `Live on Jupiter Perps · $${px(r.entry, 2)} → $${px(r.exit, 2)}`,
+            who: "easy.perp trader",
+            path: [{ t: 0, p: r.entry }],
+            actual: [
+              { t: 0, p: r.entry },
+              { t: 1, p: r.exit },
+            ],
+          })
+        }
+      >
+        <Icon n="arrow" /> Share
+      </button>
       {r.txSig && (
         <a className="link" href={`https://solscan.io/tx/${r.txSig}`} target="_blank" rel="noreferrer" style={{ fontSize: 12.5 }}>
           View close transaction on Solscan
