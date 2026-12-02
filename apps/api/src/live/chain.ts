@@ -1,5 +1,14 @@
 /* Solana access for the API: RPC, fee payer, venue cache, and the one place signed transactions are relayed. */
-import { loadVenue, readPosition, requestPending, usd6, type Venue } from "@easyperp/jupiter";
+import {
+  type CloseEvent,
+  closeEventsIn,
+  type JsonTx,
+  loadVenue,
+  readPosition,
+  requestPending,
+  usd6,
+  type Venue,
+} from "@easyperp/jupiter";
 import {
   type Address,
   address,
@@ -109,6 +118,24 @@ export async function relay(env: Env, userId: string, wallet: string, b64: strin
   const sig = await rpc.sendTransaction(b, { encoding: "base64", skipPreflight: true }).send();
   if (slot) await confirmSponsorSlot(env, slot, sig);
   return { ok: true, signature: sig };
+}
+
+/** The close of a position, read from Jupiter's own event in the position's latest transactions (newest first).
+ *  null when it can't be found (RPC pruned, unexpected layout): callers fall back to an estimate. */
+export async function closeEvent(env: Env, position: string): Promise<(CloseEvent & { sig: string }) | null> {
+  const rpc = rpcOf(env);
+  const sigs = await rpc.getSignaturesForAddress(address(position), { limit: 6, commitment: "confirmed" }).send();
+  for (const s of sigs) {
+    if (s.err) continue;
+    const tx = await rpc
+      .getTransaction(s.signature, { encoding: "json", maxSupportedTransactionVersion: 0, commitment: "confirmed" })
+      .send();
+    if (!tx) continue;
+    const evs = closeEventsIn(tx as unknown as JsonTx, position);
+    const last = evs[evs.length - 1];
+    if (last) return { ...last, sig: s.signature };
+  }
+  return null;
 }
 
 export function chainView(env: Env): ChainView {

@@ -109,7 +109,7 @@ easy.perp/
 - [ ] **A real signed trade** (needs Privy keys + a funded wallet). Not run.
 - [ ] "Wait for dip": the `PositionWatch` watcher submits a market open when the oracle reaches the dip. Needs session signers (Phase 4). The API currently refuses dip entries in live mode.
 - [ ] Timed exit without the user: today the watcher flags `needs: close` and the app asks the user to sign. Automatic close needs session signers.
-- [ ] Exact receipt split: read Jupiter's close event for the exit price, fees and borrow instead of estimating.
+- [x] Exact receipt split (2026-12-02): the watcher reads the position's latest transactions and decodes Jupiter's own `DecreasePositionEvent` / `InstantDecreasePositionEvent` / `LiquidateFullPositionEvent` from the self-CPI inner instructions (`packages/jupiter/src/events.ts`; only instructions to the perps program count, so events can't be forged). Exit price, price result, borrow, payout and the tx signature come from the event; liquidations are labelled "Forced close". Falls back to the old estimate if the event can't be read. 3 decoder tests; `apps/api/scripts/probe-close-events.ts` decodes real mainnet closes (checked: BTC, ETH and small SOL-size closes decode with fees that add up).
 - [x] Live prices on the chart (Phase 6), so live orders are placed at the drawn prices.
 
 **Found:** the public mainnet RPC returns **403 to requests from Workers**, so a private `RPC_URL` is required for the API (the test used publicnode).

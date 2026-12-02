@@ -92,8 +92,9 @@ export function LivePositions() {
                   {r.dir === "up" ? "Long" : "Short"} {r.sym}
                 </span>
                 <span className="muted" style={{ fontSize: 13 }}>
-                  {{ manual: "You closed it", target: "Target reached", exit: "Planned exit" }[r.reason] ?? r.reason} ·{" "}
-                  {new Date(r.closedAt * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  {{ manual: "You closed it", target: "Target reached", exit: "Planned exit", liq: "Forced close" }[r.reason] ??
+                    r.reason}{" "}
+                  · {new Date(r.closedAt * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                 </span>
                 <b className={r.net >= 0 ? "g" : "l"} style={{ fontStretch: "115%", fontSize: 16 }}>
                   {sgn(r.net)}

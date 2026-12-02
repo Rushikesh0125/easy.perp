@@ -7,7 +7,7 @@ import { JUPITER } from "@easyperp/core";
 import { FEE_RECEIPT_TTL_SEC } from "@easyperp/vault";
 import type { Env } from "../env";
 import { chainNowSec, crankRefund, crankRegister, crankSettle, settleDueAt, vaultEnabled } from "../vault";
-import { chainView, getPrices } from "./chain";
+import { chainView, closeEvent, getPrices } from "./chain";
 import { type OrderRow, type PositionRow, stepOrder, stepPosition } from "./flow";
 
 type Watch =
@@ -197,13 +197,22 @@ export class OrderWatch extends DurableObject<Env> {
       if (r.needs !== p.needs) await db.prepare("UPDATE positions SET needs = ? WHERE id = ?").bind(r.needs, id).run();
       return r.recheckMs;
     }
-    // Closed on chain: write the receipt. Jupiter's realised PnL is the net result; the split is estimated.
-    const px = (await getPrices(this.env).catch(() => null))?.[p.market as "SOL"] ?? p.entry;
+    // Closed on chain: write the receipt. Exact from Jupiter's close event when it can be read; otherwise
+    // Jupiter's realised PnL is the net result and the split is estimated from the current price.
+    const ev = p.position_pda ? await closeEvent(this.env, p.position_pda).catch(() => null) : null;
     const g = p.dir === "up" ? 1 : -1;
-    const priceResult = (p.size_usd * g * (px - p.entry)) / p.entry;
-    const fees = p.size_usd * (JUPITER.feeOpen + JUPITER.feeClose);
+    const estPx = (await getPrices(this.env).catch(() => null))?.[p.market as "SOL"] ?? p.entry;
+    const px = ev?.price ?? estPx;
+    const openFee = p.size_usd * JUPITER.feeOpen;
+    const priceResult = ev ? ev.pnl : (p.size_usd * g * (px - p.entry)) / p.entry;
     const net = r.closed.pnl;
-    const reason = p.close_sig ? "manual" : Math.abs(px - p.tp) < Math.abs(px - p.sl) ? "target" : "exit";
+    // With the event: borrow is exact, and fees are the rest (open fee + close fee + price impact), so the parts
+    // add up to the realised result. Without it: fees are estimated and borrow is the rest.
+    const fees = ev ? priceResult - ev.borrowUsd - net : openFee + p.size_usd * JUPITER.feeClose;
+    const borrow = ev ? ev.borrowUsd : priceResult - fees - net;
+    const reason =
+      ev?.kind === "liquidation" ? "liq" : p.close_sig ? "manual" : Math.abs(px - p.tp) < Math.abs(px - p.sl) ? "target" : "exit";
+    const estNet = priceResult - openFee - p.size_usd * JUPITER.feeClose;
     await db.batch([
       db.prepare("UPDATE positions SET state = 'closed', needs = NULL, pending_hash = NULL WHERE id = ?").bind(id),
       db
@@ -218,12 +227,12 @@ export class OrderWatch extends DurableObject<Env> {
           reason,
           priceResult,
           fees,
-          priceResult - fees - net,
+          borrow,
           net,
-          Math.max(0, p.collateral + net),
-          priceResult - fees,
-          net - (priceResult - fees),
-          p.close_sig,
+          ev ? ev.returned : Math.max(0, p.collateral + net),
+          estNet,
+          net - estNet,
+          ev?.sig ?? p.close_sig,
         ),
     ]);
     // Closed inside the coverage window: settle what the position paid while it was open.
