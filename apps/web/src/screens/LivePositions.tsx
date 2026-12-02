@@ -1,7 +1,7 @@
 /* Positions in live mode: real Jupiter positions tracked by the server, with a live mark price. */
 import { JUPITER, MARKETS, money, px, sgn } from "@easyperp/core";
 import { useCallback, useEffect, useState } from "react";
-import { Metrics, PriceMap } from "../components/Bits";
+import { ConfirmButton, Metrics, PriceMap } from "../components/Bits";
 import { Icon, Ti } from "../components/Icons";
 import { type CoverageView, closeLive, fetchLivePositions, type LivePosition, type LiveReceipt, protect } from "../lib/live";
 import { shareCard } from "../lib/share";
@@ -47,9 +47,12 @@ export function LivePositions() {
         </span>
       </div>
       {err && (
-        <p className="muted" style={{ margin: 0 }}>
-          Couldn't load positions: {err}
-        </p>
+        <div className="row" role="alert">
+          <span className="muted">Couldn't load positions: {err.replace(/\.$/, "")}. It retries every few seconds.</span>
+          <button type="button" className="btn sm" onClick={load}>
+            Try now
+          </button>
+        </div>
       )}
       {!data ? (
         <p className="muted" style={{ margin: 0 }}>
@@ -77,7 +80,7 @@ export function LivePositions() {
         </div>
       )}
       <div className="page-h" style={{ marginTop: 8 }}>
-        <h1 style={{ fontSize: 19 }}>Receipts</h1>
+        <h2 className="h-sub">Receipts</h2>
       </div>
       {data?.receipts.length ? (
         <div className="rlist">
@@ -190,9 +193,14 @@ function LiveCard({
           s={px(p.stop, dp)}
         />
         <div className="row" style={{ justifyContent: "flex-end" }}>
-          <button type="button" className="btn sm" disabled={p.state !== "open" || busy} onClick={onClose}>
+          <ConfirmButton
+            className="btn sm"
+            disabled={p.state !== "open" || busy}
+            confirm={`Close now · ${sgn(net, 2)}`}
+            onConfirm={onClose}
+          >
             {p.state === "exit" ? "Closing…" : busy ? "Approving…" : "Close position"}
-          </button>
+          </ConfirmButton>
         </div>
       </div>
     </article>

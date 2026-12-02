@@ -72,11 +72,11 @@ function useEarn() {
     await load();
     return true;
   };
-  return { live, signedIn, stats, mine, err, act };
+  return { live, signedIn, stats, mine, err, act, load };
 }
 
 export function Earn() {
-  const { live, signedIn, stats, mine, err, act } = useEarn();
+  const { live, signedIn, stats, mine, err, act, load } = useEarn();
   const [busy, setBusy] = useState(false);
   const [amount, setAmount] = useState("");
   const [open, setOpen] = useState<"deposit" | "withdraw" | null>(null);
@@ -104,7 +104,17 @@ export function Earn() {
     return (
       <div className="page earn">
         <Header live={live} />
-        <p className="muted">{err ?? "Loading the vault…"}</p>
+        {err ? (
+          <div className="blank" role="alert">
+            <b>Couldn't load the vault</b>
+            <span className="muted">{err.replace(/\.$/, "")}. Check your connection and try again.</span>
+            <button type="button" className="btn" style={{ width: "auto" }} onClick={load}>
+              Try again
+            </button>
+          </div>
+        ) : (
+          <p className="muted">Loading the vault…</p>
+        )}
       </div>
     );
 
@@ -178,15 +188,25 @@ export function Earn() {
                   <div className="row">
                     <input
                       id="stake-amt"
+                      name="stake-amount"
                       inputMode="decimal"
+                      autoComplete="off"
+                      spellCheck={false}
                       value={amount}
-                      placeholder="0.00"
+                      placeholder="e.g. 50…"
+                      aria-invalid={amt > max}
+                      aria-describedby={amt > max ? "stake-err" : undefined}
                       onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
                     />
                     <button type="button" className="btn sm" onClick={() => setAmount(String(Math.floor(max * 100) / 100))}>
                       Max
                     </button>
                   </div>
+                  {amt > max && (
+                    <span className="eerr" id="stake-err" role="alert">
+                      That's more than you have. Enter {fmt(max)} or less, or tap Max.
+                    </span>
+                  )}
                   <span className="muted small">
                     {live ? "In your wallet" : "Trading balance"}: {fmt(max)}
                     {amt > 0 && stats.apr != null ? ` · about ${fmt((amt * stats.apr) / 12)} a month at today's yield` : ""}

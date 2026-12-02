@@ -42,12 +42,28 @@ export function TipLayer() {
     };
     const click = () => hide();
     const key = (e: KeyboardEvent) => e.key === "Escape" && hide();
+    // Screen readers: mirror each tip into aria-description so it is read with the element on focus.
+    let frame = 0;
+    const sync = () => {
+      frame = 0;
+      for (const n of document.querySelectorAll<HTMLElement>("[data-tip]")) {
+        const tip = n.dataset.tip ?? "";
+        if (n.getAttribute("aria-description") !== tip) n.setAttribute("aria-description", tip);
+      }
+    };
+    const mo = new MutationObserver(() => {
+      if (!frame) frame = requestAnimationFrame(sync);
+    });
+    mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-tip"] });
+    sync();
     document.addEventListener("pointerover", over);
     document.addEventListener("focusin", focus);
     document.addEventListener("pointerdown", tap);
     document.addEventListener("click", click, true);
     document.addEventListener("keydown", key);
     return () => {
+      mo.disconnect();
+      cancelAnimationFrame(frame);
       document.removeEventListener("pointerover", over);
       document.removeEventListener("focusin", focus);
       document.removeEventListener("pointerdown", tap);
@@ -55,5 +71,6 @@ export function TipLayer() {
       document.removeEventListener("keydown", key);
     };
   }, []);
-  return <div ref={ref} className="tipbox" role="tooltip" hidden />;
+  // Visual only: the same text reaches screen readers through aria-description.
+  return <div ref={ref} className="tipbox" aria-hidden="true" hidden />;
 }

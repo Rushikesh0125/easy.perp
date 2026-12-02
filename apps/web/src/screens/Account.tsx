@@ -1,5 +1,6 @@
 import { money } from "@easyperp/core";
 import { AUTH_MODE, useAuth } from "../auth/store";
+import { ConfirmButton } from "../components/Bits";
 import { Icon, Ti } from "../components/Icons";
 import { WalletPanel } from "../components/WalletPanel";
 import { account, actions, toast, useApp, VENUE } from "../store";
@@ -153,11 +154,11 @@ export function Account() {
           <h2>Trading defaults</h2>
           <div className="step">
             <span className="lbl">Risk budget</span>
-            <button type="button" onClick={() => actions.nudgeBudget(-1)} aria-label="Lower">
+            <button type="button" onClick={() => actions.nudgeBudget(-1)} aria-label="Lower risk budget">
               −
             </button>
-            <b>{money(s.budget, 0)}</b>
-            <button type="button" onClick={() => actions.nudgeBudget(1)} aria-label="Raise">
+            <b aria-live="polite">{money(s.budget, 0)}</b>
+            <button type="button" onClick={() => actions.nudgeBudget(1)} aria-label="Raise risk budget">
               +
             </button>
           </div>
@@ -179,12 +180,8 @@ export function Account() {
               {VENUE.label} · live (real funds){canLive ? "" : " · sign in with Google first"}
             </option>
           </select>
-          <label className="lbl" htmlFor="chain">
-            Settlement chain
-          </label>
-          <select className="select" id="chain" defaultValue="solana">
-            <option value="solana">Solana</option>
-          </select>
+          <span className="lbl">Settlement chain</span>
+          <b>Solana</b>
         </section>
         <Appearance />
         <section className="panel">
@@ -199,9 +196,9 @@ export function Account() {
             <span>Make the next order fail (to see refunds)</span>
           </button>
           <div className="row">
-            <button type="button" className="btn sm" onClick={() => account.reset("Demo reset")}>
+            <ConfirmButton className="btn sm" confirm="Reset all demo trades" onConfirm={() => account.reset("Demo reset")}>
               Reset demo
-            </button>
+            </ConfirmButton>
             <button type="button" className="btn sm" onClick={() => account.signOut()}>
               Sign out
             </button>

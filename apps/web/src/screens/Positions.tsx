@@ -1,5 +1,5 @@
 import { clock, MARKETS, money, px, sgn } from "@easyperp/core";
-import { Metrics, PriceMap } from "../components/Bits";
+import { ConfirmButton, Metrics, PriceMap } from "../components/Bits";
 import { Chart } from "../components/Chart";
 import { Icon, Ti } from "../components/Icons";
 import { mapVars } from "../lib/view";
@@ -53,7 +53,7 @@ export function Positions() {
         </div>
       )}
       <div className="page-h" style={{ marginTop: 8 }}>
-        <h1 style={{ fontSize: 19 }}>Receipts</h1>
+        <h2 className="h-sub">Receipts</h2>
       </div>
       {s.receipts.length ? (
         <div className="rlist">
@@ -167,9 +167,14 @@ function PosCard({ p }: { p: Position }) {
           <span className="mono muted" style={{ fontSize: 12 }}>
             Opened {clock(0, p.base)} · now {clock(p.tNow, p.base)}
           </span>
-          <button type="button" className="btn sm" disabled={p.state !== "open"} onClick={() => closePos(p.id, "manual")}>
+          <ConfirmButton
+            className="btn sm"
+            disabled={p.state !== "open"}
+            confirm={`Close at ${usd(nowP)}`}
+            onConfirm={() => closePos(p.id, "manual")}
+          >
             {p.state === "exit" ? "Closing…" : "Close position"}
-          </button>
+          </ConfirmButton>
         </div>
       </div>
     </article>

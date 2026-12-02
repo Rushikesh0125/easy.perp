@@ -1,6 +1,63 @@
 /* Shared visual-first building blocks: metric tiles, reward:risk bar, price map, signals. */
 import type { Signal } from "@easyperp/core";
+import { useEffect, useRef, useState } from "react";
 import { Icon, Ti } from "./Icons";
+
+/** A button that asks once more before a destructive action. The confirm and cancel buttons replace it in place;
+ *  moving focus away or pressing Escape backs out. */
+export function ConfirmButton(p: {
+  className?: string;
+  children: React.ReactNode;
+  confirm: string;
+  onConfirm: () => void;
+  disabled?: boolean;
+}) {
+  const [armed, setArmed] = useState(false);
+  const yes = useRef<HTMLButtonElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
+  const wasArmed = useRef(false);
+  useEffect(() => {
+    if (armed) yes.current?.focus();
+    else if (wasArmed.current) first.current?.focus();
+    wasArmed.current = armed;
+  }, [armed]);
+  if (!armed)
+    return (
+      <button type="button" ref={first} className={p.className} disabled={p.disabled} onClick={() => setArmed(true)}>
+        {p.children}
+      </button>
+    );
+  return (
+    <span
+      className="confirm"
+      role="group"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setArmed(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          setArmed(false);
+        }
+      }}
+    >
+      <button
+        type="button"
+        ref={yes}
+        className="btn sm danger"
+        onClick={() => {
+          setArmed(false);
+          p.onConfirm();
+        }}
+      >
+        {p.confirm}
+      </button>
+      <button type="button" className="btn sm" onClick={() => setArmed(false)}>
+        Cancel
+      </button>
+    </span>
+  );
+}
 
 export function Metrics(p: {
   big?: boolean;

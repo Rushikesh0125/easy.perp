@@ -11,6 +11,7 @@ const W = 600,
   H = 260,
   PAD = 28;
 
+const dayFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 const localTime = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 function until(ms: number) {
   const m = Math.max(0, Math.round(ms / 60_000));
@@ -66,46 +67,77 @@ function DailyPad({ value, onChange, lockAt }: { value: DailyShape | null; onCha
       r: Math.min(1 + range * 1.1, Math.max(1 - range * 1.1, s.r(y))),
     };
   };
+  // Keyboard: arrows set where the price ends at the close, drawn as a straight line from the lock price.
+  const end = value && value.length > 1 ? value[value.length - 1]!.r : 1;
+  const step = 0.001;
+  const onKey = (e: React.KeyboardEvent) => {
+    const k = e.key;
+    let r: number;
+    if (k === "ArrowUp" || k === "ArrowRight") r = end + step;
+    else if (k === "ArrowDown" || k === "ArrowLeft") r = end - step;
+    else if (k === "PageUp") r = end + step * 5;
+    else if (k === "PageDown") r = end - step * 5;
+    else if (k === "Home") r = 1;
+    else return;
+    e.preventDefault();
+    r = Math.round(Math.min(1 + range, Math.max(1 - range, r)) * 10_000) / 10_000;
+    onChange([
+      { t: 0, r: 1 },
+      { t: DAILY.hours, r },
+    ]);
+  };
+  const endPct = `${end >= 1 ? "up" : "down"} ${Math.abs((end - 1) * 100).toFixed(1)}%`;
   return (
-    <svg
-      ref={ref}
-      className="dy-pad"
-      viewBox={`0 0 ${W} ${H}`}
-      role="img"
-      aria-label={`Drawing area: drag from ${localTime(lockAt)} on the left to ${localTime(lockAt + DAILY.hours * 3_600_000)} on the right`}
-      onPointerDown={(e) => {
-        (e.target as Element).setPointerCapture?.(e.pointerId);
-        const q = toPt(e);
-        drawing.current = [{ t: 0, r: 1 }, ...(q.t > 0.05 ? [q] : [])];
-        onChange(drawing.current);
-      }}
-      onPointerMove={(e) => {
-        const cur = drawing.current;
-        if (!cur) return;
-        const q = toPt(e);
-        if (q.t > cur[cur.length - 1]!.t + 0.02) {
-          drawing.current = [...cur, q];
-          onChange(drawing.current);
-        }
-      }}
-      onPointerUp={() => {
-        const cur = drawing.current;
-        drawing.current = null;
-        // Close enough to the end: finish it at 16:00.
-        if (cur && cur.length > 1 && cur[cur.length - 1]!.t >= DAILY.hours - 0.5 && cur[cur.length - 1]!.t < DAILY.hours)
-          onChange([...cur, { t: DAILY.hours, r: cur[cur.length - 1]!.r }]);
-      }}
+    <div
+      className="dy-padwrap"
+      tabIndex={0}
+      role="slider"
+      aria-label={`Your drawing. Drag from ${localTime(lockAt)} on the left to ${localTime(lockAt + DAILY.hours * 3_600_000)} on the right, or use the arrow keys to set where the price ends.`}
+      aria-valuemin={-range * 100}
+      aria-valuemax={range * 100}
+      aria-valuenow={Math.round((end - 1) * 1000) / 10}
+      aria-valuetext={value && value.length > 1 ? `Ends ${endPct}` : "Not drawn yet"}
+      onKeyDown={onKey}
     >
-      <Axes range={range} lockAt={lockAt} />
-      {value && value.length > 1 ? (
-        <path className="dy-mine" d={d(value, s)} />
-      ) : (
-        <text className="dy-hint" x={W / 2} y={H / 2 - 12} textAnchor="middle">
-          Drag from {localTime(lockAt)} to {localTime(lockAt + DAILY.hours * 3_600_000)}
-        </text>
-      )}
-      <circle className="dy-start" cx={s.x(0)} cy={s.y(1)} r={6} />
-    </svg>
+      <svg
+        ref={ref}
+        className="dy-pad"
+        viewBox={`0 0 ${W} ${H}`}
+        aria-hidden="true"
+        onPointerDown={(e) => {
+          (e.target as Element).setPointerCapture?.(e.pointerId);
+          const q = toPt(e);
+          drawing.current = [{ t: 0, r: 1 }, ...(q.t > 0.05 ? [q] : [])];
+          onChange(drawing.current);
+        }}
+        onPointerMove={(e) => {
+          const cur = drawing.current;
+          if (!cur) return;
+          const q = toPt(e);
+          if (q.t > cur[cur.length - 1]!.t + 0.02) {
+            drawing.current = [...cur, q];
+            onChange(drawing.current);
+          }
+        }}
+        onPointerUp={() => {
+          const cur = drawing.current;
+          drawing.current = null;
+          // Close enough to the end: finish it at 16:00.
+          if (cur && cur.length > 1 && cur[cur.length - 1]!.t >= DAILY.hours - 0.5 && cur[cur.length - 1]!.t < DAILY.hours)
+            onChange([...cur, { t: DAILY.hours, r: cur[cur.length - 1]!.r }]);
+        }}
+      >
+        <Axes range={range} lockAt={lockAt} />
+        {value && value.length > 1 ? (
+          <path className="dy-mine" d={d(value, s)} />
+        ) : (
+          <text className="dy-hint" x={W / 2} y={H / 2 - 12} textAnchor="middle">
+            Drag from {localTime(lockAt)} to {localTime(lockAt + DAILY.hours * 3_600_000)}
+          </text>
+        )}
+        <circle className="dy-start" cx={s.x(0)} cy={s.y(1)} r={6} />
+      </svg>
+    </div>
   );
 }
 
@@ -191,7 +223,7 @@ export function Daily() {
 
       <section className="panel dy-card">
         <div className="dy-h">
-          <span className="pill">{latest.day}</span>
+          <span className="pill">{dayFmt.format(new Date(`${latest.day}T00:00:00Z`))}</span>
           <b>{L.phase === "live" ? "Playing out now" : L.phase === "scoring" ? "Scoring" : "Results"}</b>
           <span className="sp" />
           <span className="chipi">{L.players} players</span>

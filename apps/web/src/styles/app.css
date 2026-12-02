@@ -2918,3 +2918,105 @@ details.adj[open] > summary::after {
 .xw .btn img {
   border-radius: 4px;
 }
+
+/* ===== web interface guidelines pass ===== */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.app[data-mode="dark"] {
+  color-scheme: dark;
+}
+.app[data-mode="light"] {
+  color-scheme: light;
+}
+/* No double-tap zoom delay on controls; the pressed state is drawn by each control. */
+.app :is(button, a, summary, select, label, [tabindex]) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Notches and rounded corners when installed full screen (viewport-fit=cover). */
+.top {
+  height: calc(64px + env(safe-area-inset-top, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+@container app (max-width: 719px) {
+  .top {
+    height: calc(58px + env(safe-area-inset-top, 0px));
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+  }
+}
+.modal {
+  overscroll-behavior: contain;
+}
+.modal:focus-visible {
+  /* The dialog itself takes focus on open so its title is read; its thick border already marks it. */
+  outline: none;
+}
+.page-h .h-sub {
+  margin: 0;
+  font-stretch: 125%;
+  font-weight: 800;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+/* Hover feedback for controls that only had a selected state. */
+@media (hover: hover) {
+  .seg button:not(.on):not(:disabled):hover,
+  .navtabs button:not(.on):hover,
+  .tabbar button:not(.on):hover,
+  .step button:not(:disabled):hover,
+  .grab:hover {
+    background: var(--s2);
+    color: var(--tx);
+  }
+  .chip:not(.on):not(:disabled):hover,
+  .tbtn:not(.on):not(:disabled):hover,
+  .ibtn:not(:disabled):hover,
+  .chipi[tabindex]:hover {
+    background: var(--s2);
+  }
+  .link:not(:disabled):hover {
+    text-decoration-thickness: 2px;
+    color: var(--tx);
+  }
+  .dy-pad:hover {
+    border-color: var(--brand);
+  }
+}
+/* Two-step confirm for destructive actions. */
+.confirm {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.btn.danger {
+  background: var(--loss);
+  border-color: var(--loss);
+  color: #fff;
+}
+.btn.danger:hover {
+  filter: brightness(1.08);
+}
+.dy-padwrap {
+  display: block;
+  border-radius: var(--r-m);
+}
+.dy-padwrap:focus-visible {
+  outline-offset: 3px;
+}
+.earn .eerr {
+  color: var(--loss);
+  font-size: 13px;
+  font-weight: 600;
+}

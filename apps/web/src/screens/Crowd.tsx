@@ -2,6 +2,7 @@
    board). Real ideas come first; the simulated crowd fills in and stands in when the API can't be reached. */
 import { BADGES, fmtDur, LEVELS, levelOf, MARKETS, px } from "@easyperp/core";
 import { useEffect, useState } from "react";
+import { ConfirmButton } from "../components/Bits";
 import { Chart } from "../components/Chart";
 import { Icon, Ti } from "../components/Icons";
 import {
@@ -203,12 +204,12 @@ function You() {
         </span>
       </div>
       <div className="page-h">
-        <h1 style={{ fontSize: 19 }}>
+        <h2 className="h-sub">
           Badges{" "}
           <span className="muted">
             {badges.length}/{Object.keys(BADGES).length}
           </span>
-        </h1>
+        </h2>
       </div>
       <div className="cr-badges">
         {Object.entries(BADGES).map(([id, b]) => {
@@ -361,9 +362,9 @@ function IdeaCard({ i, now, rank, simTag }: { i: Idea; now: number; rank?: numbe
               <span className="muted" style={{ fontSize: 13 }}>
                 Your idea
               </span>
-              <button type="button" className="link cr-mod" onClick={() => crowd.remove(i.id)}>
+              <ConfirmButton className="link cr-mod" confirm="Delete idea" onConfirm={() => crowd.remove(i.id)}>
                 Delete
-              </button>
+              </ConfirmButton>
               <button
                 type="button"
                 className="btn sm"

@@ -9,6 +9,23 @@ import { useExplain } from "../lib/explain";
 import { tradeView } from "../lib/view";
 import { actions, bal, mkt, SPAN_G, SPAN_LABEL, SPAN_PAST, SPANS, startOrder, toast, tradeInput, useApp } from "../store";
 
+/** Price in the viewer's number format (separators follow their locale; always USD). */
+const fmts = new Map<number, Intl.NumberFormat>();
+function usdFmt(dp: number) {
+  let f = fmts.get(dp);
+  if (!f) {
+    f = new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: "USD",
+      currencyDisplay: "narrowSymbol",
+      minimumFractionDigits: dp,
+      maximumFractionDigits: dp,
+    });
+    fmts.set(dp, f);
+  }
+  return f;
+}
+
 export function Trade({ phone }: { phone: boolean }) {
   const s = useApp();
   const m = mkt(s);
@@ -62,22 +79,22 @@ export function Trade({ phone }: { phone: boolean }) {
 
   return (
     <div className="trade">
+      <h1 className="sr-only">Trade {m.sym}</h1>
       <section className="panel cpanel" aria-label="Chart">
         <div className="chead">
           <button
             type="button"
             className="mkt"
             onClick={() => actions.set({ menu: "mkt" })}
-            aria-haspopup="true"
+            aria-haspopup="menu"
+            aria-expanded={s.menu === "mkt"}
             aria-label={`Change market, ${m.name}`}
           >
             {m.sym}
             <Icon n="chev" />
           </button>
           <div className="pricebox">
-            <div className="price">
-              ${m.price.toLocaleString("en-US", { minimumFractionDigits: m.dp, maximumFractionDigits: m.dp })}
-            </div>
+            <div className="price">{usdFmt(m.dp).format(m.price)}</div>
             <span className={`chg ${m.chg >= 0 ? "g" : "l"}`}>
               {m.chg >= 0 ? "▲" : "▼"} {Math.abs(m.chg)}%
             </span>

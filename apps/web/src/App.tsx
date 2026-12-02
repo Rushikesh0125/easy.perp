@@ -179,12 +179,45 @@ function TabBar() {
   );
 }
 
+const TABS: Tab[] = ["trade", "positions", "crowd", "practice", "account", "earn"];
+
+/** The open tab lives in the URL hash (#crowd, #earn…): links open the right screen and Back goes to the previous one. */
+function useHashTab() {
+  useEffect(() => {
+    const fromHash = () => {
+      const h = location.hash.slice(1) as Tab;
+      const tab = TABS.includes(h) ? h : "trade";
+      const s = useApp.getState();
+      if (tab === s.tab) return;
+      const product: Product = tab === "earn" ? "earn" : tab === "account" ? s.product : "trade";
+      fromUrl = true;
+      actions.set({ tab, product, menu: null, sheetOpen: false });
+      fromUrl = false;
+    };
+    let fromUrl = false;
+    if (location.hash) fromHash();
+    addEventListener("hashchange", fromHash);
+    const unsub = useApp.subscribe((s, p) => {
+      // Only the app's own tab changes add a history entry; following the URL (Back/Forward) doesn't.
+      if (!fromUrl && s.tab !== p.tab && location.hash.slice(1) !== s.tab) location.hash = s.tab;
+    });
+    return () => {
+      removeEventListener("hashchange", fromHash);
+      unsub();
+    };
+  }, []);
+}
+
 export function App() {
+  useHashTab();
   const appRef = useRef<HTMLDivElement>(null);
   const phone = useIsPhone(appRef);
   const { mode, device, tab, tool } = useApp(useShallow((s) => ({ mode: s.mode, device: s.device, tab: s.tab, tool: s.tool })));
   useEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", mode === "dark" ? "#11100E" : "#E9E1CD");
+    // Native scrollbars and form controls follow the theme; the page behind the app matches it too.
+    document.documentElement.style.colorScheme = mode;
+    document.body.style.background = mode === "dark" ? "#0b0b0a" : "#D9D0BA";
   }, [mode]);
   return (
     <div className="stage" data-device={device}>

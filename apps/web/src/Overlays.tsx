@@ -1,5 +1,5 @@
 import { fmtDur, MARKET_LIST, MARKETS, money, px, sgn } from "@easyperp/core";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AUTH_MODE, useAuth } from "./auth/store";
 import { Metrics } from "./components/Bits";
 import { Chart } from "./components/Chart";
@@ -8,15 +8,11 @@ import { loadVault, useVault, vaultTerms } from "./lib/live";
 import { shareCard } from "./lib/share";
 import { account, actions, ORDER_STEPS, retryOrder, runOrder, useApp, VENUE } from "./store";
 
+const FOCUSABLE =
+  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function Overlays() {
   const s = useApp();
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") actions.set({ menu: null, quick: false, receiptId: null });
-    };
-    document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
-  }, []);
   return (
     <div id="ov">
       {s.menu === "mkt" && <MarketMenu />}
@@ -25,7 +21,7 @@ export function Overlays() {
       {s.receiptId != null && <ReceiptModal />}
       {s.onb != null && <Onboarding />}
       {s.toast && (
-        <div className="toast" role="status">
+        <div className="toast" role="status" aria-live="polite">
           {s.toast.text}
           {s.toast.receiptId != null && (
             <button
@@ -56,9 +52,49 @@ function Modal({
   children: React.ReactNode;
   head?: React.ReactNode;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  // Focus moves into the dialog on open, Tab stays inside, Escape closes, and focus returns on close.
+  useEffect(() => {
+    const box = ref.current!;
+    const prev = document.activeElement as HTMLElement | null;
+    box.focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (closeRef.current) {
+          e.stopPropagation();
+          closeRef.current();
+        }
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const els = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+      if (!els.length) return e.preventDefault();
+      const first = els[0]!,
+        last = els[els.length - 1]!;
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === box)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("keydown", key);
+      if (prev?.isConnected) prev.focus();
+    };
+  }, []);
+  // When the focused control disappears (an order step changes), keep focus in the dialog.
+  useEffect(() => {
+    const box = ref.current;
+    if (box && !box.contains(document.activeElement)) box.focus();
+  });
   return (
     <div className="scrim">
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={id}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={id} ref={ref} tabIndex={-1}>
         <div className="modal-h">
           {head}
           <h2 id={id} style={head ? { marginLeft: 6 } : undefined}>
@@ -79,23 +115,49 @@ function Modal({
 function MarketMenu() {
   const cur = useApp((s) => s.mkt);
   const [pos, setPos] = useState({ left: 0, top: 60 });
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const b = document.querySelector(".mkt"),
+    const b = document.querySelector<HTMLElement>(".mkt"),
       app = document.querySelector(".app") as HTMLElement | null;
-    if (!b || !app) return;
+    ref.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+    // Focus goes back to the market button when the menu closes.
+    const back = () => {
+      if (b?.isConnected) b.focus();
+    };
+    if (!b || !app) return back;
     const r = b.getBoundingClientRect(),
       ar = app.getBoundingClientRect(),
       sc = ar.width / app.offsetWidth || 1;
     setPos({ left: (r.left - ar.left) / sc, top: (r.bottom - ar.top) / sc + 6 });
+    return back;
   }, []);
+  const close = () => actions.set({ menu: null });
+  const onKey = (e: React.KeyboardEvent) => {
+    const items = [...ref.current!.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    const go = (n: number) => {
+      e.preventDefault();
+      items[(n + items.length) % items.length]?.focus();
+    };
+    if (e.key === "ArrowDown") go(i + 1);
+    else if (e.key === "ArrowUp") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(items.length - 1);
+    else if (e.key === "Escape" || e.key === "Tab") {
+      e.preventDefault();
+      close();
+    }
+  };
   return (
     <>
-      <div className="scrim" style={{ background: "transparent" }} onClick={() => actions.set({ menu: null })} />
-      <div className="menu" role="menu" style={pos}>
+      <div className="scrim" style={{ background: "transparent" }} onClick={close} aria-hidden="true" />
+      <div className="menu" role="menu" aria-label="Markets" style={pos} ref={ref} onKeyDown={onKey}>
         {MARKET_LIST.map((m) => (
           <button
             type="button"
-            role="menuitem"
+            role="menuitemradio"
+            aria-checked={m.sym === cur}
+            tabIndex={m.sym === cur ? 0 : -1}
             key={m.sym}
             className={m.sym === cur ? "on" : ""}
             onClick={() => actions.setMarket(m.sym)}
@@ -200,7 +262,7 @@ function OrderModal() {
   }, [o.live]);
   const terms = o.live ? vaultTerms(vault, c.E) : null;
   const steps = (
-    <ol className="steps">
+    <ol className="steps" aria-live="polite">
       {ORDER_STEPS.map((n, i) => {
         let cls = "todo",
           note = "";
@@ -347,7 +409,7 @@ function OrderModal() {
       {o.status === "failed" && (
         <>
           {steps}
-          <p style={{ margin: 0, fontWeight: 600 }}>
+          <p style={{ margin: 0, fontWeight: 600 }} role="alert">
             {o.live
               ? (o.error ?? "The order didn't go through.")
               : `The order didn't fill: the price moved past your slippage limit. Your ${money(c.coll)} is back in your trading balance.`}
@@ -517,7 +579,7 @@ function Onboarding() {
           {auth.phase === "oauth" ? "Opening Google…" : "Continue with Google"}
         </button>
         {auth.phase === "error" && (
-          <p className="fine" style={{ color: "var(--loss)" }}>
+          <p className="fine" style={{ color: "var(--loss)" }} role="alert">
             {auth.error}
           </p>
         )}
