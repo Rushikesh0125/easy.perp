@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkIdeaShape, handleFromHash, weekOf } from "../src/social";
+import { checkHandle, checkIdeaShape, handleFromHash, weekOf } from "../src/social";
 
 const up = [
   { t: 0, r: 1 },
@@ -102,4 +102,14 @@ describe("handles", () => {
     expect(handleFromHash(h, 1)).not.toBe(handleFromHash(h));
     expect(handleFromHash(h)).toMatch(/^[a-z]+\d+$/);
   });
+});
+
+describe("chosen handles", () => {
+  it.each([
+    ["@Wick_Hunter", "wick_hunter"],
+    ["  steady42 ", "steady42"],
+  ])("accepts %s", (raw, want) => expect(checkHandle(raw)).toEqual({ ok: true, handle: want }));
+  it.each(["ab", "1abc", "has space", "x".repeat(21), "admin", "You", "emoji🙂"])("refuses %s", (raw) =>
+    expect(checkHandle(raw).ok).toBe(false),
+  );
 });

@@ -4,7 +4,16 @@
    - Taking an idea only records who took it; the trade itself goes through the normal order flow.
    - The leaderboard is built from real closed receipts (live trades), ranked by return on risk:
      total net ÷ total collateral, at least MIN_RANKED_TRADES trades. Demo trades never reach the server. */
-import { checkIdeaShape, handleFromHash, IDEA_SYMS, type IdeaSym, MIN_RANKED_TRADES, weekOf } from "@easyperp/core";
+import {
+  checkHandle,
+  checkIdeaShape,
+  handleFromHash,
+  IDEA_REPORT_HIDE,
+  IDEA_SYMS,
+  type IdeaSym,
+  MIN_RANKED_TRADES,
+  weekOf,
+} from "@easyperp/core";
 import { Hono } from "hono";
 import { type AuthVars, requireAuth, verifyPrivyToken } from "./auth";
 import type { Env } from "./env";
@@ -89,9 +98,12 @@ export async function listIdeas(env: Env, viewer: string | null, sym: string | n
        EXISTS (SELECT 1 FROM idea_takes t WHERE t.idea_id = i.id AND t.user_id = ?1) AS took
      FROM ideas i LEFT JOIN users u ON u.privy_id = i.user_id
      WHERE i.created_at + i.horizon_h * 3600 > unixepoch() - 43200 AND (?2 IS NULL OR i.market = ?2)
+       AND i.deleted_at IS NULL
+       AND (SELECT COUNT(*) FROM idea_reports x WHERE x.idea_id = i.id) < ?4
+       AND NOT EXISTS (SELECT 1 FROM idea_reports x WHERE x.idea_id = i.id AND x.user_id = ?1)
      ORDER BY i.created_at DESC LIMIT ?3`,
   )
-    .bind(viewer ?? "", sym, limit)
+    .bind(viewer ?? "", sym, limit, IDEA_REPORT_HIDE)
     .all<{
       id: string;
       market: string;
@@ -122,12 +134,64 @@ export type TakeResult = { ok: true; takes: number } | { ok: false; status: 400 
 
 /** Records that `userId` took the idea (once per user). Taking your own idea is refused. */
 export async function takeIdea(env: Env, userId: string, id: string): Promise<TakeResult> {
-  const idea = await env.DB.prepare("SELECT user_id FROM ideas WHERE id = ?").bind(id).first<{ user_id: string }>();
+  const idea = await env.DB.prepare("SELECT user_id FROM ideas WHERE id = ? AND deleted_at IS NULL")
+    .bind(id)
+    .first<{ user_id: string }>();
   if (!idea) return { ok: false, status: 404, error: "idea not found" };
   if (idea.user_id === userId) return { ok: false, status: 400, error: "that's your own idea" };
   await env.DB.prepare("INSERT OR IGNORE INTO idea_takes (idea_id, user_id) VALUES (?, ?)").bind(id, userId).run();
   const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM idea_takes WHERE idea_id = ?").bind(id).first<{ n: number }>();
   return { ok: true, takes: Number(n?.n ?? 0) };
+}
+
+export type ModResult = { ok: true } | { ok: false; status: 400 | 403 | 404 | 409 | 429; error: string };
+const REASONS = ["spam", "abuse", "misleading", "other"];
+
+/** Report an idea (once per user, not your own). It disappears for the reporter at once, for everyone after
+ *  IDEA_REPORT_HIDE reports. */
+export async function reportIdea(env: Env, userId: string, id: string, reason: unknown): Promise<ModResult> {
+  const why = REASONS.includes(String(reason)) ? String(reason) : "other";
+  const idea = await env.DB.prepare("SELECT user_id FROM ideas WHERE id = ? AND deleted_at IS NULL")
+    .bind(id)
+    .first<{ user_id: string }>();
+  if (!idea) return { ok: false, status: 404, error: "idea not found" };
+  if (idea.user_id === userId) return { ok: false, status: 400, error: "delete your own idea instead" };
+  await env.DB.prepare("INSERT OR IGNORE INTO idea_reports (idea_id, user_id, reason) VALUES (?, ?, ?)")
+    .bind(id, userId, why)
+    .run();
+  return { ok: true };
+}
+
+/** The author deletes their idea (soft delete: takes and reports stay for the record). */
+export async function deleteIdea(env: Env, userId: string, id: string): Promise<ModResult> {
+  const r = await env.DB.prepare("UPDATE ideas SET deleted_at = unixepoch() WHERE id = ? AND user_id = ? AND deleted_at IS NULL")
+    .bind(id, userId)
+    .run();
+  if (r.meta.changes === 1) return { ok: true };
+  const exists = await env.DB.prepare("SELECT 1 AS x FROM ideas WHERE id = ?").bind(id).first();
+  return exists
+    ? { ok: false, status: 403, error: "only the author can delete an idea" }
+    : { ok: false, status: 404, error: "idea not found" };
+}
+
+/** Pick your own handle: validated by core's checkHandle, unique, at most once a day. */
+export async function setHandle(env: Env, userId: string, raw: unknown): Promise<ModResult & { handle?: string }> {
+  const chk = checkHandle(raw);
+  if (!chk.ok) return { ok: false, status: 400, error: chk.error };
+  await ensureHandle(env, userId);
+  try {
+    const r = await env.DB.prepare(
+      `UPDATE users SET handle = ?1, handle_set_at = unixepoch()
+       WHERE privy_id = ?2 AND (handle_set_at IS NULL OR handle_set_at < unixepoch() - 86400 OR handle = ?1)`,
+    )
+      .bind(chk.handle, userId)
+      .run();
+    if (r.meta.changes !== 1) return { ok: false, status: 429, error: "you can change your name once a day" };
+  } catch (e) {
+    if (/UNIQUE/i.test(String((e as Error).message))) return { ok: false, status: 409, error: "that name is taken" };
+    throw e;
+  }
+  return { ok: true, handle: chk.handle };
 }
 
 export interface BoardRowOut {
@@ -138,10 +202,20 @@ export interface BoardRowOut {
   /** Return on risk: total net ÷ total collateral. */
   ror: number;
   me: boolean;
+  /** The trader's Solana wallet (public on chain), so anyone can check the trades on Solscan. */
+  wallet: string | null;
 }
 
-type Agg = { user_id: string; handle: string | null; trades: number; wins: number; net: number; coll: number };
-const AGG = `SELECT p.user_id, u.handle, COUNT(*) AS trades, SUM(CASE WHEN r.net > 0 THEN 1 ELSE 0 END) AS wins,
+type Agg = {
+  user_id: string;
+  handle: string | null;
+  wallet: string | null;
+  trades: number;
+  wins: number;
+  net: number;
+  coll: number;
+};
+const AGG = `SELECT p.user_id, u.handle, u.wallet, COUNT(*) AS trades, SUM(CASE WHEN r.net > 0 THEN 1 ELSE 0 END) AS wins,
     SUM(r.net) AS net, SUM(p.collateral) AS coll
   FROM receipts r JOIN positions p ON p.id = r.position_id LEFT JOIN users u ON u.privy_id = p.user_id
   WHERE r.closed_at >= ?1`;
@@ -161,6 +235,7 @@ export async function leaderboard(env: Env, sinceSec: number, viewer: string | n
     wins: Number(a.wins),
     ror: a.coll ? a.net / a.coll : 0,
     me: a.user_id === viewer,
+    wallet: a.wallet ?? null,
   });
   const rows = await Promise.all(ranked.results.map((a, i) => out(a, i + 1)));
   let me: BoardRowOut | null = rows.find((r) => r.me) ?? null;
@@ -171,7 +246,15 @@ export async function leaderboard(env: Env, sinceSec: number, viewer: string | n
     )?.handle;
     me = a
       ? await out(a, null)
-      : { rank: null, handle: handle ?? handleFromHash(await hashOf(viewer)), trades: 0, wins: 0, ror: 0, me: true };
+      : {
+          rank: null,
+          handle: handle ?? handleFromHash(await hashOf(viewer)),
+          trades: 0,
+          wins: 0,
+          ror: 0,
+          me: true,
+          wallet: null,
+        };
   }
   return { rows, me };
 }
@@ -231,6 +314,26 @@ socialAuthed.post("/social/ideas", requireAuth, async (c) => {
   if (!r.ok) return c.json({ error: r.error }, r.status);
   const [idea] = (await listIdeas(c.env, c.get("userId"), null, 40)).filter((i) => i.id === r.id);
   return c.json({ idea }, 201);
+});
+
+socialAuthed.put("/social/handle", requireAuth, async (c) => {
+  const body = await c.req.json<{ handle?: unknown }>().catch(() => ({}) as { handle?: unknown });
+  const r = await setHandle(c.env, c.get("userId"), body.handle);
+  if (!r.ok) return c.json({ error: r.error }, r.status);
+  return c.json({ handle: r.handle });
+});
+
+socialAuthed.post("/social/ideas/:id/report", requireAuth, async (c) => {
+  const body = await c.req.json<{ reason?: unknown }>().catch(() => ({}) as { reason?: unknown });
+  const r = await reportIdea(c.env, c.get("userId"), c.req.param("id"), body.reason);
+  if (!r.ok) return c.json({ error: r.error }, r.status);
+  return c.json({ ok: true });
+});
+
+socialAuthed.delete("/social/ideas/:id", requireAuth, async (c) => {
+  const r = await deleteIdea(c.env, c.get("userId"), c.req.param("id"));
+  if (!r.ok) return c.json({ error: r.error }, r.status);
+  return c.json({ ok: true });
 });
 
 socialAuthed.post("/social/ideas/:id/take", requireAuth, async (c) => {

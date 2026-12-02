@@ -5,7 +5,16 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Env } from "../src/env";
-import { ensureHandle, leaderboard, listIdeas, postIdea, takeIdea } from "../src/social";
+import {
+  deleteIdea,
+  ensureHandle,
+  leaderboard,
+  listIdeas,
+  postIdea,
+  reportIdea,
+  setHandle,
+  takeIdea,
+} from "../src/social";
 
 function d1(db: DatabaseSync) {
   const exec = (sql: string, args: unknown[], fn: "run" | "get" | "all") => {
@@ -159,5 +168,61 @@ describe("leaderboard", () => {
   it("shows a viewer with no trades", async () => {
     const { me } = await leaderboard(env, 0, B);
     expect(me).toMatchObject({ rank: null, trades: 0, me: true });
+  });
+});
+
+describe("choosing a handle", () => {
+  it("validates, lowercases and keeps names unique", async () => {
+    expect(await setHandle(env, A, "@Wick_Hunter")).toMatchObject({ ok: true, handle: "wick_hunter" });
+    expect(await setHandle(env, B, "wick_hunter")).toMatchObject({ ok: false, status: 409 });
+    expect(await setHandle(env, B, "x")).toMatchObject({ ok: false, status: 400 });
+    expect(await setHandle(env, B, "admin")).toMatchObject({ ok: false, status: 400 });
+    expect(await ensureHandle(env, A)).toBe("wick_hunter");
+  });
+  it("allows one change a day", async () => {
+    expect(await setHandle(env, A, "first_name")).toMatchObject({ ok: true });
+    expect(await setHandle(env, A, "second_name")).toMatchObject({ ok: false, status: 429 });
+    db.prepare("UPDATE users SET handle_set_at = unixepoch() - 90000 WHERE privy_id = ?").run(A);
+    expect(await setHandle(env, A, "second_name")).toMatchObject({ ok: true });
+  });
+});
+
+describe("moderation", () => {
+  it("a report hides the idea for the reporter at once, for everyone after 3", async () => {
+    const r = await post();
+    if (!r.ok) throw new Error("post failed");
+    expect(await reportIdea(env, A, r.id, "spam")).toMatchObject({ ok: false, status: 400 }); // own idea
+    expect(await reportIdea(env, B, r.id, "spam")).toEqual({ ok: true });
+    expect(await reportIdea(env, B, r.id, "spam")).toEqual({ ok: true }); // counted once
+    expect(await listIdeas(env, B, null)).toHaveLength(0);
+    expect(await listIdeas(env, null, null)).toHaveLength(1);
+    await reportIdea(env, "did:privy:c", r.id, "abuse");
+    await reportIdea(env, "did:privy:d", r.id, "nonsense"); // unknown reason → other
+    expect(await listIdeas(env, null, null)).toHaveLength(0);
+  });
+  it("only the author can delete, and deleted ideas can't be taken", async () => {
+    const r = await post();
+    if (!r.ok) throw new Error("post failed");
+    expect(await deleteIdea(env, B, r.id)).toMatchObject({ ok: false, status: 403 });
+    expect(await deleteIdea(env, A, r.id)).toEqual({ ok: true });
+    expect(await listIdeas(env, A, null)).toHaveLength(0);
+    expect(await takeIdea(env, B, r.id)).toMatchObject({ ok: false, status: 404 });
+    expect(await deleteIdea(env, A, "ID-nope")).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe("leaderboard wallets", () => {
+  it("rows carry the trader's wallet for Solscan", async () => {
+    db.prepare("INSERT INTO users (id, privy_id, wallet) VALUES (?, ?, 'WaLLeT111')").run(A, A);
+    for (const [i, net] of [5, 5, 5].entries()) {
+      db.prepare(
+        "INSERT INTO positions (id, user_id, market, side, entry, size_usd, collateral, state) VALUES (?, ?, 'SOL', 'long', 100, 50, 10, 'closed')",
+      ).run(`W${i}`, A);
+      db.prepare(
+        "INSERT INTO receipts (id, position_id, exit, reason, price_result, fees, borrow, net, returned) VALUES (?, ?, 101, 'target', ?, 0, 0, ?, 15)",
+      ).run(`WR${i}`, `W${i}`, net, net);
+    }
+    const { rows } = await leaderboard(env, 0, null);
+    expect(rows[0]).toMatchObject({ wallet: "WaLLeT111", trades: 3 });
   });
 });

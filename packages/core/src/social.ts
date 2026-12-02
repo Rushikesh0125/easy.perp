@@ -65,3 +65,18 @@ export function handleFromHash(hash: Uint8Array, attempt = 0) {
   const num = ((hash[2]! << 8) | hash[3]!) % (attempt ? 10_000 : 100);
   return `${a}${n}${attempt ? num + attempt * 7 : num}`.slice(0, 20);
 }
+
+/** Ideas hidden from everyone after this many reports (each reporter stops seeing it at once). */
+export const IDEA_REPORT_HIDE = 3;
+
+const RESERVED = /^(admin|support|easyperp|easy_perp|jupiter|official|mod|moderator|you|trader|system)$/;
+/** A handle the user picks: 3–20 of a–z, 0–9 and _, starting with a letter, not reserved. Returns it lowercased. */
+export function checkHandle(raw: unknown): { ok: true; handle: string } | { ok: false; error: string } {
+  const h = String(raw ?? "")
+    .trim()
+    .replace(/^@/, "")
+    .toLowerCase();
+  if (!/^[a-z][a-z0-9_]{2,19}$/.test(h)) return { ok: false, error: "use 3 to 20 letters, numbers or _, starting with a letter" };
+  if (RESERVED.test(h)) return { ok: false, error: "that name is reserved" };
+  return { ok: true, handle: h };
+}
