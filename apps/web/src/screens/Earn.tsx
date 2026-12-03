@@ -1,6 +1,7 @@
 /* Earn: stake USDC in the funding vault. The vault earns most of easy.perp's trading fee and uses it to pay back
    traders' borrow fees for their first 24 hours. Live on Solana when signed in for live trading; simulated in demo. */
 import { useCallback, useEffect, useState } from "react";
+import { Skeleton } from "../components/Bits";
 import { Icon, Ti } from "../components/Icons";
 import {
   COOLDOWN_DAYS,
@@ -108,12 +109,12 @@ export function Earn() {
           <div className="blank" role="alert">
             <b>Couldn't load the vault</b>
             <span className="muted">{err.replace(/\.$/, "")}. Check your connection and try again.</span>
-            <button type="button" className="btn" style={{ width: "auto" }} onClick={load}>
+            <button type="button" className="btn auto" onClick={load}>
               Try again
             </button>
           </div>
         ) : (
-          <p className="muted">Loading the vault…</p>
+          <Skeleton rows={3} size="m" label="Loading the vault" />
         )}
       </div>
     );
@@ -180,6 +181,11 @@ export function Earn() {
                   </button>
                 </div>
               )}
+              {!open && !w && (
+                <p className="risk-line">
+                  <Icon n="warn" /> You can lose money: the vault pays out when traders win.
+                </p>
+              )}
               {open === "deposit" && (
                 <div className="eform">
                   <label className="lbl" htmlFor="stake-amt">
@@ -227,11 +233,14 @@ export function Earn() {
                       Cancel
                     </button>
                   </div>
+                  <p className="risk-line">
+                    <Icon n="warn" /> You can lose money: the vault pays out when traders win.
+                  </p>
                 </div>
               )}
               {open === "withdraw" && (
                 <div className="eform">
-                  <p style={{ margin: 0 }}>
+                  <p className="m0">
                     Withdraw everything (<b>{fmt(mine.value)}</b>)? It takes {COOLDOWN_DAYS} days. You'll get the lower of today's
                     value and the value when it's ready.
                   </p>
@@ -250,7 +259,7 @@ export function Earn() {
             <>
               <b className="mine muted">$0.00</b>
               <span className="muted sub">Sign in to stake. Demo money first, real USDC when you go live.</span>
-              <button type="button" className="btn pri" style={{ width: "auto" }} onClick={account.signIn}>
+              <button type="button" className="btn pri auto" onClick={account.signIn}>
                 Sign in
               </button>
             </>

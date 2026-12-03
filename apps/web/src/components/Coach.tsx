@@ -135,6 +135,18 @@ export function Coach({ notes, options, ai }: { notes: LineNote[]; options: Trad
   if (!options.length) return null;
   const base = (options.find((o) => o.id === "current") ?? options[0]!).stats;
   const scale = sharedScale(options);
+  // One lead line: the biggest issue with the line (a real conflict wins), then why another setup is worth a look.
+  // The conflict comes from the rules even when Claude words the rest.
+  const lead = notes.find((n) => n.strong) ?? shown[0];
+  const best = options
+    .filter((o) => o.id !== "current" && !o.warn && o.stats.rr > base.rr * 1.03)
+    .sort((x, y) => y.stats.rr - x.stats.rr)[0];
+  const others = options.length - 1;
+  const hook = best
+    ? `${best.title} gets ${r1(best.stats.rr)}× reward to risk instead of ${r1(base.rr)}×.`
+    : others > 0
+      ? "Other setups trade some gain for more room or less collateral."
+      : null;
   return (
     <section className="coach" aria-label="Trade coach">
       <div className="coach-h">
@@ -145,42 +157,40 @@ export function Coach({ notes, options, ai }: { notes: LineNote[]; options: Trad
           </span>
         )}
       </div>
-      {shown.length > 0 && (
-        <ul className="lnotes" aria-label="About your line">
-          {shown.map((n) => (
-            <li key={n.text} className={`lnote ${n.tone}`}>
-              <i aria-hidden="true">{n.tone === "g" ? "▲" : n.tone === "r" ? "▼" : "•"}</i>
-              <span>{n.text}</span>
-            </li>
-          ))}
-        </ul>
+      {(lead || hook) && (
+        <div className={`coach-lead ${lead?.strong ? "strong" : ""}`}>
+          {lead && (
+            <p className={`cl-note ${lead.tone}`}>
+              <i aria-hidden="true">{lead.tone === "g" ? "▲" : lead.tone === "r" ? "▼" : "•"}</i>
+              <span>{lead.text}</span>
+            </p>
+          )}
+          {hook && (
+            <p className={`cl-hook ${best ? "better" : ""}`}>
+              {best && <Icon n="arrow" />}
+              <span>{hook}</span>
+            </p>
+          )}
+        </div>
       )}
-      {options.length > 1 && (
-        <>
-          <div className="coach-sub">
-            <span className="lbl">Same idea, other setups</span>
-          </div>
-          {aiOn && ai.summary && <p className="coach-sum">{ai.summary}</p>}
-          <div className="cv-legend" aria-hidden="true">
-            <span className="l">◀ against</span>
-            <span>
-              <i className="k-x" />
-              forced
-              <i className="k-e" />
-              exit
-              <i className="k-n" />
-              entry
-              <i className="k-t" />
-              target
+      {others > 0 && (
+        <details className="coach-more">
+          <summary>
+            <span className="cm-t">
+              <b>{best ? `Compare ${others + 1} setups` : `See ${others} other setup${others > 1 ? "s" : ""}`}</b>
+              <small>Side by side on the same numbers · one tap to use</small>
             </span>
-            <span className="g">favour ▶</span>
-          </div>
+            <span className="cm-chev" aria-hidden="true">
+              <Icon n="chev" />
+            </span>
+          </summary>
+          {aiOn && ai.summary && <p className="coach-sum">{ai.summary}</p>}
           <div className="copts">
             {options.map((o) => (
               <OptionCard key={o.id} o={o} base={base} scale={scale} take={(aiOn && ai.takes[o.id]) || o.take} />
             ))}
           </div>
-        </>
+        </details>
       )}
     </section>
   );

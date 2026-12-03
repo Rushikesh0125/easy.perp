@@ -15,12 +15,15 @@ export function Positions() {
         <div className="page-h">
           <h1>Positions</h1>
         </div>
-        <div className="blank">
-          <b>Sign in to open demo trades</b>
-          <span className="muted">You can draw and preview without signing in.</span>
-          <button type="button" className="btn pri" style={{ width: "auto" }} onClick={account.signIn}>
-            Sign in
-          </button>
+        <div className="ghost-wrap">
+          <ExampleCard />
+          <div className="ghost-cta">
+            <b>Sign in to open demo trades</b>
+            <span className="muted">Open trades show here like this example. You can draw and preview without signing in.</span>
+            <button type="button" className="btn pri auto" onClick={account.signIn}>
+              Sign in
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -47,12 +50,12 @@ export function Positions() {
         <div className="blank">
           <b>No open trades</b>
           <span className="muted">Draw a trade on the chart to open one.</span>
-          <button type="button" className="btn pri" style={{ width: "auto" }} onClick={() => actions.setTab("trade")}>
+          <button type="button" className="btn pri auto" onClick={() => actions.setTab("trade")}>
             <Icon n="pen" /> Draw a trade
           </button>
         </div>
       )}
-      <div className="page-h" style={{ marginTop: 8 }}>
+      <div className="page-h mt8">
         <h2 className="h-sub">Receipts</h2>
       </div>
       {s.receipts.length ? (
@@ -65,22 +68,47 @@ export function Positions() {
                 <span className="pill">
                   {r.dir === "up" ? "Long" : "Short"} {r.sym}
                 </span>
-                <span className="muted" style={{ fontSize: 13 }}>
+                <span className="muted fs-s">
                   {r.reasonLbl} · {r.closedClock}
                 </span>
-                <b className={r.net >= 0 ? "g" : "l"} style={{ fontStretch: "115%", fontSize: 16 }}>
-                  {sgn(r.net)}
-                </b>
+                <b className={`num16 ${r.net >= 0 ? "g" : "l"}`}>{sgn(r.net)}</b>
                 <span aria-hidden="true">›</span>
               </button>
             ))}
         </div>
       ) : (
-        <p className="muted" style={{ margin: 0 }}>
-          Closed trades show a receipt here.
-        </p>
+        <p className="muted m0">Closed trades show a receipt here.</p>
       )}
     </div>
+  );
+}
+
+const EXAMPLE_VARS = mapVars([150.2, 165.5, 170, 182], 172) as React.CSSProperties;
+
+/** A greyed, static example of an open position, shown behind the sign-in prompt. */
+function ExampleCard() {
+  return (
+    <article className="panel pcard ghost" aria-hidden="true" inert style={EXAMPLE_VARS}>
+      <div className="pc-h">
+        <span className="pill">Long SOL</span>
+        <span className="chipi">5× · $2,000</span>
+        <span className="state live ml-auto">
+          <i />
+          <span>Position open</span>
+        </span>
+      </div>
+      <div className="pc-b">
+        <Metrics
+          commit="$400"
+          gain="+$38.20"
+          loss="$2.10"
+          labels={["Committed", "Net now", "Costs paid"]}
+          cls={["", "g", ""]}
+          tips={{ commit: "", target: "", exit: "" }}
+        />
+        <PriceMap now tip="" entryKind="Entry" e="170.00" t="182.00" f="150.20" s="165.50" />
+      </div>
+    </article>
   );
 }
 
@@ -107,7 +135,7 @@ function PosCard({ p }: { p: Position }) {
           {p.lev}× · {money(p.E, 0)}
           <Ti />
         </span>
-        <span className={`state ${p.state === "exit" ? "exit" : "live"}`} style={{ marginLeft: "auto" }}>
+        <span className={`state ${p.state === "exit" ? "exit" : "live"} ml-auto`}>
           <i />
           <span>{p.state === "exit" ? "Exit submitted" : "Position open"}</span>
         </span>
@@ -163,8 +191,8 @@ function PosCard({ p }: { p: Position }) {
           f={px(p.liq, m.dp)}
           s={px(p.stop, m.dp)}
         />
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <span className="mono muted" style={{ fontSize: 12 }}>
+        <div className="row jsb">
+          <span className="mono muted fs-xs">
             Opened {clock(0, p.base)} · now {clock(p.tNow, p.base)}
           </span>
           <ConfirmButton

@@ -2,7 +2,7 @@
    board). Real ideas come first; the simulated crowd fills in and stands in when the API can't be reached. */
 import { BADGES, fmtDur, LEVELS, levelOf, MARKETS, px } from "@easyperp/core";
 import { useEffect, useState } from "react";
-import { ConfirmButton } from "../components/Bits";
+import { ConfirmButton, Skeleton } from "../components/Bits";
 import { Chart } from "../components/Chart";
 import { Icon, Ti } from "../components/Icons";
 import {
@@ -197,7 +197,7 @@ function You() {
         >
           <i style={{ width: `${lv.frac * 100}%` }} />
         </div>
-        <span className="muted" style={{ fontSize: 13 }}>
+        <span className="muted fs-s">
           {lv.next ? `${lv.next - xp} XP to ${LEVELS[lv.n]!.name}.` : "Top level. Keep your streaks going."} XP comes from good
           habits: reaching targets, letting your planned exit do its job, practice, sharing ideas and the Daily Chart. Size and
           leverage never earn XP.
@@ -352,16 +352,14 @@ function IdeaCard({ i, now, rank, simTag }: { i: Idea; now: number; rank?: numbe
             <b>{i.tails}</b>
           </div>
         </div>
-        <div className="row" style={{ justifyContent: "space-between" }}>
+        <div className="row jsb">
           <span className={`state cr-${status}`}>
             <i />
             {v.ended ? `Ended · ${statusLbl.toLowerCase()}` : statusLbl}
           </span>
           {mine ? (
-            <span className="row" style={{ gap: 10 }}>
-              <span className="muted" style={{ fontSize: 13 }}>
-                Your idea
-              </span>
+            <span className="row g10">
+              <span className="muted fs-s">Your idea</span>
               <ConfirmButton className="link cr-mod" confirm="Delete idea" onConfirm={() => crowd.remove(i.id)}>
                 Delete
               </ConfirmButton>
@@ -387,7 +385,7 @@ function IdeaCard({ i, now, rank, simTag }: { i: Idea; now: number; rank?: numbe
               </button>
             </span>
           ) : (
-            <span className="row" style={{ gap: 10 }}>
+            <span className="row g10">
               <button
                 type="button"
                 className="link cr-mod"
@@ -512,7 +510,7 @@ function Board({ now }: { now: number }) {
       <MyStanding me={me} total={lines.length} signedIn={!!user} live={isLive} />
 
       {loading ? (
-        <p className="muted">Loading the live board…</p>
+        <Skeleton rows={5} size="s" label="Loading the live board" />
       ) : lines.length ? (
         <div className="cr-board" aria-label="Leaderboard">
           <div className="cr-tr cr-th" aria-hidden="true">

@@ -37,26 +37,16 @@ export function WalletPanel() {
     <section className="panel">
       <h2>Solana wallet</h2>
       {!wallet ? (
-        <p className="muted" style={{ margin: 0 }}>
-          {phase === "wallet" ? "Creating your wallet…" : (error ?? "Wallet not ready yet.")}
-        </p>
+        <p className="muted m0">{phase === "wallet" ? "Creating your wallet…" : (error ?? "Wallet not ready yet.")}</p>
       ) : (
         <>
           <div className="bigv">
-            {balances ? `${balances.usdc.toFixed(2)}` : "—"} <span style={{ fontSize: 14 }}>USDC</span>
-            <span className="muted" style={{ fontSize: 14, marginLeft: 10 }}>
-              {balances ? `${balances.sol.toFixed(4)} SOL` : ""}
-            </span>
+            {balances ? `${balances.usdc.toFixed(2)}` : "—"} <span className="fs-base">USDC</span>
+            <span className="muted fs-base ml10">{balances ? `${balances.sol.toFixed(4)} SOL` : ""}</span>
           </div>
           <div className="addr">
             {wallet}
-            <button
-              type="button"
-              className="ibtn"
-              style={{ width: 36, height: 36 }}
-              onClick={copy}
-              aria-label="Copy wallet address"
-            >
+            <button type="button" className="ibtn i36" onClick={copy} aria-label="Copy wallet address">
               <Icon n="copy" />
             </button>
           </div>
@@ -96,26 +86,16 @@ export function WalletPanel() {
             )}
           </div>
           {showQr && (
-            <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
-              <img
-                src={qr}
-                alt="Deposit address QR code"
-                width={180}
-                height={180}
-                style={{ background: "#fff", borderRadius: 8, padding: 6 }}
-              />
-              <p className="muted" style={{ margin: 0, fontSize: 12.5, maxWidth: 260 }}>
+            <div className="qrrow">
+              <img src={qr} alt="Deposit address QR code" width={180} height={180} className="qrimg" />
+              <p className="muted m0 fs-s mw260">
                 Send USDC on <b>Solana</b> to this address. Network fees for trades are covered by easy.perp. Live trading is not
                 switched on yet, so trades still use demo funds.
               </p>
             </div>
           )}
           {externalOn && phase === "in" && <OutsideWallet />}
-          {error && phase === "in" && (
-            <p className="fine" style={{ textAlign: "left", margin: 0 }}>
-              {error}
-            </p>
-          )}
+          {error && phase === "in" && <p className="fine tl m0">{error}</p>}
         </>
       )}
     </section>

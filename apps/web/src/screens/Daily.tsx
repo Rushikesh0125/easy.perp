@@ -2,6 +2,7 @@
 import { DAILY, type DailyShape, px } from "@easyperp/core";
 import { useEffect, useRef } from "react";
 import { AUTH_MODE } from "../auth/store";
+import { Skeleton } from "../components/Bits";
 import { Icon, Ti } from "../components/Icons";
 import { crowdWritable, pct } from "../lib/crowd";
 import { daily, loadDaily, useDaily } from "../lib/daily";
@@ -170,7 +171,7 @@ export function Daily() {
         <span className="muted">It can't be reached right now. Ideas and the demo board still work.</span>
       </div>
     );
-  if (!data) return <p className="muted">Loading the Daily Chart…</p>;
+  if (!data) return <Skeleton rows={2} size="l" label="Loading the Daily Chart" />;
   const { open, latest } = data;
   const now = Date.now();
   const canEnter = crowdWritable();
@@ -194,8 +195,8 @@ export function Daily() {
           {localTime(open.lockAt)}. Free to play. The closest drawing wins. {open.players} in so far.
         </p>
         <DailyPad value={shown} onChange={daily.setDraft} lockAt={open.lockAt} />
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <span className="muted" style={{ fontSize: 13 }}>
+        <div className="row jsb">
+          <span className="muted fs-s">
             {open.mine && !draft ? "You're in. Draw again to change it before it locks." : draft ? "Not saved yet." : ""}
           </span>
           {canEnter ? (
@@ -210,9 +211,7 @@ export function Daily() {
               </button>
             </span>
           ) : user && AUTH_MODE === "sim" ? (
-            <span className="muted" style={{ fontSize: 13 }}>
-              Entries need Google sign-in (the demo sign-in can't enter).
-            </span>
+            <span className="muted fs-s">Entries need Google sign-in (the demo sign-in can't enter).</span>
           ) : (
             <button type="button" className="btn sm pri" onClick={account.signIn}>
               Sign in to enter
@@ -263,9 +262,7 @@ export function Daily() {
           </ol>
         )}
         {L.phase !== "settled" && (
-          <p className="fine" style={{ margin: 0 }}>
-            Results are scored a few minutes after {localTime(L.endAt)} from 15-minute closes.
-          </p>
+          <p className="fine m0">Results are scored a few minutes after {localTime(L.endAt)} from 15-minute closes.</p>
         )}
       </section>
     </>

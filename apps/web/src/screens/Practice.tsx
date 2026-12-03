@@ -32,7 +32,7 @@ export function Practice({ phone }: { phone: boolean }) {
         <div className="chead">
           <div>
             <div className="lbl">Practice · real history · {sc.date}</div>
-            <div className="price" style={{ fontSize: 26 }}>
+            <div className="price fs-xl">
               {sc.sym} · {sc.title}
             </div>
           </div>
@@ -66,13 +66,9 @@ export function Practice({ phone }: { phone: boolean }) {
             set: practice.commit,
           }}
         />
-        {pr.phase === "draw" && (
-          <div className="mtools" style={{ borderTop: 0, padding: 8 }}>
-            {tools}
-          </div>
-        )}
+        {pr.phase === "draw" && <div className="mtools prac-tools">{tools}</div>}
       </section>
-      <aside className="panel" style={{ display: "flex", flexDirection: "column", overflow: "auto" }}>
+      <aside className="panel prac-rail">
         <div className="pv-body">
           <div className="scn">
             {SCENARIOS.map((x, i) => (
@@ -81,29 +77,34 @@ export function Practice({ phone }: { phone: boolean }) {
               </button>
             ))}
           </div>
-          <div className="score">
-            <div>
-              <small className="lbl">Streak</small>
-              <b>{pr.streak}</b>
+          {pr.played === 0 ? (
+            <p className="score-new">
+              <b>Play your first one</b>
+              <span className="muted">Pick a day above, draw your call, then see what really happened.</span>
+            </p>
+          ) : (
+            <div className="score">
+              <div>
+                <small className="lbl">Streak</small>
+                <b>{pr.streak}</b>
+              </div>
+              <div>
+                <small className="lbl">Best</small>
+                <b>{pr.best}</b>
+              </div>
+              <div>
+                <small className="lbl">Played</small>
+                <b>{pr.played}</b>
+              </div>
             </div>
-            <div>
-              <small className="lbl">Best</small>
-              <b>{pr.best}</b>
-            </div>
-            <div>
-              <small className="lbl">Played</small>
-              <b>{pr.played}</b>
-            </div>
-          </div>
+          )}
           {!ready ? (
-            <div className="empty" style={{ padding: "8px 0" }}>
+            <div className="empty py8">
               <span className="pen" aria-hidden="true">
                 <Icon n="pen" />
               </span>
               <div className="big">Draw your call</div>
-              <p className="muted" style={{ margin: 0 }}>
-                The future is hidden. Draw, review the trade, then reveal what happened.
-              </p>
+              <p className="muted m0">The future is hidden. Draw, review the trade, then reveal what happened.</p>
             </div>
           ) : pr.phase === "draw" ? (
             <>
@@ -123,9 +124,7 @@ export function Practice({ phone }: { phone: boolean }) {
           ) : (
             pr.result && <Result />
           )}
-          <p className="fine" style={{ textAlign: "left" }}>
-            Play money. Scores stay in practice and never touch your balance.
-          </p>
+          <p className="fine tl">Play money. Scores stay in practice and never touch your balance.</p>
         </div>
       </aside>
     </div>
@@ -155,7 +154,7 @@ function Fixes({ c }: { c: Trade }) {
   if (!isTrade(cd) || !isTrade(cw) || !isTrade(ck)) return null;
   const keep = c.entryMode === "now" && c.exitMode === "tight";
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <div className="col g8">
       {c.conflict && (
         <span
           className="cflag"
@@ -228,10 +227,8 @@ function Result() {
         loss={o.reason === "nofill" ? "No fill" : sgn(o.net, 0)}
         cls={[dirRight ? "g" : "l", targetHit ? "g" : "l", o.net >= 0 ? "g" : "l"]}
       />
-      <p style={{ margin: 0, fontWeight: 600 }}>{msg}</p>
-      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-        {s.lesson}
-      </p>
+      <p className="m0 fw6">{msg}</p>
+      <p className="muted m0 fs-s">{s.lesson}</p>
       <div className="lbl">Change one decision and replay</div>
       <div className="opts">
         {(
@@ -255,7 +252,7 @@ function Result() {
           Next scenario <Icon n="arrow" />
         </button>
       </div>
-      <p className="fine" style={{ textAlign: "left", margin: 0 }}>
+      <p className="fine tl m0">
         Costs use {VENUE.label} fees and hourly {VENUE.carryLabel.toLowerCase()}.
       </p>
     </>

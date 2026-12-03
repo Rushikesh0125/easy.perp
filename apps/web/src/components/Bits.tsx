@@ -252,3 +252,28 @@ export function DrawTools(p: {
     </>
   );
 }
+
+/** A labelled fact with its explanation one tap away, inline (works on touch, unlike a hover tooltip). */
+export function Why({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <details className="why">
+      <summary>
+        <span className="why-l">{label}</span>
+        <span className="why-q">Why?</span>
+      </summary>
+      <p>{children}</p>
+    </details>
+  );
+}
+
+/** Placeholder blocks shown while data loads; the container carries aria-busy. */
+export function Skeleton({ rows = 3, size = "m", label = "Loading" }: { rows?: number; size?: "s" | "m" | "l"; label?: string }) {
+  return (
+    <div className={`skel ${size}`} aria-busy="true" aria-label={label} role="status">
+      {Array.from({ length: rows }, (_, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: static placeholders
+        <span key={i} className="skel-b" />
+      ))}
+    </div>
+  );
+}
