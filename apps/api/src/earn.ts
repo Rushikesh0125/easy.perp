@@ -26,7 +26,7 @@ import { Hono } from "hono";
 import type { AuthVars } from "./auth";
 import type { Env } from "./env";
 import { feePayerFor, messageHashOfWire, relay, rpcOf } from "./live/chain";
-import { vaultEnabled } from "./vault";
+import { chainNowSec, vaultEnabled } from "./vault";
 
 type Ctx = { Bindings: Env; Variables: AuthVars };
 const DAY = 86_400;
@@ -99,12 +99,13 @@ earn.get("/vault/me", async (c) => {
   const { rpc, v, nav } = await loadVault(c.env);
   const owner = address(wallet);
   const [stakeAddr] = await findStakePda({ staker: owner });
-  const [st, bal] = await Promise.all([
+  const [st, bal, chainNow] = await Promise.all([
     fetchMaybeStake(rpc, stakeAddr),
     rpc
       .getTokenAccountBalance(await usdcAta(owner))
       .send()
       .catch(() => null),
+    chainNowSec(c.env).catch(() => Math.floor(Date.now() / 1000)),
   ]);
   const usd = (b: bigint) => Number(b) / 1e6;
   const shares = st.exists ? st.data.shares : 0n;
@@ -120,6 +121,8 @@ earn.get("/vault/me", async (c) => {
             valueAtRequest: usd(st.data.valueAtRequest),
             valueNow: usd(assetsForShares(locked, nav, v.totalShares)),
             unlockTs: Number(st.data.unlockTs),
+            // The program checks the chain's clock, which can differ from the caller's: count down from it.
+            secondsLeft: Math.max(0, Number(st.data.unlockTs) - chainNow),
           }
         : null,
   });

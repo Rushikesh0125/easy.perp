@@ -116,7 +116,15 @@ export function demoSkipCooldown() {
 
 /* ---------------- live: the vault on Solana ---------------- */
 export const fetchStats = () => api<VaultStats>("/vault/stats");
-export const fetchMine = () => api<MyStake & { enabled?: boolean }>("/vault/me");
+/** Your stake. The unlock time is moved onto this device's clock, since the program counts on the chain's clock. */
+export async function fetchMine() {
+  const m = await api<MyStake & { enabled?: boolean; withdrawal: (MyStake["withdrawal"] & { secondsLeft?: number }) | null }>(
+    "/vault/me",
+  );
+  const left = m.withdrawal?.secondsLeft;
+  if (m.withdrawal && left != null) m.withdrawal = { ...m.withdrawal, unlockTs: Date.now() / 1000 + left };
+  return m;
+}
 
 /** Build → sign with the user's wallet → relay. Returns true on success. */
 export async function liveAct(action: EarnAction, amountUsd?: number) {
