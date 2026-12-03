@@ -6,7 +6,7 @@ import { Chart } from "./components/Chart";
 import { Icon, Ti } from "./components/Icons";
 import { loadVault, useVault, vaultTerms } from "./lib/live";
 import { shareCard } from "./lib/share";
-import { account, actions, ORDER_STEPS, retryOrder, runOrder, useApp, VENUE } from "./store";
+import { account, actions, ORDER_STEPS, retryOrder, runOrder, spanFor, useApp, VENUE } from "./store";
 
 const FOCUSABLE =
   'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -26,8 +26,7 @@ export function Overlays() {
           {s.toast.receiptId != null && (
             <button
               type="button"
-              className="link"
-              style={{ color: "inherit", minHeight: 0, marginLeft: 8 }}
+              className="link toast-act"
               onClick={() => actions.set({ receiptId: s.toast!.receiptId!, toast: null })}
             >
               Receipt
@@ -150,7 +149,7 @@ function MarketMenu() {
   };
   return (
     <>
-      <div className="scrim" style={{ background: "transparent" }} onClick={close} aria-hidden="true" />
+      <div className="scrim clear" onClick={close} aria-hidden="true" />
       <div className="menu" role="menu" aria-label="Markets" style={pos} ref={ref} onKeyDown={onKey}>
         {MARKET_LIST.map((m) => (
           <button
@@ -198,7 +197,7 @@ function QuickPick() {
               type="button"
               key={v}
               className={s.horizon === v ? "on" : ""}
-              onClick={() => actions.set({ horizon: v, span: v })}
+              onClick={() => actions.set({ horizon: v, span: spanFor(v) })}
             >
               {n}
             </button>
@@ -238,12 +237,7 @@ function QuickPick() {
       <button type="button" className="btn pri" onClick={() => actions.set({ input: "updown", quick: false })}>
         Use quick pick
       </button>
-      <button
-        type="button"
-        className="link"
-        style={{ alignSelf: "center" }}
-        onClick={() => actions.set({ input: "draw", quick: false, tool: "draw" })}
-      >
+      <button type="button" className="link as-center" onClick={() => actions.set({ input: "draw", quick: false, tool: "draw" })}>
         <Icon n="pen" size={16} /> Draw instead for a more precise trade
       </button>
     </Modal>
@@ -385,7 +379,7 @@ function OrderModal() {
               {VENUE.label} {o.live ? "(live, mainnet)" : "(simulated)"}
             </span>
           </div>
-          <p className="fine" style={{ textAlign: "left", margin: 0 }}>
+          <p className="fine tl m0">
             {o.live
               ? "Real funds. Your drawing is kept in percent and placed at the live price. You'll approve two wallet requests: the trade, then its exit and target."
               : `Planned exits may fill at a different price. The ${VENUE.carryLabel.toLowerCase()} fee can change.`}
@@ -409,13 +403,13 @@ function OrderModal() {
       {o.status === "failed" && (
         <>
           {steps}
-          <p style={{ margin: 0, fontWeight: 600 }} role="alert">
+          <p className="m0 fw6" role="alert">
             {o.live
               ? (o.error ?? "The order didn't go through.")
               : `The order didn't fill: the price moved past your slippage limit. Your ${money(c.coll)} is back in your trading balance.`}
           </p>
           <div className="row">
-            <button type="button" className="btn pri" style={{ flex: 1 }} onClick={retryOrder}>
+            <button type="button" className="btn pri f1" onClick={retryOrder}>
               Retry
             </button>
             <button type="button" className="btn" onClick={close}>
@@ -427,16 +421,11 @@ function OrderModal() {
       {o.status === "done" && (
         <>
           {steps}
-          <p style={{ margin: 0, fontWeight: 600 }}>
+          <p className="m0 fw6">
             {c.g > 0 ? "Long" : "Short"} {o.sym} is open{o.live ? " on Jupiter" : ` at ${usd(o.fillPrice ?? c.entry)}`}.
           </p>
           <div className="row">
-            <button
-              type="button"
-              className="btn pri"
-              style={{ flex: 1 }}
-              onClick={() => actions.set({ order: null, tab: "positions" })}
-            >
+            <button type="button" className="btn pri f1" onClick={() => actions.set({ order: null, tab: "positions" })}>
               View position
             </button>
             <button type="button" className="btn" onClick={close}>
@@ -455,6 +444,10 @@ function ReceiptModal() {
   if (!r) return null;
   const m = MARKETS[r.sym]!;
   const usd = (v: number) => `$${px(v, m.dp)}`;
+  // Frame the chart on the trade itself: from a little before the open to a little after the later of the drawn
+  // line's end and the close, so a short trade isn't squeezed into the corner of a fixed 6h window.
+  const tEnd = Math.max(r.path[r.path.length - 1]?.t ?? 0, r.actual[r.actual.length - 1]?.t ?? 0);
+  const win = Math.max(0.25, tEnd * 1.3);
   return (
     <Modal
       title={`Receipt · ${r.dir === "up" ? "Long" : "Short"} ${r.sym}`}
@@ -467,14 +460,13 @@ function ReceiptModal() {
       </span>
       <Chart
         id="rc-chart"
-        className="minichart"
-        style={{ height: 140, position: "relative", border: "var(--bw) solid var(--ink)", borderRadius: "var(--r-m)" }}
+        className="minichart rc-chart"
         label="Your drawn path against what the price did"
         opts={{
           m: { price: r.entry, dp: m.dp },
           hist: r.hist,
-          tMin: -2,
-          tMax: Math.max(6, r.path[r.path.length - 1]!.t + 0.5),
+          tMin: -win * 0.6,
+          tMax: win,
           path: r.path,
           faint: true,
           actual: r.actual,
@@ -502,7 +494,7 @@ function ReceiptModal() {
         <div>
           <span>
             Trading fees{" "}
-            <span className="muted mono" style={{ fontSize: 11 }}>
+            <span className="muted mono fs-2xs">
               open {money(r.feeOpen)} + close {money(r.feeClose)}
             </span>
           </span>
@@ -569,7 +561,7 @@ function Onboarding() {
         <div className="onb-art">
           <Icon n="pen" size={56} />
         </div>
-        <p style={{ margin: 0 }}>Draw your trade on the chart. Get a perp position you can understand.</p>
+        <p className="m0">Draw your trade on the chart. Get a perp position you can understand.</p>
         <button
           type="button"
           className="btn pri"
@@ -579,7 +571,7 @@ function Onboarding() {
           {auth.phase === "oauth" ? "Opening Google…" : "Continue with Google"}
         </button>
         {auth.phase === "error" && (
-          <p className="fine" style={{ color: "var(--loss)" }} role="alert">
+          <p className="fine c-loss" role="alert">
             {auth.error}
           </p>
         )}
@@ -593,10 +585,7 @@ function Onboarding() {
     [
       "Your wallet is ready",
       <>
-        <div
-          className="onb-art"
-          style={{ flexDirection: "column", gap: 6, display: "flex", alignItems: "center", justifyContent: "center" }}
-        >
+        <div className="onb-art stack">
           <span className="lbl">Solana wallet</span>
           {AUTH_MODE === "privy" && !auth.wallet ? (
             <span className="addr">{auth.phase === "error" ? "Wallet setup failed" : "Creating your wallet…"}</span>
@@ -632,7 +621,7 @@ function Onboarding() {
           <i />
           <span>Trading balance</span>
         </div>
-        <div className="choice" style={{ gridTemplateColumns: "repeat(3,1fr)" }}>
+        <div className="choice three">
           {[250, 500, 1000].map((v) => (
             <button type="button" key={v} className={s.onbFund === v ? "on" : ""} onClick={() => actions.set({ onbFund: v })}>
               ${v}
@@ -648,7 +637,7 @@ function Onboarding() {
     [
       "Choose a risk budget",
       <>
-        <p style={{ margin: 0 }}>The most you plan to lose on one trade if its exit triggers.</p>
+        <p className="m0">The most you plan to lose on one trade if its exit triggers.</p>
         <div className="choice">
           {[10, 25, 50, 100].map((v) => (
             <button type="button" key={v} className={s.budget === v ? "on" : ""} onClick={() => actions.set({ budget: v })}>
@@ -668,10 +657,10 @@ function Onboarding() {
           <svg viewBox="0 0 200 100" width="200" height="100" aria-hidden="true">
             <path d="M10 70 L60 60 L90 72" fill="none" stroke="currentColor" strokeWidth="2" />
             <line x1="90" x2="90" y1="10" y2="95" stroke="currentColor" strokeWidth="1.5" />
-            <path className="c-ghost" style={{ opacity: 0.6 }} d="M90 72 C110 90 130 80 150 50 S180 25 190 20" />
+            <path className="c-ghost dim" d="M90 72 C110 90 130 80 150 50 S180 25 190 20" />
           </svg>
         </div>
-        <p style={{ margin: 0 }}>
+        <p className="m0">
           Drag from <b>Now</b> into the shaded area. The trade preview fills in as you draw.
         </p>
         <button type="button" className="btn pri" onClick={account.finishOnboarding}>

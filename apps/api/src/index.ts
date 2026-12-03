@@ -67,7 +67,7 @@ app.get("/candles/:sym", async (c) => {
   const sym = c.req.param("sym").toUpperCase();
   if (!PRODUCTS[sym]) return c.json({ error: "unknown market" }, 400);
   const g = Number(c.req.query("g") ?? 900);
-  if (!GRANULARITY_HOURS[g]) return c.json({ error: "g must be 60, 300, 900 or 3600" }, 400);
+  if (!GRANULARITY_HOURS[g]) return c.json({ error: "g must be 60, 300, 900, 3600 or 86400" }, 400);
   return c.json({ sym, g, source: "coinbase", candles: await cachedCandles(sym, g) }, 200, {
     "cache-control": "public, max-age=10",
   });

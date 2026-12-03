@@ -1,12 +1,21 @@
 /* Positions in live mode: real Jupiter positions tracked by the server, with a live mark price. */
-import { JUPITER, MARKETS, money, px, sgn } from "@easyperp/core";
+import { JUPITER, MARKETS, money, type Pt, px, sgn } from "@easyperp/core";
 import { useCallback, useEffect, useState } from "react";
-import { ConfirmButton, Metrics, PriceMap } from "../components/Bits";
+import { ConfirmButton, Metrics, PriceMap, Skeleton } from "../components/Bits";
+import { Chart } from "../components/Chart";
 import { Icon, Ti } from "../components/Icons";
-import { type CoverageView, closeLive, fetchLivePositions, type LivePosition, type LiveReceipt, protect } from "../lib/live";
+import {
+  type CoverageView,
+  closeLive,
+  fetchLivePositions,
+  type LivePosition,
+  type LiveReceipt,
+  livePath,
+  protect,
+} from "../lib/live";
 import { shareCard } from "../lib/share";
 import { mapVars } from "../lib/view";
-import { actions } from "../store";
+import { actions, useApp } from "../store";
 
 export function LivePositions() {
   const [data, setData] = useState<{ positions: LivePosition[]; receipts: LiveReceipt[] } | null>(null);
@@ -55,9 +64,7 @@ export function LivePositions() {
         </div>
       )}
       {!data ? (
-        <p className="muted" style={{ margin: 0 }}>
-          Loading…
-        </p>
+        <Skeleton rows={2} size="l" label="Loading positions" />
       ) : data.positions.length ? (
         <div className="cards">
           {data.positions.map((p) => (
@@ -74,12 +81,12 @@ export function LivePositions() {
         <div className="blank">
           <b>No open live trades</b>
           <span className="muted">Draw a trade on the chart to open one.</span>
-          <button type="button" className="btn pri" style={{ width: "auto" }} onClick={() => actions.setTab("trade")}>
+          <button type="button" className="btn pri auto" onClick={() => actions.setTab("trade")}>
             <Icon n="pen" /> Draw a trade
           </button>
         </div>
       )}
-      <div className="page-h" style={{ marginTop: 8 }}>
+      <div className="page-h mt8">
         <h2 className="h-sub">Receipts</h2>
       </div>
       {data?.receipts.length ? (
@@ -95,14 +102,12 @@ export function LivePositions() {
                 <span className="pill">
                   {r.dir === "up" ? "Long" : "Short"} {r.sym}
                 </span>
-                <span className="muted" style={{ fontSize: 13 }}>
+                <span className="muted fs-s">
                   {{ manual: "You closed it", target: "Target reached", exit: "Planned exit", liq: "Forced close" }[r.reason] ??
                     r.reason}{" "}
                   · {new Date(r.closedAt * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                 </span>
-                <b className={r.net >= 0 ? "g" : "l"} style={{ fontStretch: "115%", fontSize: 16 }}>
-                  {sgn(r.net)}
-                </b>
+                <b className={`num16 ${r.net >= 0 ? "g" : "l"}`}>{sgn(r.net)}</b>
                 <span aria-hidden="true">{open === r.id ? "–" : "›"}</span>
               </button>
               {open === r.id && <LiveReceiptView r={r} />}
@@ -110,9 +115,7 @@ export function LivePositions() {
           ))}
         </div>
       ) : (
-        <p className="muted" style={{ margin: 0 }}>
-          Closed trades show a receipt here.
-        </p>
+        <p className="muted m0">Closed trades show a receipt here.</p>
       )}
     </div>
   );
@@ -144,14 +147,14 @@ function LiveCard({
           {(p.sizeUsd / p.collUsd).toFixed(1)}× · {money(p.sizeUsd, 0)}
           <Ti />
         </span>
-        <span className={`state ${p.state === "exit" ? "exit" : "live"}`} style={{ marginLeft: "auto" }}>
+        <span className={`state ${p.state === "exit" ? "exit" : "live"} ml-auto`}>
           <i />
           <span>{p.state === "exit" ? "Exit submitted" : "Position open"}</span>
         </span>
       </div>
       <div className="pc-b">
         {!p.protected && p.state === "open" && (
-          <div className="cflag" style={{ justifyContent: "space-between", width: "100%" }}>
+          <div className="cflag jsb w100">
             <span>
               <Icon n="warn" /> Exit and target are not on chain yet
             </span>
@@ -161,7 +164,7 @@ function LiveCard({
           </div>
         )}
         {p.needs === "close" && p.state === "open" && (
-          <div className="cflag" style={{ justifyContent: "space-between", width: "100%" }}>
+          <div className="cflag jsb w100">
             <span>
               <Icon n="warn" /> {p.closeError ?? "Your trade time is up"}
             </span>
@@ -170,6 +173,7 @@ function LiveCard({
             </button>
           </div>
         )}
+        <LiveChart p={p} mark={mark} />
         {p.coverage && <CoverageLine c={p.coverage} />}
         <Metrics
           commit={money(p.collUsd, 0)}
@@ -192,7 +196,7 @@ function LiveCard({
           f={px(p.liq, dp)}
           s={px(p.stop, dp)}
         />
-        <div className="row" style={{ justifyContent: "flex-end" }}>
+        <div className="row jend">
           <ConfirmButton
             className="btn sm"
             disabled={p.state !== "open" || busy}
@@ -204,6 +208,52 @@ function LiveCard({
         </div>
       </div>
     </article>
+  );
+}
+
+/** The trade on a small chart: real price before and since the open, your drawn line (when it was drawn in this
+    browser) and the exit, target and forced-close levels. Time 0 is the open. */
+function LiveChart({ p, mark }: { p: LivePosition; mark: number }) {
+  useApp((s) => s.mktVer); // redraw on every price tick
+  const m = MARKETS[p.sym];
+  if (!m) return null;
+  const tOpen = Math.min(0, (p.openedAt - Date.now() / 1000) / 3600); // hours before now, ≤ 0
+  const fromOpen = (q: Pt): Pt => ({ ...q, t: q.t - tOpen });
+  const hist = m.hist.filter((q) => q.t < tOpen).map(fromOpen);
+  const since = m.hist.filter((q) => q.t >= tOpen && q.t < 0).map(fromOpen);
+  const actual: Pt[] = [{ t: 0, p: p.entry }, ...since, { t: -tOpen, p: mark }];
+  const path = livePath(p.id, p.entry);
+  const opened = new Date(p.openedAt * 1000);
+  return (
+    <Chart
+      id={`lpc-${p.id}`}
+      className="minichart"
+      label={path ? "Your drawn path, dashed, against the actual price" : "The actual price since you opened"}
+      opts={{
+        m: { price: p.entry, dp: m.dp },
+        hist,
+        tMin: -2,
+        tMax: Math.max(6, -tOpen + 0.5, (path?.[path.length - 1]?.t ?? 0) + 0.5),
+        path: path ?? undefined,
+        faint: true,
+        actual,
+        c: {
+          g: p.dir === "up" ? 1 : -1,
+          stop: p.stop,
+          entry: p.entry,
+          target: p.target,
+          liq: p.liq,
+          entryMode: "now",
+          targets: [],
+        },
+        levels: true,
+        mode: "pos",
+        small: true,
+        room: 0.02,
+        base: opened.getHours() * 60 + opened.getMinutes(),
+        nowLabel: "Open",
+      }}
+    />
   );
 }
 
@@ -229,7 +279,7 @@ function CoverageLine({ c }: { c: CoverageView }) {
             ]
           : ["Borrow fee not covered", c.reason, ""];
   return (
-    <span className={`chipi cov ${cls}`} tabIndex={0} data-tip={tip} style={{ alignSelf: "flex-start" }}>
+    <span className={`chipi cov ${cls} as-start`} tabIndex={0} data-tip={tip}>
       <Icon n={c.state === "none" ? "x" : "check"} /> {text}
     </span>
   );
@@ -238,7 +288,7 @@ function CoverageLine({ c }: { c: CoverageView }) {
 function LiveReceiptView({ r }: { r: LiveReceipt }) {
   const dp = MARKETS[r.sym]?.dp ?? 2;
   return (
-    <div className="panel" style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+    <div className="panel rview">
       <div className="kv">
         <span>Entry → exit (approx.)</span>
         <span>
@@ -285,8 +335,7 @@ function LiveReceiptView({ r }: { r: LiveReceipt }) {
       </div>
       <button
         type="button"
-        className="btn sm"
-        style={{ width: "auto", alignSelf: "flex-start" }}
+        className="btn sm auto as-start"
         onClick={() =>
           shareCard({
             title: `${r.dir === "up" ? "Long" : "Short"} ${r.sym}`,
@@ -305,7 +354,7 @@ function LiveReceiptView({ r }: { r: LiveReceipt }) {
         <Icon n="arrow" /> Share
       </button>
       {r.txSig && (
-        <a className="link" href={`https://solscan.io/tx/${r.txSig}`} target="_blank" rel="noreferrer" style={{ fontSize: 12.5 }}>
+        <a className="link fs-s" href={`https://solscan.io/tx/${r.txSig}`} target="_blank" rel="noreferrer">
           View close transaction on Solscan
         </a>
       )}

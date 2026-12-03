@@ -138,7 +138,7 @@ export function tradeOptions(inp: TradeInput): TradeOption[] {
   const m = inp.m;
   const g = c0.g;
   const cands: { id: OptionId; patch: OptionPatch }[] = [{ id: "current", patch: {} }];
-  if (c0.dip && c0.entryMode !== "dip")
+  if (c0.dip && c0.entryMode !== "dip" && !inp.noDip)
     cands.push({ id: "dip", patch: { entryMode: "dip", exitMode: "tight", stopPrice: null } });
   if (c0.dip && c0.conflict && c0.exitMode !== "wide")
     cands.push({ id: "wide", patch: { exitMode: "wide", entryMode: "now", stopPrice: null } });
@@ -194,6 +194,8 @@ export interface LineNote {
   /** g = in your favour, r = against you, n = neutral fact. */
   tone: "g" | "r" | "n";
   text: string;
+  /** A real problem with the setup (not just a fact against you); shown first and in red. */
+  strong?: boolean;
 }
 
 /** What the drawn line asks of the market, in plain words, from history and volatility. */
@@ -245,7 +247,11 @@ export function lineNotes(c: Trade, m: Market): LineNote[] {
     }
   }
   if (c.conflict)
-    notes.push({ tone: "r", text: "Your line dips through the exit, so the dip you drew would close the trade at a loss." });
+    notes.unshift({
+      tone: "r",
+      strong: true,
+      text: "Your line dips through the exit, so the dip you drew would close the trade at a loss.",
+    });
   return notes.slice(0, 4);
 }
 

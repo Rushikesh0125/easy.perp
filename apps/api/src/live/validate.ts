@@ -7,7 +7,7 @@ export const LIVE_LIMITS = {
   maxCollateral: 1000,
   minLev: 1.1,
   maxLev: 100,
-  maxTimedExitH: 24,
+  maxTimedExitH: 384,
 };
 
 export interface OrderBody {
@@ -61,7 +61,7 @@ export function validateOrder(b: Partial<OrderBody>, price: number): Valid {
   if (long ? stop <= liq : stop >= liq) return { ok: false, error: "your exit is beyond the forced-close price; lower leverage" };
   const th = b.timedExitH ?? null;
   if (th !== null && (!num(th) || th <= 0 || th > LIVE_LIMITS.maxTimedExitH))
-    return { ok: false, error: "time exit must be within 24 hours" };
+    return { ok: false, error: "time exit must be within 16 days" };
   // Extra targets: up to 3, strictly between the live price and the final target, each closing an equal share.
   const raw = b.targets ?? [];
   if (!Array.isArray(raw) || raw.length > 3 || !raw.every(num)) return { ok: false, error: "up to 3 extra targets" };

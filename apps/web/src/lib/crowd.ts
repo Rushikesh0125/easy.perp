@@ -5,7 +5,7 @@
 import { calc, checkIdeaShape, isTrade, MARKETS, MIN_RANKED_TRADES, type Pt, weekOf } from "@easyperp/core";
 import { create } from "zustand";
 import { AUTH_MODE, useAuth } from "../auth/store";
-import { account, actions, SPANS, type Span, toast, tradeInput, useApp } from "../store";
+import { account, actions, type Span, spanFor, toast, tradeInput, useApp } from "../store";
 import { api } from "./api";
 import { award } from "./xp";
 
@@ -399,7 +399,7 @@ export const crowd = {
     if (!i) return;
     const m = MARKETS[i.sym]!;
     const h = i.shape[i.shape.length - 1]!.t;
-    const span: Span = SPANS.find((x) => x >= h - 1e-6) ?? SPANS[SPANS.length - 1]!;
+    const span: Span = spanFor(h);
     actions.setMarket(i.sym);
     actions.pushUndo();
     actions.set({

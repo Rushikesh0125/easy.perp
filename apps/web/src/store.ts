@@ -36,14 +36,21 @@ export const ORDER_STEPS = ["Moving funds", "Submitting order", "Waiting to fill
 export type Tab = "trade" | "positions" | "crowd" | "practice" | "account" | "earn";
 /** Which product the app shows: perps trading, or Earn (stake USDC in the funding vault). */
 export type Product = "trade" | "earn";
-/** Time ranges to the right of Now, in hours: 15m, 1h, 4h, 1d. */
-export const SPANS = [0.25, 1, 4, 24] as const;
+/** Chart views, named by candle size (15m, 1h, 4h, 1d). The key is the room to draw to the right of Now, in hours:
+    16 candles, so a fifth of the chart is for drawing and the trade can last up to that long. */
+export const SPANS = [4, 16, 64, 384] as const;
 export type Span = (typeof SPANS)[number];
-export const SPAN_LABEL: Record<Span, string> = { 0.25: "15m", 1: "1h", 4: "4h", 24: "1d" };
-/** How much history to show for each range (hours). */
-export const SPAN_PAST: Record<Span, number> = { 0.25: 1, 1: 4, 4: 12, 24: 48 };
-/** Candle size (seconds) used for each time range. */
-export const SPAN_G: Record<Span, number> = { 0.25: 60, 1: 300, 4: 900, 24: 3600 };
+export const SPAN_LABEL: Record<Span, string> = { 4: "15m", 16: "1h", 64: "4h", 384: "1d" };
+/** Candle size (hours) for each view. */
+export const SPAN_CANDLE: Record<Span, number> = { 4: 0.25, 16: 1, 64: 4, 384: 24 };
+/** How much history to show for each view (hours): 64 candles. */
+export const SPAN_PAST: Record<Span, number> = { 4: 16, 16: 64, 64: 256, 384: 1536 };
+/** History resolution (seconds) loaded for each view; 4h candles are built from 1h ones (Coinbase has no 4h). */
+export const SPAN_G: Record<Span, number> = { 4: 900, 16: 3600, 64: 3600, 384: 86400 };
+/** Quick-pick trade lengths (hours). */
+export const HORIZONS = [0.25, 1, 4, 24] as const;
+/** The smallest chart view a trade of `h` hours fits in. */
+export const spanFor = (h: number): Span => SPANS.find((x) => x >= h - 1e-6) ?? SPANS[SPANS.length - 1]!;
 export type Device = "auto" | "phone" | "phone360";
 type Undo = { path: Pt[]; entryMode: EntryMode; exitMode: ExitMode; stopPrice: number | null; targets: number[]; lev?: number };
 
@@ -139,6 +146,8 @@ export interface State {
   wallet: { addr: string; usdc: number };
   trading: number;
   budget: number;
+  /** Collateral the user chose with the Trade size stepper (USD), or null to size from the risk budget. */
+  size: number | null;
   lev: number;
   timed: boolean;
   mkt: string;
@@ -173,6 +182,8 @@ export interface State {
   failNext: boolean;
   /** sim = demo engine; live = real orders on Jupiter Perps (needs Privy sign-in). */
   venueMode: "sim" | "live";
+  /** USDC in the signed-in wallet (live mode trades from it), mirrored from the auth store; null until loaded. */
+  walletUsdc: number | null;
   /** Bumped on every live price tick so screens re-render. */
   mktVer: number;
   /** live = real prices and history; sim = built-in demo market data. */
@@ -219,6 +230,7 @@ export const useApp = create<State>(() => ({
   wallet: { addr: "7xKp9wQe…R2mf3fQa", usdc: 0 },
   trading: 0,
   budget: 50,
+  size: null,
   lev: 5,
   timed: false,
   mkt: "SOL",
@@ -247,7 +259,9 @@ export const useApp = create<State>(() => ({
   onbFund: 500,
   pendingTrade: false,
   failNext: false,
-  venueMode: "sim",
+  // Remembered, so a reload doesn't silently drop a signed-in user back to demo trades.
+  venueMode: AUTH_MODE === "privy" && store.get("venue") === "live" ? "live" : "sim",
+  walletUsdc: null,
   mktVer: 0,
   priceSource: "loading",
   toast: null,
@@ -260,8 +274,17 @@ const setPrac = (p: Partial<Prac>) => set((s) => ({ prac: { ...s.prac, ...p } })
 
 /* ---------- derived ---------- */
 export const mkt = (s: State = get()) => MARKETS[s.mkt]!;
+// Live trades are paid straight from the wallet's USDC, so that is the balance sizing and the header use.
+useAuth.subscribe((a) => {
+  const usdc = a.balances ? a.balances.usdc : null;
+  if (usdc !== get().walletUsdc) set({ walletUsdc: usdc });
+});
 export const bal = (s: State = get()) =>
-  s.user ? s.trading + (s.order && s.order.status === "running" ? s.order.c.coll : 0) : GUEST_BAL;
+  !s.user
+    ? GUEST_BAL
+    : s.venueMode === "live"
+      ? (s.walletUsdc ?? 0)
+      : s.trading + (s.order && s.order.status === "running" ? s.order.c.coll : 0);
 export function tradeInput(s: State = get()): TradeInput {
   return {
     m: mkt(s),
@@ -278,6 +301,8 @@ export function tradeInput(s: State = get()): TradeInput {
     balance: bal(s),
     stopPrice: s.stopPrice,
     targets: s.targets,
+    size: s.size,
+    noDip: s.venueMode === "live",
   };
 }
 export const scn = (s: State = get()) => SCENARIOS[s.prac.i]!;
@@ -337,6 +362,10 @@ export const actions = {
     store.set("mode", mode);
     set({ mode });
   },
+  setVenue(venueMode: "sim" | "live") {
+    store.set("venue", venueMode);
+    set({ venueMode });
+  },
   toggleMode() {
     actions.setMode(get().mode === "dark" ? "light" : "dark");
   },
@@ -374,7 +403,7 @@ export const actions = {
     const path: Pt[] = [];
     // Same shape at any range: time scaled to the range, size scaled like a typical move (√time).
     const span = get().span;
-    const k = Math.sqrt(span / 4);
+    const k = Math.min(3, Math.sqrt(span / 4));
     for (let t = 0; t <= 4.001; t += 0.25) path.push({ t: +((t * span) / 4).toFixed(4), p: P * (1 + (cosI(A, t) - 1) * k) });
     set((s) => ({ undo: [...s.undo, snap(s)], path, input: "draw", ...FRESH }));
   },
@@ -457,8 +486,8 @@ export const actions = {
       const step = s.span / 8;
       set({ undo: [...s.undo, snap(s)], path: setEnd(s.path, clamp(e.t + d * step, step, s.span), e.p, mkt(s).price) });
     } else {
-      const i = clamp(SPANS.indexOf(s.horizon as Span) + d, 0, SPANS.length - 1);
-      set({ horizon: SPANS[i]!, span: SPANS[i]! });
+      const i = clamp(HORIZONS.indexOf(s.horizon as (typeof HORIZONS)[number]) + d, 0, HORIZONS.length - 1);
+      set({ horizon: HORIZONS[i]!, span: spanFor(HORIZONS[i]!) });
     }
   },
   /** Time range to the right of Now. Keeps the drawing if it still fits, otherwise clears it (undo restores). */
@@ -472,7 +501,22 @@ export const actions = {
   nudgeBudget(d: number) {
     const bs = [10, 25, 50, 75, 100, 150, 200];
     const i = bs.indexOf(get().budget);
-    set({ budget: bs[clamp((i < 0 ? 2 : i) + d, 0, bs.length - 1)]! });
+    set({ budget: bs[clamp((i < 0 ? 2 : i) + d, 0, bs.length - 1)]!, size: null });
+  },
+  /** Steps the trade's collateral up or down through round amounts, starting from what the trade uses now. */
+  nudgeSize(d: 1 | -1) {
+    const s = get();
+    const c = calc(tradeInput(s));
+    const cur = isTrade(c) ? c.coll : (s.size ?? VENUE.minCollateral);
+    if (d > 0 && isTrade(c) && c.cap === "vol")
+      return toast(`${money(c.coll, 0)} at ${c.lev}× is the largest ${s.mkt} trade here: bigger orders would move the price.`);
+    const max = Math.max(VENUE.minCollateral, Math.floor(bal(s)));
+    const steps = [...new Set([10, 20, 25, 50, 75, 100, 150, 200, 250, 500, 750, 1000, 1500, 2000, 2500, 5000, 10000, max])]
+      .filter((x) => x >= VENUE.minCollateral && x <= max)
+      .sort((a, b) => a - b);
+    const next = d > 0 ? steps.find((x) => x > cur + 0.5) : [...steps].reverse().find((x) => x < cur - 0.5);
+    if (next == null) return toast(d > 0 ? `That's your whole balance (${money(bal(s), 0)}).` : `${money(VENUE.minCollateral, 0)} is the smallest trade.`);
+    set({ size: next });
   },
   set(p: Partial<State>) {
     set(p);

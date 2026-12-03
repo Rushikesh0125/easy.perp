@@ -1,5 +1,5 @@
 import { calc, isTrade, lineNotes, tradeOptions } from "@easyperp/core";
-import { DrawTools, Interp, Metrics, OddsBar, PriceMap, SignalTiles } from "../components/Bits";
+import { DrawTools, Interp, Metrics, OddsBar, PriceMap, SignalTiles, Why } from "../components/Bits";
 import { Chart } from "../components/Chart";
 import { Coach } from "../components/Coach";
 import { Icon, Ti } from "../components/Icons";
@@ -7,7 +7,10 @@ import { useCoach } from "../lib/coach";
 import { crowd } from "../lib/crowd";
 import { useExplain } from "../lib/explain";
 import { tradeView } from "../lib/view";
-import { actions, bal, mkt, SPAN_G, SPAN_LABEL, SPAN_PAST, SPANS, startOrder, toast, tradeInput, useApp } from "../store";
+import { actions, bal, mkt, SPAN_CANDLE, SPAN_LABEL, SPAN_PAST, SPANS, startOrder, toast, tradeInput, useApp } from "../store";
+
+const NO_DIP_TIP =
+  "Live trades enter at the current price. Jupiter can't hold an order until the price dips, so use a wider exit instead.";
 
 /** Price in the viewer's number format (separators follow their locale; always USD). */
 const fmts = new Map<number, Intl.NumberFormat>();
@@ -99,7 +102,7 @@ export function Trade({ phone }: { phone: boolean }) {
               {m.chg >= 0 ? "▲" : "▼"} {Math.abs(m.chg)}%
             </span>
           </div>
-          <div className="seg spans" role="group" aria-label="Time range">
+          <div className="seg spans" role="group" aria-label="Candle size">
             {SPANS.map((sp) => (
               <button
                 type="button"
@@ -146,11 +149,11 @@ export function Trade({ phone }: { phone: boolean }) {
             m,
             hist: m.hist,
             style: s.chartStyle,
-            candleH: SPAN_G[s.span] / 3600,
+            candleH: SPAN_CANDLE[s.span],
             tMin: -SPAN_PAST[s.span] / (phone ? 2.4 : 1),
             tMax: s.span,
             // Price room scales with time: a 15m view zooms in, a 1d view zooms out.
-            room: Math.max(0.008, 0.06 * Math.sqrt(s.span / 4)),
+            room: Math.max(0.008, 0.03 * Math.sqrt(s.span / 4)),
             path: draw ? s.path : ready ? c.path : [],
             c: ready ? c : null,
             levels: ready,
@@ -175,7 +178,13 @@ export function Trade({ phone }: { phone: boolean }) {
                   <Ti />
                 </b>
                 <div className="acts">
-                  <button type="button" className="chip" onClick={() => actions.setEntry("dip")} data-tip={V.tipFixDip}>
+                  <button
+                    type="button"
+                    className="chip"
+                    disabled={s.venueMode === "live"}
+                    onClick={() => actions.setEntry("dip")}
+                    data-tip={s.venueMode === "live" ? NO_DIP_TIP : V.tipFixDip}
+                  >
                     Wait for dip
                   </button>
                   <button type="button" className="chip" onClick={actions.setExitWide} data-tip={V.tipFixWide}>
@@ -216,8 +225,9 @@ export function Trade({ phone }: { phone: boolean }) {
                 type="button"
                 className={`chip ${T!.entryMode === "dip" ? "on" : ""}`}
                 aria-pressed={T!.entryMode === "dip"}
+                disabled={s.venueMode === "live"}
                 onClick={() => actions.setEntry("dip")}
-                data-tip={V.tipFixDip}
+                data-tip={s.venueMode === "live" ? NO_DIP_TIP : V.tipFixDip}
               >
                 At the dip
               </button>
@@ -252,10 +262,9 @@ export function Trade({ phone }: { phone: boolean }) {
           {phone && (
             <button
               type="button"
-              className="ibtn x"
+              className="ibtn x ml-auto i36"
               onClick={() => actions.set({ sheetOpen: !s.sheetOpen })}
               aria-label="Collapse"
-              style={{ marginLeft: "auto", width: 36, height: 36 }}
             >
               <Icon n="chev" />
             </button>
@@ -276,27 +285,20 @@ export function Trade({ phone }: { phone: boolean }) {
             </button>
             <div>
               <div className="big">{flat ? "Draw a clearer move" : `Draw where ${m.sym} goes next`}</div>
-              <p className="muted sub" style={{ margin: "6px 0 0" }}>
-                Your drawing becomes a trade you can review.
-              </p>
-              <button
-                type="button"
-                className="link qp"
-                onClick={() => actions.set({ quick: true })}
-                style={{ fontSize: 12, minHeight: 28 }}
-              >
+              <p className="muted sub mt6">Your drawing becomes a trade you can review.</p>
+              <button type="button" className="link qp fs-xs mh28" onClick={() => actions.set({ quick: true })}>
                 Not sure? Quick pick ↑ / ↓
               </button>
             </div>
-            <button type="button" className="link sub" onClick={() => actions.set({ quick: true })} style={{ fontSize: 12.5 }}>
+            <button type="button" className="link sub fs-s" onClick={() => actions.set({ quick: true })}>
               Not sure? Quick pick ↑ / ↓
             </button>
           </div>
         )}
         {V && (
           <div className="pv-body">
-            <div className="mflag" style={{ alignItems: "center", gap: 8, justifyContent: "space-between" }}>
-              <p className="ps" style={{ fontSize: 17 }}>
+            <div className="mflag rail-h">
+              <p className="ps fs-17">
                 <Interp v={V.interp} />
               </p>
               {V.conflict && (
@@ -312,9 +314,8 @@ export function Trade({ phone }: { phone: boolean }) {
               loss={V.lossShort}
               tips={{ commit: V.tipCommit, target: V.tipTarget, exit: V.tipExit }}
             />
-            <div className="more" style={{ flexDirection: "column", gap: 16 }}>
+            <div className="more">
               <OddsBar rr={V.rr} tip={V.tipRR} />
-              <Coach notes={notes} options={options} ai={coachAi} />
               <PriceMap tip={V.tipMap} entryKind={V.entryKind} e={V.mapE} t={V.mapT} f={V.mapF} s={V.mapS} />
               <div className="levels">
                 <div className="step exitstep">
@@ -383,19 +384,30 @@ export function Trade({ phone }: { phone: boolean }) {
                 </div>
               </div>
               <div className="costrow">
-                <span className="chipi" tabIndex={0} data-tip={V.tipCosts}>
-                  Costs <b>{V.costs}</b>
-                  <Ti />
-                </span>
-                <span
-                  className="chipi"
-                  tabIndex={0}
-                  data-tip="Jupiter charges a borrow fee every hour the trade is open, on both longs and shorts. There is no funding rate."
+                <Why
+                  label={
+                    <>
+                      Costs <b>{V.costs}</b>
+                    </>
+                  }
                 >
-                  Borrow · hourly
-                  <Ti />
-                </span>
+                  {V.tipCosts}
+                </Why>
+                <Why label="Borrow · hourly">
+                  Jupiter charges a borrow fee every hour the trade is open, on both longs and shorts. There is no funding rate.
+                </Why>
+                <Why
+                  label={
+                    <>
+                      Forced close <b className="l">{V.mapF}</b>
+                    </>
+                  }
+                >
+                  If the price reaches {V.mapF}, the venue closes the trade and keeps the {V.collShort} collateral, before your
+                  exit can help. Lower leverage moves it further away.
+                </Why>
               </div>
+              <Coach notes={notes} options={options} ai={coachAi} />
               <button
                 type="button"
                 className="sigs-h"
@@ -406,7 +418,7 @@ export function Trade({ phone }: { phone: boolean }) {
                 <span className="sb-track">
                   <span />
                 </span>
-                <b style={{ fontSize: 13 }}>{sigLbl}</b>
+                <b className="fs-s">{sigLbl}</b>
                 {aiOn && (
                   <span
                     className="aichip"
@@ -445,7 +457,7 @@ export function Trade({ phone }: { phone: boolean }) {
                   <Stepper
                     label="Risk budget"
                     tip="The most you plan to lose if your exit triggers, fees included."
-                    value={`$${s.budget}`}
+                    value={s.size ? "Set by trade size" : `$${s.budget}`}
                     onDown={() => actions.nudgeBudget(-1)}
                     onUp={() => actions.nudgeBudget(1)}
                     down="Lower budget"
@@ -491,6 +503,24 @@ export function Trade({ phone }: { phone: boolean }) {
         )}
         {V && (
           <div className="pv-foot">
+            <Stepper
+              label="Trade size"
+              tip={
+                s.size
+                  ? `The collateral you put in, at ${s.lev}×. If your exit triggers you lose about ${V.lossShort.slice(1)}. Change the risk budget to size from risk again.`
+                  : `The collateral you put in. It's sized so your exit loses about your $${s.budget} risk budget${ready && c.cap === "bal" ? ", limited by your balance" : ""}. − / + pick an amount instead.`
+              }
+              value={`${V.collShort} · lose ${V.lossShort.slice(1)} at exit`}
+              onDown={() => actions.nudgeSize(-1)}
+              onUp={() => actions.nudgeSize(1)}
+              down="Smaller trade"
+              up="Bigger trade"
+            />
+            {!!s.user && !V.belowMin && (
+              <p className="cta-cost">
+                <b>{V.collShort}</b> collateral + about <b>{V.costs}</b> in fees and borrow
+              </p>
+            )}
             <button type="button" className="btn pri" onClick={startOrder} disabled={!!s.user && V.belowMin}>
               {s.venueMode === "live" ? V.cta.replace("demo trade", "live trade") : V.cta}
             </button>

@@ -1,5 +1,6 @@
 /* Live trading on Jupiter Perps: the API builds each transaction, the embedded wallet signs it, the API relays it.
    Order progress comes from the server (OrderWatch Durable Object). */
+import type { Pt } from "@easyperp/core";
 import { getBase64Decoder, getBase64Encoder } from "@solana/kit";
 import { create } from "zustand";
 import { useAuth } from "../auth/store";
@@ -59,6 +60,26 @@ export function scaleToLive(o: Order, live: number) {
   return { price: live, stop: o.c.stop * k, target: o.c.target * k, liq: o.c.liq * k };
 }
 
+/* The drawn line of a live trade, kept in this browser (the server only stores the levels). Saved as a share of
+   the price it was drawn at, so it is placed on the real entry price when shown. Key: the position id. */
+const pathKey = (positionId: string) => `ep.lpath.${positionId}`;
+function saveLivePath(positionId: string, o: Order) {
+  if (!o.path.length) return;
+  try {
+    localStorage.setItem(pathKey(positionId), JSON.stringify(o.path.map((q) => ({ t: q.t, r: q.p / o.c.entry }))));
+  } catch {}
+}
+/** The saved drawn line for a live position, placed on its entry price; null if it was not drawn in this browser. */
+export function livePath(positionId: string, entry: number): Pt[] | null {
+  try {
+    const raw = localStorage.getItem(pathKey(positionId));
+    if (!raw) return null;
+    return (JSON.parse(raw) as { t: number; r: number }[]).map((q) => ({ t: q.t, p: q.r * entry }));
+  } catch {
+    return null;
+  }
+}
+
 const patch = (key: string, p: Partial<Order>) => {
   const cur = useApp.getState().order;
   if (cur?.key === key) useApp.setState({ order: { ...cur, ...p } });
@@ -89,6 +110,7 @@ export async function runLive(o: Order) {
     });
     const id = prep.order.id;
     patch(key, { orderId: id });
+    saveLivePath(`pos_${id}`, o);
     if (prep.transaction) {
       const signed = await sign(prep.transaction);
       step = 1;

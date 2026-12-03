@@ -60,7 +60,7 @@ export function calc(inp: TradeInput, ov: Overrides = {}): CalcResult {
   const xm = ov.exitMode ?? inp.exitMode;
   const lev = ov.lev ?? inp.lev;
   const budget = ov.budget ?? inp.budget;
-  const entryMode = dip && em === "dip" ? "dip" : "now";
+  const entryMode = dip && em === "dip" && !inp.noDip ? "dip" : "now";
   const exitMode = dip && xm === "wide" && entryMode === "now" ? "wide" : "tight";
   const hd = horizonDistances(m.vol4h, tEnd);
   const entry = entryMode === "dip" ? dip!.p * (1 + g * hd.dipEntry) : now;
@@ -92,7 +92,8 @@ export function calc(inp: TradeInput, ov: Overrides = {}): CalcResult {
   // Hourly carry as a cost fraction: borrow is always paid; funding is paid by longs when positive.
   const carryRate = V.carryKind === "borrow" ? m.carry : m.carry * g;
   const denom = stopDist + feeIn + V.feeClose + V.impact + Math.max(0, carryRate) * tEnd;
-  let E = risk / denom;
+  const sized = !!inp.size && inp.size > 0;
+  let E = sized ? inp.size! * lev : risk / denom;
   let cap: Trade["cap"] = null;
   if (E > m.cap) {
     E = m.cap;
@@ -137,6 +138,7 @@ export function calc(inp: TradeInput, ov: Overrides = {}): CalcResult {
     risk,
     E,
     cap,
+    sized,
     lev,
     coll,
     belowMin: coll < V.minCollateral,

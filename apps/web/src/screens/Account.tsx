@@ -40,7 +40,7 @@ export function Account() {
         <div className="blank">
           <b>Explore first, sign in when ready</b>
           <span className="muted">Sign in creates a Solana wallet you own and adds demo funds.</span>
-          <button type="button" className="btn pri" style={{ width: "auto" }} onClick={account.signIn}>
+          <button type="button" className="btn pri auto" onClick={account.signIn}>
             Sign in
           </button>
         </div>
@@ -72,17 +72,11 @@ export function Account() {
           <section className="panel">
             <h2>Solana wallet</h2>
             <div className="bigv">
-              {money(s.wallet.usdc)} <span style={{ fontSize: 14 }}>USDC</span>
+              {money(s.wallet.usdc)} <span className="fs-base">USDC</span>
             </div>
             <div className="addr">
               {s.wallet.addr}
-              <button
-                type="button"
-                className="ibtn"
-                style={{ width: 36, height: 36 }}
-                onClick={copy}
-                aria-label="Copy wallet address"
-              >
+              <button type="button" className="ibtn i36" onClick={copy} aria-label="Copy wallet address">
                 <Icon n="copy" />
               </button>
             </div>
@@ -116,13 +110,19 @@ export function Account() {
         )}
         <section className="panel">
           <h2>Trading balance</h2>
-          <div className="bigv">{money(s.trading)}</div>
+          <div className="bigv">
+            {s.venueMode === "live" ? (s.walletUsdc == null ? "—" : money(s.walletUsdc)) : money(s.trading)}
+          </div>
           <div className="flow">
             <span>Wallet</span>
             <i />
             <span>Trading</span>
           </div>
-          {AUTH_MODE === "privy" ? (
+          {s.venueMode === "live" ? (
+            <p className="muted m0 fs-s">
+              Live trades are paid straight from your wallet's USDC and pay back into it. There is nothing to move.
+            </p>
+          ) : AUTH_MODE === "privy" ? (
             <div className="row">
               <button type="button" className="btn sm" onClick={() => account.demoFunds(100)}>
                 + $100 demo funds
@@ -146,9 +146,7 @@ export function Account() {
               </button>
             </div>
           )}
-          <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
-            Open trades hold {money(s.positions.reduce((a, p) => a + p.coll, 0))} as collateral.
-          </p>
+          <p className="muted m0 fs-s">Open trades hold {money(s.positions.reduce((a, p) => a + p.coll, 0))} as collateral.</p>
         </section>
         <section className="panel">
           <h2>Trading defaults</h2>
@@ -171,7 +169,7 @@ export function Account() {
             value={s.venueMode}
             onChange={(e) => {
               const m = e.target.value as "sim" | "live";
-              actions.set({ venueMode: m });
+              actions.setVenue(m);
               toast(m === "live" ? "Live trading on: trades use real USDC from your wallet" : "Back to demo trading");
             }}
           >

@@ -55,6 +55,10 @@ export interface TradeInput {
   stopPrice?: number | null;
   /** Extra targets (prices) between entry and the final target; each closes an equal share. */
   targets?: number[] | null;
+  /** Collateral the user chose (USD). Replaces risk-budget sizing; the market and balance caps still apply. */
+  size?: number | null;
+  /** The venue can't wait for a price (live Jupiter): always enter now. */
+  noDip?: boolean;
 }
 
 export interface Overrides {
@@ -83,6 +87,8 @@ export interface Trade {
   /** Exposure (position size) in USD. */
   E: number;
   cap: "vol" | "bal" | null;
+  /** Sized from the collateral the user chose, not from the risk budget. */
+  sized: boolean;
   lev: number;
   /** Collateral in USD. */
   coll: number;

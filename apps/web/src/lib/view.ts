@@ -41,12 +41,13 @@ export function tradeView(c: Trade, m: Market, inp: TradeInput, signedIn: boolea
   const up = c.g > 0,
     dp = m.dp,
     carryL = VENUE.carryLabel.toLowerCase();
-  let why =
-    inp.mode === "updown"
+  let why = c.sized
+    ? `You chose ${money(c.coll)} of collateral at ${c.lev}×. Closing at your planned exit loses about ${money(c.loss)}, fees included. `
+    : inp.mode === "updown"
       ? `Your confidence (${inp.conf}%) puts ${money(c.risk, 0)} of your ${money(inp.budget, 0)} budget at risk. `
       : "";
-  why += `Sized so closing at your planned exit loses about ${money(c.loss)} of your ${money(c.budget, 0)} risk budget, fees included.`;
-  if (c.exitMode === "wide") why += " The wider exit means a smaller position.";
+  if (!c.sized) why += `Sized so closing at your planned exit loses about ${money(c.loss)} of your ${money(c.budget, 0)} risk budget, fees included.`;
+  if (c.exitMode === "wide" && !c.sized) why += " The wider exit means a smaller position.";
   if (c.cap === "vol") why += ` Capped at ${money(m.cap, 0)}: bigger orders would move the price.`;
   if (c.cap === "bal") why += " Limited by your trading balance.";
   const rr = c.loss > 0 ? Math.max(0, c.net) / c.loss : 0;

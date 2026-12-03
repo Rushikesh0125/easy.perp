@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Icon, type IconName } from "./components/Icons";
 import { TipLayer } from "./components/Tips";
+import { refreshBalances } from "./lib/api";
 import { Overlays } from "./Overlays";
 import { Account } from "./screens/Account";
 import { Crowd } from "./screens/Crowd";
@@ -34,8 +35,14 @@ function useCounts() {
 
 function ModeSwitch() {
   const product = useApp((s) => s.product);
+  // Animate the knob only for switches the user makes, not when the saved product loads.
+  const [anim, setAnim] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setAnim(true), 300);
+    return () => clearTimeout(id);
+  }, []);
   return (
-    <div className="mode" data-v={product} role="group" aria-label="Product">
+    <div className={`mode ${anim ? "anim" : ""}`} data-v={product} role="group" aria-label="Product">
       <span className="knob" aria-hidden="true" />
       <button
         type="button"
@@ -124,10 +131,14 @@ function TopBar() {
             type="button"
             className="balbtn"
             onClick={() => actions.setTab("account")}
-            data-tip="Trading balance: money available for demo trades. Your Solana wallet is separate."
+            data-tip={
+              s.venueMode === "live"
+                ? "USDC in your wallet. Live trades are paid from it."
+                : "Trading balance: money available for demo trades. Your Solana wallet is separate."
+            }
           >
-            <small>Trading balance</small>
-            <b>{money(s.trading)}</b>
+            <small>{s.venueMode === "live" ? "Wallet USDC" : "Trading balance"}</small>
+            <b>{s.venueMode === "live" ? (s.walletUsdc == null ? "—" : money(s.walletUsdc)) : money(s.trading)}</b>
           </button>
         ) : (
           <button type="button" className="btn sm" onClick={account.signIn}>
@@ -208,8 +219,20 @@ function useHashTab() {
   }, []);
 }
 
+/** In live mode the wallet's USDC is the trading balance: keep it fresh (trades spend it, closes pay into it). */
+function useLiveBalances() {
+  const live = useApp((s) => s.venueMode === "live" && !!s.user);
+  useEffect(() => {
+    if (!live) return;
+    refreshBalances();
+    const id = setInterval(refreshBalances, 15_000);
+    return () => clearInterval(id);
+  }, [live]);
+}
+
 export function App() {
   useHashTab();
+  useLiveBalances();
   const appRef = useRef<HTMLDivElement>(null);
   const phone = useIsPhone(appRef);
   const { mode, device, tab, tool } = useApp(useShallow((s) => ({ mode: s.mode, device: s.device, tab: s.tab, tool: s.tool })));
@@ -224,7 +247,7 @@ export function App() {
       <div className="app" ref={appRef} data-mode={mode} data-tool={tool}>
         <TopBar />
         <main className="main">
-          <div className="screen" style={tab === "trade" || tab === "practice" ? { overflow: "hidden" } : undefined}>
+          <div className={`screen ${tab === "trade" || tab === "practice" ? "clip" : ""}`}>
             {tab === "trade" && <Trade phone={phone} />}
             {tab === "positions" && <Positions />}
             {tab === "crowd" && <Crowd />}

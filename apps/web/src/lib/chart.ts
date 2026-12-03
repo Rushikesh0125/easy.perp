@@ -148,7 +148,7 @@ export function renderChart(
   const pl = small ? 8 : 12,
     pr = small ? 110 : 104,
     pb = small ? 20 : 28,
-    pt = small ? 26 : 28;
+    pt = small ? 30 : 28;
   const drafting = !!ui.lock;
   const candle = o.style === "candle";
   const bars = candle ? toBars(o.hist, o.candleH ?? 0.25).filter((b) => b.t + (o.candleH ?? 0.25) > tMin) : [];
@@ -181,6 +181,8 @@ export function renderChart(
   const invite = o.invite && !pred.length;
   s += `<rect class="c-future${invite ? " invite" : ""}" x="${nx}" y="${pt}" width="${x1 - nx}" height="${yb - pt}" rx="2"/>`;
   const tagYs = c && o.levels ? [c.target, c.entry, c.stop, c.liq].filter((v) => v >= lo && v <= hi).map(y) : [];
+  // The last-price tag sits on the axis too; drop the axis number it would cover.
+  if (o.actual?.length) tagYs.push(y(o.actual[o.actual.length - 1]!.p));
   const step = niceStep(hi - lo),
     sdp = step < 1 ? (step < 0.1 ? 2 : 1) : 0;
   s += '<g class="c-grid">';
@@ -195,7 +197,7 @@ export function renderChart(
   const baseMin = o.base ?? getClockBase();
   const spanMin = (tMax - tMin) * 60;
   const maxTicks = small ? 4 : Math.max(4, Math.min(8, Math.floor((x1 - pl) / 70)));
-  const every = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440].find((iv) => spanMin / iv <= maxTicks) ?? 1440;
+  const every = [5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080, 20160].find((iv) => spanMin / iv <= maxTicks) ?? 40320;
   s += '<g class="c-grid">';
   for (let a = Math.ceil((baseMin + tMin * 60) / every) * every; a <= baseMin + tMax * 60 + 1e-6; a += every) {
     const xx = x((a - baseMin) / 60);
@@ -241,14 +243,16 @@ export function renderChart(
     const sx = nx,
       sy = y(P),
       ex = x1 - 28,
-      ey = y(P * 1.045),
+      // Ends near the top of the chart whatever its price range (a fixed +4.5% left a 15m chart).
+      ey = Math.max(pt + 14, y(P + (hi - P) * 0.75)),
       cx1 = sx + (ex - sx) * 0.25,
       cx2 = sx + (ex - sx) * 0.55;
     s += `<path class="c-ghost" d="M${sx},${sy} C${cx1},${sy + 60} ${cx2},${sy + 40} ${(sx + ex) / 2},${(sy + ey) / 2 + 10} S${ex - 30},${ey + 6} ${ex},${ey}"/>`;
     s += `<circle class="c-start" cx="${sx}" cy="${sy}" r="9"/><circle class="c-ghostpen" cx="${sx}" cy="${sy}" r="7"/>`;
     const tx = (nx + x1) / 2,
       ty = Math.min(yb - 40, y(P) + (yb - y(P)) * 0.55);
-    const fs = x1 - nx < 240 ? 15 : 22;
+    // Fit the hint inside the shaded zone: ~0.56em per glyph for "Draw your trade".
+    const fs = Math.max(12, Math.min(22, (x1 - nx - 16) / (15 * 0.56)));
     s += `<text class="c-invite" style="font-size:${fs}px" x="${tx}" y="${ty}" text-anchor="middle">Draw your trade</text><text class="c-invite2" x="${tx}" y="${ty + 20}" text-anchor="middle">drag from Now →</text>`;
   }
   const rtags: [number, string, string][] = [];
@@ -291,7 +295,8 @@ export function renderChart(
   }
   for (const mm of o.marks || [])
     s += `<g class="c-cross"><circle cx="${x(mm.t)}" cy="${y(mm.p)}" r="7"/>${mm.kind === "x" ? `<path d="M${x(mm.t) - 3},${y(mm.p) - 3} L${x(mm.t) + 3},${y(mm.p) + 3} M${x(mm.t) + 3},${y(mm.p) - 3} L${x(mm.t) - 3},${y(mm.p) + 3}"/>` : ""}</g>`;
-  if (c && o.mode === "draw" && c.dip && !drafting && !small && !o.actual)
+  // On narrow charts the dip label collides with the right-hand tags; the dot alone is enough there.
+  if (c && o.mode === "draw" && c.dip && !drafting && !small && !o.actual && W >= 420)
     s += `<circle class="c-dip" cx="${x(c.dip.t)}" cy="${y(c.dip.p)}" r="4.5"/><text class="c-diplbl" x="${x(c.dip.t) + 12}" y="${y(c.dip.p) + 16}">your ${c.g > 0 ? "dip" : "bounce"} ${px(c.dip.p, dp)}</text>`;
   if (c && o.levels && conflictOn) {
     const cx = x(c.conflict!.a),
@@ -312,17 +317,24 @@ export function renderChart(
         "middle",
       );
   }
-  rtags.sort((a, b) => a[0] - b[0]);
-  for (let i = 1; i < rtags.length; i++) if (rtags[i]![0] - rtags[i - 1]![0] < 21) rtags[i]![0] = rtags[i - 1]![0] + 21;
-  for (const [ty, tx, cl] of rtags) s += tag(x1 + 4, ty, tx, cl);
   if (c && o.levels) {
     const off = c.g > 0 ? c.liq < lo : c.liq > hi;
-    s += off
-      ? small
-        ? ""
-        : tag(x1 + 4, c.g > 0 ? yb - 9 : pt + 9, `${c.g > 0 ? "↓ " : "↑ "}Forced ${px(c.liq, dp)}`, "liq")
-      : `<line class="c-stop" x1="${nx}" x2="${x1}" y1="${y(c.liq)}" y2="${y(c.liq)}" style="stroke-dasharray:2 3"/>${tag(x1 + 4, y(c.liq), `Forced ${px(c.liq, dp)}`, "liq")}`;
+    if (!off) {
+      s += `<line class="c-stop" x1="${nx}" x2="${x1}" y1="${y(c.liq)}" y2="${y(c.liq)}" style="stroke-dasharray:2 3"/>`;
+      rtags.push([y(c.liq), `Forced ${px(c.liq, dp)}`, "liq"]);
+    } else if (!small) rtags.push([c.g > 0 ? yb - 9 : pt + 9, `${c.g > 0 ? "↓ " : "↑ "}Forced ${px(c.liq, dp)}`, "liq"]);
   }
+  // Right-hand tags never overlap: push apart downwards, then back up if the stack runs off the bottom.
+  const gap = 21;
+  rtags.sort((a, b) => a[0] - b[0]);
+  for (let i = 1; i < rtags.length; i++) if (rtags[i]![0] - rtags[i - 1]![0] < gap) rtags[i]![0] = rtags[i - 1]![0] + gap;
+  const last = rtags[rtags.length - 1];
+  if (last && last[0] > yb - 9) {
+    last[0] = yb - 9;
+    for (let i = rtags.length - 2; i >= 0; i--) if (rtags[i + 1]![0] - rtags[i]![0] < gap) rtags[i]![0] = rtags[i + 1]![0] - gap;
+  }
+  // Long tags (e.g. an off-chart forced close) slide left rather than run past the edge.
+  for (const [ty, tx, cl] of rtags) s += tag(Math.min(x1 + 4, W - (tx.length * 6.4 + 14) - 2), ty, tx, cl);
   if (ui.readout) {
     const rx = x(ui.readout.t),
       ry = y(ui.readout.p);

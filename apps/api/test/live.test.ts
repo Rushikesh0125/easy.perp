@@ -28,7 +28,7 @@ describe("validateOrder", () => {
     ["long stop above price", { stop: 73 }, "past your planned exit"],
     ["long target below price", { target: 71 }, "past your target"],
     ["stop beyond forced close", { collUsd: 10, sizeUsd: 900, stop: 60 }, "forced-close"],
-    ["time exit over 24h", { timedExitH: 48 }, "24 hours"],
+    ["time exit over 16 days", { timedExitH: 400 }, "16 days"],
   ])("rejects %s", (_n, ov, msg) => {
     const r = validateOrder({ ...good, ...ov } as never, P);
     expect(r.ok).toBe(false);

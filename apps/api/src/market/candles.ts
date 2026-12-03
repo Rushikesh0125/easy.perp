@@ -21,7 +21,7 @@ export async function fetchCandleRange(sym: string, start: number, end: number, 
 
 /** Edge-cached candles. `caches` is undefined outside Workers (tests), so fall through. */
 /** Allowed candle sizes (seconds) and how many hours of each we serve (≤ 300 candles per Coinbase request). */
-export const GRANULARITY_HOURS: Record<number, number> = { 60: 2, 300: 6, 900: 24, 3600: 72 };
+export const GRANULARITY_HOURS: Record<number, number> = { 60: 2, 300: 6, 900: 24, 3600: 280, 86400: 1600 };
 
 export async function cachedCandles(sym: string, granularity = 900): Promise<Candle[]> {
   const hours = GRANULARITY_HOURS[granularity] ?? 24;
