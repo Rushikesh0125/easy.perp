@@ -201,11 +201,18 @@ export class OrderWatch extends DurableObject<Env> {
     // Jupiter's realised PnL is the net result and the split is estimated from the current price.
     const ev = p.position_pda ? await closeEvent(this.env, p.position_pda).catch(() => null) : null;
     const g = p.dir === "up" ? 1 : -1;
-    const estPx = (await getPrices(this.env).catch(() => null))?.[p.market as "SOL"] ?? p.entry;
-    const px = ev?.price ?? estPx;
-    const openFee = p.size_usd * JUPITER.feeOpen;
-    const priceResult = ev ? ev.pnl : (p.size_usd * g * (px - p.entry)) / p.entry;
     const net = r.closed.pnl;
+    const openFee = p.size_usd * JUPITER.feeOpen;
+    // Without the event, work the exit price back from Jupiter's realised result (net + open and close fees; borrow
+    // is small and ignored). The price at the moment we notice the close can be far from where it actually filled.
+    const implied =
+      p.size_usd > 0 ? p.entry * (1 + (g * (net + openFee + p.size_usd * JUPITER.feeClose)) / p.size_usd) : null;
+    const estPx =
+      implied && Number.isFinite(implied) && implied > 0
+        ? implied
+        : ((await getPrices(this.env).catch(() => null))?.[p.market as "SOL"] ?? p.entry);
+    const px = ev?.price ?? estPx;
+    const priceResult = ev ? ev.pnl : (p.size_usd * g * (px - p.entry)) / p.entry;
     // With the event: borrow is exact, and fees are the rest (open fee + close fee + price impact), so the parts
     // add up to the realised result. Without it: fees are estimated and borrow is the rest.
     const fees = ev ? priceResult - ev.borrowUsd - net : openFee + p.size_usd * JUPITER.feeClose;
