@@ -12,7 +12,12 @@
     "e2e:vault:setup": "tsx scripts/e2e-vault-setup.ts",
     "e2e:vault": "tsx scripts/e2e-vault.ts",
     "e2e:earn": "tsx scripts/e2e-earn.ts",
-    "e2e:social": "tsx scripts/e2e-social.ts 8788 .e2e/auth.json"
+    "e2e:social": "tsx scripts/e2e-social.ts 8788 .e2e/auth.json",
+    "e2e:trade:setup": "tsx scripts/e2e-trade-setup.ts",
+    "e2e:trade": "tsx scripts/e2e-trade.ts",
+    "db:migrate:fork": "wrangler d1 migrations apply easyperp --local --persist-to .wrangler/fork",
+    "fork:keeper": "tsx scripts/fork-keeper.ts",
+    "fork:fund": "tsx scripts/fork-keeper.ts fund"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.11.0",

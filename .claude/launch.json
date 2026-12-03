@@ -51,7 +51,7 @@
     },
     {
       "name": "surfpool",
-      "runtimeExecutable": "C:/Users/hello/AppData/Local/Temp/claude/cc3b950b27c152ce/84c90db8-0bcd-4733-a9c1-d1225b9ccaad/scratchpad/tools/surfpool/surfpool.exe",
+      "runtimeExecutable": "C:/Users/hello/.local/bin/surfpool.exe",
       "runtimeArgs": [
         "start",
         "--rpc-url",
@@ -85,6 +85,46 @@
         "R:/Projects/easy.perp/apps/api/.wrangler/e2e"
       ],
       "port": 8788
+    },
+    {
+      "name": "api-fork",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "R:/Projects/easy.perp/apps/api",
+        "exec",
+        "wrangler",
+        "dev",
+        "--port",
+        "8789",
+        "--ip",
+        "127.0.0.1",
+        "--env-file",
+        "R:/Projects/easy.perp/apps/api/.e2e/trade.env",
+        "--persist-to",
+        "R:/Projects/easy.perp/apps/api/.wrangler/fork"
+      ],
+      "port": 8789
+    },
+    {
+      "name": "api-fork-live",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "R:/Projects/easy.perp/apps/api",
+        "exec",
+        "wrangler",
+        "dev",
+        "--port",
+        "8787",
+        "--ip",
+        "127.0.0.1",
+        "--env-file",
+        "R:/Projects/easy.perp/apps/api/.e2e/fork-live.env",
+        "--persist-to",
+        "R:/Projects/easy.perp/apps/api/.wrangler/fork"
+      ],
+      "port": 8787
     },
     {
       "name": "prototype",

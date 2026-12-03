@@ -109,6 +109,58 @@ current stake, so it can be rerun:
 pnpm --filter @easyperp/api e2e:earn
 ```
 
+## Trading on a mainnet fork (no vault)
+
+The live trading flow against Jupiter's real program on a local Surfpool fork, with no vault to deploy and no real
+funds. Each run makes a fresh trader wallet (0.05 SOL + $100 USDC), so it can be rerun on the same fork. Jupiter's keeper
+is simulated. Last result: **25/25**.
+
+What it checks (`apps/api/scripts/e2e-trade.ts`): order validation; a SOL long paid in USDC (with Jupiter's swap
+route) is accepted by Jupiter's program; tampered and unsigned transactions are refused; the sponsor pays the network
+fee and the trader's SOL only goes to rent; fill → position → exit and target set on chain; a close the keeper refuses
+puts the position back to open with a wider limit (2% → 4%); the retry closes and writes the receipt from Jupiter's
+realised result; an order the keeper never fills fails with a clear message.
+
+Once:
+
+```powershell
+pnpm --filter @easyperp/api e2e:trade:setup
+```
+
+```powershell
+pnpm --filter @easyperp/api db:migrate:fork
+```
+
+Then start the fork (launch config `surfpool`) and the fork API (launch config `api-fork`: `wrangler dev --port 8789
+--env-file apps/api/.e2e/trade.env --persist-to .wrangler/fork`), and run:
+
+```powershell
+pnpm --filter @easyperp/api e2e:trade
+```
+
+On the fork, the simulated keeper deletes requests instead of closing them, so their rent isn't returned. A run uses
+about 0.026 SOL of rent across 6 requests; on mainnet Jupiter's keeper returns it.
+
+### Using the web app on the fork (real Google sign-in)
+
+Needs your Privy app in `apps/api/.dev.vars` and `apps/web/.env.local`. `e2e:trade:setup` copies `.dev.vars` into
+`.e2e/fork-live.env` with the fork's RPC and fee payer, so rerun it after changing `.dev.vars`. Start, in this order:
+launch configs `surfpool`, `api-fork-live` (port 8787) and `web` (5173), then the fork keeper:
+
+```powershell
+pnpm --filter @easyperp/api fork:keeper
+```
+
+The keeper stands in for Jupiter's keeper: it fills and closes requests at the live price (read from the fork API's
+`/api/prices`, so it adds no load on Jupiter's rate-limited price API), fires exit and target triggers when the live
+price crosses them and cancels the other one, and gives every wallet that signs in 0.05 SOL + $500 USDC on the fork.
+It also writes the live price and the fork clock into Jupiter's oracle accounts every 2 seconds: the program refuses
+exit / target requests when its oracle is more than 5 seconds old, and nothing else updates it on a fork. Only one
+keeper can run at a time (it holds port 8897); a second one exits. Stopping it from a terminal that only kills `pnpm`
+can leave the node process running, so check before starting another. In the app: sign in with Google, then Account → Execution venue → live. Simplifications: payouts are always in
+USDC (Jupiter pays longs in the asset), borrow isn't charged, and closes ignore the slippage limit.
+`pnpm --filter @easyperp/api fork:fund <wallet>` tops up a wallet by hand.
+
 ## App integration (off until `VAULT_ENABLED=1`)
 
 - `POST /api/orders` prepends `collect_fee` to the open; the response includes `appFee` (USD).
