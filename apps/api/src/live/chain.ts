@@ -106,7 +106,9 @@ export async function relay(env: Env, userId: string, wallet: string, b64: strin
       return {
         ok: false,
         status: 422,
-        error: "the network rejected this transaction in simulation",
+        error: sim.value.logs?.some((l) => l.includes("insufficient lamports"))
+          ? "your wallet needs a little SOL (about 0.002) for account rent; add some and try again"
+          : "the network rejected this transaction in simulation",
         logs: sim.value.logs?.slice(-8),
       };
     }

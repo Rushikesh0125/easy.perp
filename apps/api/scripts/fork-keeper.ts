@@ -101,6 +101,19 @@ if (process.argv[2] === "fund") {
   process.exit(0);
 }
 const funded = new Set<string>();
+const solChecked = new Map<string, number>();
+/** On mainnet Jupiter's keeper returns each request's rent; this keeper deletes requests, so the rent is lost.
+    Keep signed-in wallets above 0.01 SOL so rent for requests and stake accounts never runs out. */
+async function topUpSol(wallet: Address) {
+  const now = Date.now();
+  if (now - (solChecked.get(wallet) ?? 0) < 20_000) return;
+  solChecked.set(wallet, now);
+  const { value } = await rpc.getBalance(wallet).send();
+  if (value < 10_000_000n) {
+    await addLamports(wallet, 50_000_000);
+    log(`topped up ${wallet}: +0.05 SOL (rent)`);
+  }
+}
 async function fundNewWallets() {
   if (!existsSync(D1_DIR)) return;
   const file = readdirSync(D1_DIR).find((f) => f.endsWith(".sqlite") && f !== "metadata.sqlite");
@@ -110,6 +123,7 @@ async function fundNewWallets() {
   try {
     const rows = db.prepare("SELECT wallet FROM users WHERE wallet IS NOT NULL").all() as { wallet: string }[];
     for (const { wallet } of rows) {
+      await topUpSol(address(wallet));
       if (funded.has(wallet)) continue;
       funded.add(wallet);
       if ((await usdcOf(address(wallet))) < 50_000_000) await fund(address(wallet));

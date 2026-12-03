@@ -159,7 +159,36 @@ exit / target requests when its oracle is more than 5 seconds old, and nothing e
 keeper can run at a time (it holds port 8897); a second one exits. Stopping it from a terminal that only kills `pnpm`
 can leave the node process running, so check before starting another. In the app: sign in with Google, then Account → Execution venue → live. Simplifications: payouts are always in
 USDC (Jupiter pays longs in the asset), borrow isn't charged, and closes ignore the slippage limit.
-`pnpm --filter @easyperp/api fork:fund <wallet>` tops up a wallet by hand.
+`pnpm --filter @easyperp/api fork:fund <wallet>` tops up a wallet by hand. The keeper also keeps signed-in wallets above
+0.01 SOL, since it deletes requests instead of returning their rent.
+
+#### With the funding vault (Earn and covered trades)
+
+Uses the throwaway admin and staker keys from `e2e:vault:setup` (run it once if `apps/api/.e2e/admin.json` is missing).
+With Surfpool running, deploy the vault to the fork:
+
+```powershell
+solana airdrop 10 (solana-keygen pubkey apps/api/.e2e/admin.json) --url http://127.0.0.1:8899
+```
+
+```powershell
+solana program deploy onchain/target/deploy/funding_vault.so --program-id onchain/target/deploy/funding_vault-keypair.json --keypair apps/api/.e2e/admin.json --url http://127.0.0.1:8899
+```
+
+Then initialize it (fee 2 bps, SOL / ETH / BTC markets, a $10,000 stake from the test staker) and turn it on for the
+fork API, and restart `api-fork-live`:
+
+```powershell
+pnpm --filter @easyperp/api fork:vault
+```
+
+```powershell
+$env:FORK_VAULT = "1"; pnpm --filter @easyperp/api e2e:trade:setup
+```
+
+Earn then stakes and withdraws against the real program, trades pay the 2 bps fee, and the API crank registers each
+fill's coverage. The fork's clock drifts from real time (it fell hours behind in a long session), and the vault decides the 24h window
+on that clock, so coverage countdowns don't match the wall clock.
 
 ## App integration (off until `VAULT_ENABLED=1`)
 

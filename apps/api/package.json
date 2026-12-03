@@ -17,6 +17,7 @@
     "e2e:trade": "tsx scripts/e2e-trade.ts",
     "db:migrate:fork": "wrangler d1 migrations apply easyperp --local --persist-to .wrangler/fork",
     "fork:keeper": "tsx scripts/fork-keeper.ts",
+    "fork:vault": "tsx scripts/fork-vault.ts",
     "fork:fund": "tsx scripts/fork-keeper.ts fund"
   },
   "dependencies": {

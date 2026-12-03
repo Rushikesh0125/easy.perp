@@ -2,6 +2,7 @@
    Reuses .e2e/auth.json (the ES256 key that mints fake Privy tokens) and .e2e/crank.json (fee payer) when they
    exist, otherwise creates them. The vault stays OFF, so nothing needs deploying: only Jupiter's real program on the
    fork is used. Each run of e2e-trade.ts makes a fresh trader wallet, so this only needs running once.
+   FORK_VAULT=1 turns the funding vault on in fork-live.env (deploy it and run fork:vault first).
    Usage: tsx scripts/e2e-trade-setup.ts */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -56,6 +57,7 @@ console.log(`wrote ${join(DIR, "trade.env")} (vault off, RPC ${rpc})`);
 const devVars = join(DIR, "..", ".dev.vars");
 if (existsSync(devVars)) {
   const override: Record<string, string> = { RPC_URL: rpc, FEE_PAYER_KEY: JSON.stringify(feeBytes), SPONSOR_HOURLY_LIMIT: "200" };
+  if (process.env.FORK_VAULT === "1") override.VAULT_ENABLED = "1";
   const drop = new Set(["VAULT_ENABLED", "INSECURE_SKIP_WALLET_CHECK"]);
   const kept = readFileSync(devVars, "utf8")
     .split(/\r?\n/)
@@ -64,7 +66,7 @@ if (existsSync(devVars)) {
       return l.includes("=") && !l.trimStart().startsWith("#") && !(k in override) && !drop.has(k);
     });
   writeFileSync(join(DIR, "fork-live.env"), [...kept, ...Object.entries(override).map(([k, v]) => `${k}=${v}`), ""].join("\n"));
-  console.log(`wrote ${join(DIR, "fork-live.env")} (your Privy app, RPC ${rpc})`);
+  console.log(`wrote ${join(DIR, "fork-live.env")} (your Privy app, RPC ${rpc}, vault ${override.VAULT_ENABLED ? "on" : "off"})`);
 } else {
   console.log("no apps/api/.dev.vars: skipped fork-live.env (real Privy sign-in on the fork)");
 }
