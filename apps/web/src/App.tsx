@@ -4,6 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import { Icon, type IconName } from "./components/Icons";
 import { TipLayer } from "./components/Tips";
 import { refreshBalances } from "./lib/api";
+import { checkLiveCloses } from "./lib/live";
 import { Overlays } from "./Overlays";
 import { Account } from "./screens/Account";
 import { Crowd } from "./screens/Crowd";
@@ -189,6 +190,19 @@ function useHashTab() {
   }, []);
 }
 
+/** In live mode, notice live trades closing anywhere in the app: they join the record of reads, and a trade
+ *  opened with the reminder on announces its result. */
+function useLiveCloses() {
+  const live = useApp((s) => s.venueMode === "live" && !!s.user);
+  useEffect(() => {
+    if (!live) return;
+    const tick = () => void checkLiveCloses().catch(() => {});
+    tick();
+    const id = setInterval(tick, 20_000);
+    return () => clearInterval(id);
+  }, [live]);
+}
+
 /** In live mode the wallet's USDC is the trading balance: keep it fresh (trades spend it, closes pay into it). */
 function useLiveBalances() {
   const live = useApp((s) => s.venueMode === "live" && !!s.user);
@@ -203,6 +217,7 @@ function useLiveBalances() {
 export function App() {
   useHashTab();
   useLiveBalances();
+  useLiveCloses();
   const appRef = useRef<HTMLDivElement>(null);
   const phone = useIsPhone(appRef);
   const { mode, device, tab, tool } = useApp(useShallow((s) => ({ mode: s.mode, device: s.device, tab: s.tab, tool: s.tool })));

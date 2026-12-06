@@ -5,7 +5,7 @@ import { Chart } from "../components/Chart";
 import { Coach } from "../components/Coach";
 import { Icon, Ti } from "../components/Icons";
 import { IndCard, IndPicker } from "../components/Indicator";
-import { CostTime, Ladder, RatioBar, SignalDots } from "../components/Ladder";
+import { CostTime, Ladder, RatioBar, ReadRecord, RiskMeter, SignalDots } from "../components/Ladder";
 import { Tour } from "../components/Tour";
 import { useCoach } from "../lib/coach";
 import { crowd } from "../lib/crowd";
@@ -113,6 +113,10 @@ export function Trade({ phone }: { phone: boolean }) {
   const sigLbl = aiOn ? ai.balance.label : V?.sigLbl;
   const pvStyle = V ? (aiOn ? { ...V.css, ["--sg" as string]: `${ai.balance.share * 100}%` } : V.css) : undefined;
   const draw = s.input === "draw";
+  // What the open trades lose if every planned exit triggers (shown next to this trade's own loss).
+  const openRisk = s.positions
+    .filter((q) => q.state === "open")
+    .reduce((a, q) => a + (q.E * Math.abs(q.entryPrice - q.stop)) / q.entryPrice, 0);
   const sizeMax = Math.max(VENUE.minCollateral, Math.floor(bal(s)), Math.ceil(T?.coll ?? 0));
   const tools = (
     <DrawTools
@@ -438,6 +442,12 @@ export function Trade({ phone }: { phone: boolean }) {
                 </span>
               )}
             </div>
+            <ReadRecord
+              reads={s.reads}
+              days={s.days}
+              sym={m.sym}
+              open={s.venueMode === "live" ? s.liveOpen : s.positions.filter((q) => q.state === "open").length}
+            />
             <Ladder c={T!} m={m} V={V} draw={draw} live={s.venueMode === "live"} phone={phone} />
             <div className="more">
               <RatioBar c={T!} V={V} />
@@ -556,6 +566,7 @@ export function Trade({ phone }: { phone: boolean }) {
                 Size from my ${s.budget} risk budget instead
               </button>
             )}
+            {!!s.user && <RiskMeter open={openRisk} add={T!.loss} balance={bal(s)} />}
             {!!s.user && !V.belowMin && (
               <p className="cta-cost">
                 <b>{V.collShort}</b> collateral + about <b>{V.costs}</b> in fees and borrow
@@ -564,6 +575,11 @@ export function Trade({ phone }: { phone: boolean }) {
             <button type="button" className="btn pri" onClick={startOrder} disabled={!!s.user && V.belowMin}>
               {s.venueMode === "live" ? V.cta.replace("demo trade", "live trade") : V.cta}
             </button>
+            <label className="toggle remind">
+              <input type="checkbox" checked={s.remind} onChange={(e) => actions.setRemind(e.target.checked)} />
+              <span className="sw2" aria-hidden="true" />
+              <span>Tell me when it closes, to see if my read was right</span>
+            </label>
           </div>
         )}
       </aside>

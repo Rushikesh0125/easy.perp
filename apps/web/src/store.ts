@@ -83,6 +83,8 @@ export interface Position {
   state: "open" | "exit";
   base: number;
   actual: Pt[];
+  /** Notify when it closes (the reminder switch was on when it opened). */
+  remind?: boolean;
 }
 
 export interface Receipt extends Settlement {
@@ -145,6 +147,15 @@ export interface PracCall {
   at: number;
 }
 
+/** A resolved call: a closed trade or a finished practice round, kept between visits for the record of reads. */
+export interface Read {
+  sym: string;
+  /** The price moved the way the call said. */
+  right: boolean;
+  at: number;
+  src: "trade" | "practice";
+}
+
 export interface Toast {
   text: string;
   receiptId?: number;
@@ -205,6 +216,14 @@ export interface State {
   priceSource: "sim" | "live" | "loading";
   toast: Toast | null;
   prac: Prac;
+  /** Record of reads, newest first. */
+  reads: Read[];
+  /** Local dates (YYYY-MM-DD) on which the user practised or looked at a trade's result: the streak. */
+  days: string[];
+  /** Tell the user when a trade they open closes, so they come back to see if the read was right. */
+  remind: boolean;
+  /** Open live positions, as last seen by the close watcher (pending reads). */
+  liveOpen: number;
 }
 
 const store = {
@@ -236,6 +255,37 @@ const initialPrac = (): Prac => ({
   result: null,
   hist: loadHist(),
 });
+
+function loadList<T>(key: string, max: number): T[] {
+  try {
+    const v = JSON.parse(store.get(key) ?? "[]");
+    return Array.isArray(v) ? v.slice(0, max) : [];
+  } catch {
+    return [];
+  }
+}
+/** Reads saved so far; the first time, seeded from the practice history so earlier rounds still count. */
+function loadReads(): Read[] {
+  const r = loadList<Read>("reads", 30);
+  if (r.length) return r;
+  return loadHist().map((h) => ({ sym: h.sym, right: h.dirRight, at: h.at, src: "practice" as const }));
+}
+const dayKey = (t = Date.now()) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+/** Days in a row with a check-in, counting back from today (or from yesterday, so the streak survives until today ends). */
+export function streakDays(days: string[]): number {
+  const have = new Set(days);
+  const d = new Date();
+  if (!have.has(dayKey(d.getTime()))) d.setDate(d.getDate() - 1);
+  let n = 0;
+  while (have.has(dayKey(d.getTime()))) {
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
 
 function loadHist(): PracCall[] {
   try {
@@ -292,11 +342,34 @@ export const useApp = create<State>(() => ({
   priceSource: "loading",
   toast: null,
   prac: initialPrac(),
+  reads: loadReads(),
+  days: loadList<string>("days", 60),
+  remind: store.get("remind") !== "off",
+  liveOpen: 0,
 }));
 
 const get = useApp.getState;
 const set = useApp.setState;
 const setPrac = (p: Partial<Prac>) => set((s) => ({ prac: { ...s.prac, ...p } }));
+
+/** One check-in per day: practising or opening a trade's result. Opening more trades never adds to it. */
+export function markDay() {
+  const k = dayKey();
+  const days = get().days;
+  if (days[0] === k) return;
+  const next = [k, ...days.filter((d) => d !== k)].slice(0, 60);
+  store.set("days", JSON.stringify(next));
+  set({ days: next });
+}
+function noteRead(r: Read) {
+  const reads = [r, ...get().reads].slice(0, 30);
+  store.set("reads", JSON.stringify(reads));
+  set({ reads });
+}
+// Looking at a trade's result counts as checking the read.
+useApp.subscribe((s, prev) => {
+  if (s.receiptId != null && s.receiptId !== prev.receiptId) markDay();
+});
 
 /* ---------- derived ---------- */
 export const mkt = (s: State = get()) => MARKETS[s.mkt]!;
@@ -559,6 +632,14 @@ export const actions = {
     const max = Math.max(VENUE.minCollateral, Math.floor(bal(s)));
     set({ size: clamp(Math.round(v), VENUE.minCollateral, max) });
   },
+  setRemind(on: boolean) {
+    store.set("remind", on ? "on" : "off");
+    set({ remind: on });
+    // Ask for system notifications only from the switch itself (a user gesture), never on load.
+    try {
+      if (on && "Notification" in window && Notification.permission === "default") void Notification.requestPermission();
+    } catch {}
+  },
   set(p: Partial<State>) {
     set(p);
   },
@@ -673,6 +754,7 @@ export function openPosition(o: Order) {
     state: "open",
     base: 14 * 60 + 32,
     actual: makeActual(entry, path, 1000 + id * 37),
+    remind: get().remind,
   };
   set((s) => ({ positions: [...s.positions, p], path: [], undo: [], ...FRESH, sheetOpen: false }));
   return p;
@@ -734,8 +816,30 @@ export function closePos(id: number, reason: ExitReason) {
       trading: s.trading + r.returned,
       positions: s.positions.filter((x) => x.id !== id),
     }));
-    toast(`${cur.sym} trade closed · ${sgn(r.net)}`, 5000, r.id);
+    tradeClosed({
+      sym: cur.sym,
+      right: cur.g * (r.exit - cur.entryPrice) > 0,
+      net: r.net,
+      remind: !!cur.remind,
+      receiptId: r.id,
+    });
   }, 1100);
+}
+
+/** A trade closed (demo or live): add it to the record of reads, and tell the user if they asked to be reminded. */
+export function tradeClosed(t: { sym: string; right: boolean; net: number; remind: boolean; receiptId?: number; at?: number }) {
+  noteRead({ sym: t.sym, right: t.right, at: t.at ?? Date.now(), src: "trade" });
+  const where = t.receiptId != null ? "Open it to see why." : "See it in Positions.";
+  if (!t.remind) return toast(`${t.sym} trade closed · ${sgn(t.net)}`, 5000, t.receiptId);
+  const msg = `${t.sym} closed: your read was ${t.right ? "right" : "wrong"} · ${sgn(t.net)}`;
+  toast(`${msg}. ${where}`, 9000, t.receiptId);
+  try {
+    // Quiet hours: no system notification between 22:00 and 08:00 local time; the in-app toast still waits.
+    const h = new Date().getHours();
+    const quiet = h >= 22 || h < 8;
+    if (!quiet && document.hidden && "Notification" in window && Notification.permission === "granted")
+      new Notification("easy.perp", { body: msg });
+  } catch {}
 }
 
 /** Demo clock: 1 real second ≈ 3 market minutes (×180). */
@@ -897,6 +1001,8 @@ export const practice = {
       const streak = o.net > 0 ? pr.streak + 1 : 0;
       const hist = [{ id: s.id, sym: s.sym, title: s.title, net: o.net, dirRight, at: Date.now() }, ...pr.hist].slice(0, 20);
       store.set("pracHist", JSON.stringify(hist));
+      noteRead({ sym: s.sym, right: dirRight, at: Date.now(), src: "practice" });
+      markDay();
       setPrac({
         hist,
         phase: "done",

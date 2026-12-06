@@ -4,7 +4,7 @@
 import { clock, type Market, type Signal, type Trade, typicalMove } from "@easyperp/core";
 import { useRef, useState } from "react";
 import type { TradeView } from "../lib/view";
-import { actions } from "../store";
+import { actions, type Read, streakDays } from "../store";
 import { Icon, Ti } from "./Icons";
 
 const NO_DIP_TIP =
@@ -360,6 +360,108 @@ export function CostTime(p: { c: Trade; V: TradeView; timed: boolean }) {
           tabIndex={0}
         >
           {clock(c.tEnd)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Past calls marked right or wrong, this one pending, and the check-in streak. The reward is being right, not trading more. */
+export function ReadRecord({ reads, days, sym, open = 0 }: { reads: Read[]; days: string[]; sym: string; open?: number }) {
+  const recent = reads.slice(0, 4).reverse();
+  const week = reads.filter((r) => r.at > Date.now() - 7 * 864e5);
+  const right = week.filter((r) => r.right).length;
+  const streak = streakDays(days);
+  return (
+    <div className="rrec">
+      <span
+        className="rr-marks"
+        aria-label={`Your last ${recent.length} reads: ${recent.map((r) => (r.right ? "right" : "wrong")).join(", ") || "none yet"}.${open ? ` ${open} open ${open === 1 ? "trade" : "trades"} waiting.` : ""} This ${sym} read is pending.`}
+      >
+        {recent.map((r) => (
+          <i
+            key={r.at}
+            className={r.right ? "y" : "n"}
+            data-tip={`${r.sym} ${r.src === "practice" ? "practice round" : "trade"}: ${r.right ? "right" : "wrong"}`}
+          >
+            {r.right ? "✓" : "✕"}
+          </i>
+        ))}
+        {Array.from({ length: Math.min(open, 3) }, (_, k) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: identical placeholder marks
+          <i key={`o${k}`} className="p o" data-tip={`${open} open ${open === 1 ? "trade" : "trades"} waiting for a result`}>
+            ?
+          </i>
+        ))}
+        <i className="p" data-tip={`This ${sym} read`}>
+          ?
+        </i>
+      </span>
+      <span className="rr-t">
+        {week.length ? (
+          <>
+            <b>
+              {right} of {week.length}
+            </b>{" "}
+            right this week
+          </>
+        ) : reads.length ? (
+          "No reads this week yet"
+        ) : (
+          "Your first read"
+        )}
+      </span>
+      {week.length >= 3 && right * 2 < week.length && (
+        <button
+          type="button"
+          className="link fs-xs rr-prac"
+          onClick={() => actions.setTab("practice")}
+          data-tip="Most of this week's reads went the other way. A few free practice rounds cost nothing."
+        >
+          Practise first?
+        </button>
+      )}
+      {streak > 0 && (
+        <span
+          className="rr-streak"
+          tabIndex={0}
+          data-tip="Days in a row you practised or looked at a trade's result. One a day, so trading more doesn't add to it."
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M8.6 1.2c.3 2.1-.9 3.2-2 4.4C5.4 6.9 4 8.3 4 10.4 4 12.9 5.8 15 8 15s4-1.9 4-4.4c0-1.7-.9-2.9-1.6-3.6.1 1.1-.4 1.9-1.1 2.2.4-2.4-.1-5.3-.7-8z"
+            />
+          </svg>
+          {streak} {streak === 1 ? "day" : "days"}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** What all open trades plus this one lose if every exit triggers, against the balance. Information, not a gate. */
+export function RiskMeter(p: { open: number; add: number; balance: number }) {
+  if (p.balance <= 0) return null;
+  const f = (v: number) => `$${Math.round(v).toLocaleString()}`;
+  const share = (p.open + p.add) / p.balance;
+  return (
+    <div
+      className={`rmeter ${share > 0.25 ? "hi" : ""}`}
+      tabIndex={0}
+      data-tip="What you'd lose if every planned exit triggered: your open trades, plus this one. Fast moves can fill worse."
+    >
+      <div className="rm-track" aria-hidden="true">
+        <i className="o" style={{ width: `${Math.min(100, (p.open / p.balance) * 100)}%` }} />
+        <i className="t" style={{ width: `${Math.min(100, (p.add / p.balance) * 100)}%` }} />
+      </div>
+      <div className="rm-cap">
+        <span>
+          At risk {p.open > 0 && <>{f(p.open)} open + </>}
+          <b>{f(p.add)} this trade</b>
+        </span>
+        <span>
+          {Math.round(share * 100)}% of {f(p.balance)}
         </span>
       </div>
     </div>

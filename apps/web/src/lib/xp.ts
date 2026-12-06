@@ -31,7 +31,13 @@ export function award(e: ProgressEvent) {
     ...r.badges.map((b) => `Badge: ${BADGES[b]!.name}`),
     ...(r.levelUp ? [`Level ${levelOf(r.state.xp).n}: ${levelOf(r.state.xp).name}`] : []),
   ];
-  if (lines.length) setTimeout(() => toast(`${lines.join(" · ")} · +${r.gained} XP`, 4000), 1800);
+  if (!lines.length) return;
+  // A trade's result (it links to the receipt) stays up until it clears; the celebration waits its turn (at most ~12s).
+  const show = (tries: number) => {
+    if (useApp.getState().toast?.receiptId != null && tries > 0) return setTimeout(() => show(tries - 1), 1000);
+    toast(`${lines.join(" · ")} · +${r.gained} XP`, 4000);
+  };
+  setTimeout(() => show(10), 1800);
 }
 
 export function resetProgress() {
