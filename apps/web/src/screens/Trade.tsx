@@ -1,11 +1,14 @@
-import { calc, isTrade, lineNotes, tradeOptions } from "@easyperp/core";
+import { calc, combineVerdict, IND_NAME, isTrade, lineNotes, projectIndicator, tradeOptions } from "@easyperp/core";
+import { useMemo } from "react";
 import { DrawTools, Interp, Metrics, OddsBar, PriceMap, SignalTiles, Why } from "../components/Bits";
 import { Chart } from "../components/Chart";
 import { Coach } from "../components/Coach";
 import { Icon, Ti } from "../components/Icons";
+import { IndCard, IndPicker } from "../components/Indicator";
 import { useCoach } from "../lib/coach";
 import { crowd } from "../lib/crowd";
 import { useExplain } from "../lib/explain";
+import { useIndicator } from "../lib/indicator";
 import { tradeView } from "../lib/view";
 import { actions, bal, mkt, SPAN_CANDLE, SPAN_LABEL, SPAN_PAST, SPANS, startOrder, toast, tradeInput, useApp } from "../store";
 
@@ -64,7 +67,34 @@ export function Trade({ phone }: { phone: boolean }) {
   const options = ready ? tradeOptions(inp) : [];
   const notes = T ? lineNotes(T, m) : [];
   const aiOn = ai?.source === "ai";
-  const sigs = aiOn ? ai.signals : (V?.sigs ?? []);
+  // Indicator applied for this candle size, with its verdict on the drawn trade.
+  const indSt = useIndicator({ sym: s.mkt, span: s.span, ind: s.ind }, payload);
+  const indData = s.ind ? indSt.data : null;
+  // The indicator run along the drawn line, recomputed locally as the line changes.
+  const line = s.input === "draw" ? s.path : ready ? c.path : [];
+  const proj = useMemo(
+    () =>
+      indData?.base && line.length > 1
+        ? projectIndicator(indData.kind, indData.base.c, indData.base.t, indData.candleH, line, Date.now() / 1000, indData.dp)
+        : null,
+    [indData, line],
+  );
+  // The setup verdict from the API, adjusted by what the indicator says about the line itself.
+  const verdict =
+    indData?.verdict && proj ? combineVerdict(indData.kind, indData.verdict, proj.checks) : (indData?.verdict ?? null);
+  const ind = indData ? { ...indData, proj, verdict } : null;
+  const indSig =
+    ind?.verdict && ind.verdict.stance !== "mixed"
+      ? [
+          {
+            t: ind.verdict.stance === "agrees" ? ("g" as const) : ("r" as const),
+            l: ind.verdict.strength,
+            h: ind.verdict.label,
+            tip: ind.verdict.line,
+          },
+        ]
+      : [];
+  const sigs = [...(aiOn ? ai.signals : (V?.sigs ?? [])), ...indSig];
   const sigLbl = aiOn ? ai.balance.label : V?.sigLbl;
   const pvStyle = V ? (aiOn ? { ...V.css, ["--sg" as string]: `${ai.balance.share * 100}%` } : V.css) : undefined;
   const draw = s.input === "draw";
@@ -79,6 +109,11 @@ export function Trade({ phone }: { phone: boolean }) {
     />
   );
   const sheetOpen = s.sheetOpen && phone && ready;
+  // Phones with a trade: the reading goes in the trade sheet, next to the trade it judges (no room under the chart).
+  const inSheet = phone && !!V;
+  const indCard = s.ind ? (
+    <IndCard st={indSt} proj={proj} verdict={verdict} compact={phone && !inSheet} onClose={() => actions.setInd(null)} />
+  ) : null;
 
   return (
     <div className="trade">
@@ -102,33 +137,36 @@ export function Trade({ phone }: { phone: boolean }) {
               {m.chg >= 0 ? "▲" : "▼"} {Math.abs(m.chg)}%
             </span>
           </div>
-          <div className="seg spans" role="group" aria-label="Candle size">
-            {SPANS.map((sp) => (
-              <button
-                type="button"
-                key={sp}
-                className={s.span === sp ? "on" : ""}
-                aria-pressed={s.span === sp}
-                onClick={() => actions.setSpan(sp)}
-              >
-                {SPAN_LABEL[sp]}
-              </button>
-            ))}
-          </div>
-          <div className="seg cstyle" role="group" aria-label="Chart type">
-            {(["line", "candle"] as const).map((k) => (
-              <button
-                type="button"
-                key={k}
-                className={s.chartStyle === k ? "on" : ""}
-                aria-pressed={s.chartStyle === k}
-                aria-label={k === "line" ? "Line chart" : "Candlestick chart"}
-                data-tip={k === "line" ? "Line" : "Candles"}
-                onClick={() => actions.setChartStyle(k)}
-              >
-                <Icon n={k === "line" ? "trade" : "candles"} />
-              </button>
-            ))}
+          <div className="cctl">
+            <div className="seg spans" role="group" aria-label="Candle size">
+              {SPANS.map((sp) => (
+                <button
+                  type="button"
+                  key={sp}
+                  className={s.span === sp ? "on" : ""}
+                  aria-pressed={s.span === sp}
+                  onClick={() => actions.setSpan(sp)}
+                >
+                  {SPAN_LABEL[sp]}
+                </button>
+              ))}
+            </div>
+            <div className="seg cstyle" role="group" aria-label="Chart type">
+              {(["line", "candle"] as const).map((k) => (
+                <button
+                  type="button"
+                  key={k}
+                  className={s.chartStyle === k ? "on" : ""}
+                  aria-pressed={s.chartStyle === k}
+                  aria-label={k === "line" ? "Line chart" : "Candlestick chart"}
+                  data-tip={k === "line" ? "Switch to a line chart" : "Switch to candles"}
+                  onClick={() => actions.setChartStyle(k)}
+                >
+                  <Icon n={k === "line" ? "trade" : "candles"} />
+                </button>
+              ))}
+            </div>
+            <IndPicker value={s.ind} onChange={actions.setInd} />
           </div>
           {draw && <div className="tools">{tools}</div>}
         </div>
@@ -161,6 +199,7 @@ export function Trade({ phone }: { phone: boolean }) {
             invite: draw,
             handle: draw,
             dragLevels: true,
+            ind,
           }}
           draw={{
             can: () => useApp.getState().input === "draw",
@@ -234,6 +273,7 @@ export function Trade({ phone }: { phone: boolean }) {
             </div>
           )}
         </div>
+        {!inSheet && indCard}
       </section>
       {draw && <div className="mtools">{tools}</div>}
       <aside className={`panel rail ${sheetOpen ? "open" : ""}`} id="pv" aria-label="Trade preview" style={pvStyle}>
@@ -301,6 +341,19 @@ export function Trade({ phone }: { phone: boolean }) {
               <p className="ps fs-17">
                 <Interp v={V.interp} />
               </p>
+              {inSheet && verdict && !s.sheetOpen && (
+                <button
+                  type="button"
+                  className={`ind-vchip ind-peek ${verdict.stance}`}
+                  onClick={() => actions.set({ sheetOpen: true })}
+                  aria-label={`${indData?.label ?? "Indicator"}: ${verdict.stance}. Open the reading`}
+                >
+                  <Icon n={verdict.stance === "agrees" ? "check" : verdict.stance === "disagrees" ? "x" : "warn"} size={14} />
+                  <span>
+                    {IND_NAME[indData!.kind]}: <b>{verdict.stance}</b>
+                  </span>
+                </button>
+              )}
               {V.conflict && (
                 <span className="cflag" tabIndex={0} data-tip={V.tipConflict}>
                   <Icon n="warn" /> Exit in dip
@@ -315,6 +368,7 @@ export function Trade({ phone }: { phone: boolean }) {
               tips={{ commit: V.tipCommit, target: V.tipTarget, exit: V.tipExit }}
             />
             <div className="more">
+              {inSheet && indCard}
               <OddsBar rr={V.rr} tip={V.tipRR} />
               <PriceMap tip={V.tipMap} entryKind={V.entryKind} e={V.mapE} t={V.mapT} f={V.mapF} s={V.mapS} />
               <div className="levels">

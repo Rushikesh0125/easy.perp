@@ -38,3 +38,37 @@ export async function cachedCandles(sym: string, granularity = 900): Promise<Can
   );
   return candles;
 }
+
+/** Indicator history per chart view: enough candles to warm up a 50/200 EMA. Key = the view's span (hours to the
+    right of Now): 15m, 1h, 4h (built from 1h, Coinbase has no 4h) and 1d candles. */
+export const IND_VIEWS: Record<number, { candleH: number; g: number; requests: number }> = {
+  4: { candleH: 0.25, g: 900, requests: 1 },
+  16: { candleH: 1, g: 3600, requests: 1 },
+  64: { candleH: 4, g: 3600, requests: 3 },
+  384: { candleH: 24, g: 86400, requests: 1 },
+};
+
+/** Up to 299 candles per request, newest request last, oldest first; edge-cached briefly. */
+export async function indicatorCandles(sym: string, span: number): Promise<Candle[]> {
+  const v = IND_VIEWS[span];
+  if (!v) throw new Error("unknown view");
+  const key = new Request(`https://cache.easyperp/indcandles/${sym}/${span}`);
+  const cache = typeof caches !== "undefined" ? (caches as unknown as { default: Cache }).default : null;
+  const hit = await cache?.match(key);
+  if (hit) return (await hit.json()) as Candle[];
+  const end = Math.floor(Date.now() / 1000);
+  const per = 299 * v.g;
+  const ranges = Array.from(
+    { length: v.requests },
+    (_x, i) => [end - per * (v.requests - i), end - per * (v.requests - i - 1)] as const,
+  );
+  const parts = await Promise.all(ranges.map(([a, b]) => fetchCandleRange(sym, a, b, v.g)));
+  const seen = new Set<number>();
+  const candles = parts.flat().filter((c) => !seen.has(c[0]) && seen.add(c[0]));
+  candles.sort((a, b) => a[0] - b[0]);
+  await cache?.put(
+    key,
+    new Response(JSON.stringify(candles), { headers: { "cache-control": `max-age=${v.g >= 86400 ? 300 : 60}` } }),
+  );
+  return candles;
+}

@@ -8,6 +8,8 @@ import {
   type EntryMode,
   type ExitMode,
   type ExitReason,
+  IND_KINDS,
+  type IndKind,
   isTrade,
   JUPITER,
   MARKETS,
@@ -162,6 +164,8 @@ export interface State {
   span: Span;
   /** Price history drawn as a line or candlesticks. */
   chartStyle: "line" | "candle";
+  /** Indicator applied to the trade chart (null = none). */
+  ind: IndKind | null;
   /** Planned exit moved by the user (null = suggested exit). */
   stopPrice: number | null;
   /** Extra targets added by the user (prices); the drawing's end is always the last target. */
@@ -243,6 +247,7 @@ export const useApp = create<State>(() => ({
   horizon: 4,
   span: 4,
   chartStyle: store.get("chartStyle") === "candle" ? "candle" : "line",
+  ind: IND_KINDS.includes(store.get("ind") as IndKind) ? (store.get("ind") as IndKind) : null,
   stopPrice: null,
   targets: [],
   conf: 70,
@@ -353,6 +358,10 @@ export const actions = {
       sheetOpen: false,
       tab: tab === "account" ? "account" : product === "earn" ? "earn" : "trade",
     });
+  },
+  setInd(ind: IndKind | null) {
+    store.set("ind", ind ?? "");
+    set({ ind });
   },
   setChartStyle(chartStyle: "line" | "candle") {
     store.set("chartStyle", chartStyle);

@@ -3681,3 +3681,791 @@ details.adj[open] > summary::after {
   font-stretch: 115%;
   font-size: 16px !important;
 }
+
+/* ---- Indicators: picker, chart layers and reading card ---- */
+/* Indicator lines get their own hue: red-orange stays for the brand and for losses. */
+.app {
+  --ind: #3653c2;
+  --onind: #fff;
+}
+.app[data-mode="dark"] {
+  --ind: #9db0ff;
+  --onind: #11100e;
+}
+.indpick {
+  position: relative;
+}
+.indbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r-m);
+  background: var(--s1);
+  font-weight: 700;
+  font-size: var(--t-s);
+}
+.indbtn svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.indbtn.on {
+  background: var(--sel);
+  color: var(--onsel);
+}
+.indmenu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  gap: 2px;
+  background: var(--s1);
+  border: var(--bw2) solid var(--ink);
+  border-radius: var(--r-l);
+  box-shadow: 5px 5px 0 var(--shadow);
+}
+.indmenu-h {
+  margin: 4px 8px 6px;
+  font-size: var(--t-xs);
+  color: var(--tx2);
+  line-height: 1.35;
+}
+.indmenu button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 8px 10px;
+  min-height: 44px;
+  border-radius: var(--r-m);
+  text-align: left;
+}
+.indmenu button small {
+  font-size: var(--t-xs);
+  color: var(--tx2);
+}
+.indmenu button:hover,
+.indmenu button:focus-visible {
+  background: var(--s2);
+}
+.indmenu button.on {
+  background: var(--sel);
+  color: var(--onsel);
+}
+.indmenu button.on small {
+  color: inherit;
+  opacity: 0.8;
+}
+.indmenu button.none {
+  font-size: var(--t-s);
+  color: var(--loss);
+  border-top: var(--bw) solid var(--line2);
+  border-radius: 0 0 var(--r-m) var(--r-m);
+  justify-content: center;
+}
+
+.i-ln {
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.i-ln.fast,
+.i-ln.rsi,
+.i-ln.macd,
+.i-leg.fast line,
+.i-leg.mid line {
+  stroke: var(--ind);
+}
+.i-ln.slow,
+.i-leg.slow line {
+  stroke: var(--tx2);
+  stroke-width: 1.8;
+}
+.i-ln.upper,
+.i-ln.lower {
+  stroke: var(--tx2);
+  stroke-width: 1.1;
+}
+.i-ln.mid {
+  stroke: var(--ind);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+.i-ln.signal {
+  stroke: var(--tx2);
+  stroke-width: 1.3;
+  stroke-dasharray: 4 3;
+}
+.i-leg line {
+  stroke-width: 2.4;
+}
+.i-leg text,
+.i-title,
+.i-ax {
+  fill: var(--tx2);
+  font: 600 var(--t-xs) var(--fm);
+}
+.i-title {
+  fill: var(--tx);
+}
+.i-fill {
+  fill: var(--ind);
+  opacity: 0.07;
+  stroke: none;
+}
+.i-sep {
+  stroke: var(--line2);
+}
+.i-zone {
+  fill: var(--ind);
+  opacity: 0.08;
+}
+.i-lvl {
+  stroke: var(--tx2);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+.i-lvl.zone {
+  stroke: var(--ind);
+  opacity: 0.8;
+}
+.i-lvl.std {
+  opacity: 0.35;
+}
+.i-lvl.mid {
+  opacity: 0.5;
+}
+.i-ax.std {
+  opacity: 0.5;
+}
+.i-ax.zone {
+  fill: var(--ind);
+}
+.i-bar.up {
+  fill: var(--gain);
+  opacity: 0.45;
+}
+.i-bar.dn {
+  fill: var(--loss);
+  opacity: 0.45;
+}
+.i-mark circle {
+  stroke: var(--s1);
+  stroke-width: 2;
+  fill: var(--tx2);
+}
+.i-mark circle.g {
+  fill: var(--gain);
+}
+.i-mark circle.r {
+  fill: var(--loss);
+}
+.tag.imk rect {
+  fill: var(--s1);
+  stroke: var(--tx2);
+  stroke-width: 1;
+}
+.tag.imk.g rect {
+  stroke: var(--gain);
+}
+.tag.imk.r rect {
+  stroke: var(--loss);
+}
+.tag.imk text {
+  fill: var(--tx);
+}
+
+.indcard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: var(--bw) solid var(--ink);
+  border-radius: var(--r-m);
+  background: var(--s2);
+}
+.indcard.err {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.indcard[aria-busy="true"] {
+  opacity: 0.75;
+}
+.ind-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ind-name {
+  font: 700 var(--t-s) var(--fm);
+}
+.ind-reg {
+  font: 600 var(--t-xs) / 1 var(--fm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 6px;
+  border-radius: var(--r-s);
+  border: var(--bw) solid var(--ink);
+}
+.ind-reg.up {
+  background: var(--gainf, var(--s1));
+  color: var(--gain);
+  border-color: var(--gain);
+}
+.ind-reg.down {
+  background: var(--lossf, var(--s1));
+  color: var(--loss);
+  border-color: var(--loss);
+}
+.ind-w {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-xs);
+  color: var(--tx2);
+}
+.ind-w .meter i {
+  width: 10px;
+}
+.indcard .ind-x {
+  width: 32px;
+  height: 32px;
+}
+.ind-tog {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: var(--r-m);
+  font: 600 var(--t-xs) var(--fm);
+  color: var(--tx2);
+}
+.ind-tog:hover {
+  background: var(--s1);
+}
+.ind-tog[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.ind-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ind-moved {
+  margin-left: 8px;
+  padding: 2px 6px;
+  border-radius: var(--r-s);
+  border: var(--bw) solid var(--tx2);
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--tx);
+}
+.ind-moved.disagrees {
+  border-color: var(--loss);
+}
+.ind-moved.agrees {
+  border-color: var(--gain);
+}
+.ind-moved.mixed {
+  border-color: var(--warn);
+}
+/* Drawing tools share the header row: Undo and Clear are icons there (named in their tooltips). */
+.chead .tools .tbtn {
+  min-height: 40px;
+}
+.chead .tools .tbtn.ic {
+  padding: 0 11px;
+}
+.chead .tools .tbtn.ic span {
+  display: none;
+}
+/* Chart header: candle size, chart type and indicator stay together. */
+.chead .cctl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chead .cctl .seg {
+  margin: 0;
+}
+.cpanel > .chead {
+  column-gap: 10px;
+}
+/* One button that switches to the other chart type (its tooltip names the type it switches to). */
+.chead .seg.cstyle button.on {
+  display: none;
+}
+@container app (max-width: 719px) {
+  /* Phone header: market, price, chart type and indicator on one row; candle sizes full width below. */
+  .cpanel > .chead {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    column-gap: 8px;
+  }
+  .chead .cctl {
+    display: contents;
+  }
+  .chead .seg.cstyle {
+    order: 2;
+    margin-left: auto;
+  }
+  .chead .indpick {
+    order: 3;
+  }
+  .chead .seg.spans {
+    order: 4;
+    flex: 1 0 100%;
+    display: flex;
+  }
+  .chead .seg.spans button {
+    flex: 1;
+  }
+  /* Icon-only picker on phones; its menu opens leftwards from the screen edge. */
+  .indbtn {
+    min-width: 40px;
+    padding: 0 9px;
+    justify-content: center;
+  }
+  .indbtn span,
+  .indbtn svg:last-child {
+    display: none;
+  }
+  .indmenu {
+    right: 0;
+    left: auto;
+    width: min(280px, calc(100vw - 24px));
+  }
+  .indcard {
+    flex: none;
+    margin: 6px 12px;
+  }
+  .indcard.open {
+    max-height: 46vh;
+    overflow-y: auto;
+  }
+  .indcard.folded .ind-w,
+  .indcard.folded .aichip {
+    display: none;
+  }
+}
+/* Touch: every control in the card gets a 44px hit area. */
+@media (pointer: coarse) {
+  .indcard .ind-x,
+  .ind-tog {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .ind-w,
+  .indcard .aichip,
+  .ind-vchip,
+  .ind-why summary {
+    position: relative;
+    min-height: 44px;
+  }
+  .indcard .aichip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 0;
+  }
+  .indcard .aichip::after {
+    content: "";
+    position: absolute;
+    inset: -13px -8px;
+  }
+}
+
+/* Visual reading card */
+.ind-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ind-head {
+  margin: 0;
+  font-weight: 800;
+  font-stretch: 110%;
+  font-size: var(--t-base);
+  text-wrap: balance;
+}
+.ind-vchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 9px;
+  margin-left: auto;
+  border: var(--bw) solid var(--tx2);
+  border-radius: var(--r-m);
+  background: var(--s1);
+  font-size: var(--t-xs);
+}
+.ind-vchip.agrees {
+  border-color: var(--gain);
+}
+.ind-vchip.agrees > svg {
+  color: var(--gain);
+}
+.ind-vchip.disagrees {
+  border-color: var(--loss);
+}
+.ind-vchip.disagrees > svg {
+  color: var(--loss);
+}
+.ind-vchip.mixed > svg {
+  color: var(--warn);
+}
+.ind-vchip .meter i {
+  width: 6px;
+}
+
+.ig-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.ig-row > .ig-track,
+.ig-row > .ig-hist {
+  flex: 1 1 260px;
+}
+.ig-track {
+  padding-top: 24px;
+}
+.ig-bar {
+  position: relative;
+  height: 10px;
+  border: var(--bw) solid var(--ink);
+  border-radius: 999px;
+  background: var(--s1);
+}
+.ig-bar.line {
+  height: 2px;
+  border: 0;
+  background: var(--tx2);
+  margin: 14px 0 26px;
+}
+.ig-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--ind);
+  opacity: 0.35;
+}
+.ig-tick {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 0;
+  border-left: 2px solid var(--ind);
+}
+.ig-tick.faint {
+  border-left: 1px dashed var(--tx2);
+  opacity: 0.7;
+}
+.ig-tick i {
+  position: absolute;
+  top: calc(100% + 2px);
+  transform: translateX(-50%);
+  font: 600 var(--t-xs) / 1 var(--fm);
+  font-style: normal;
+  color: var(--ind);
+}
+.ig-tick.faint i {
+  color: var(--tx2);
+}
+.ig-mk {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--s1);
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.ig-mk b,
+.ig-pin b {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  border-radius: var(--r-s);
+  background: var(--ink);
+  color: var(--onsel);
+  font: 700 var(--t-xs) / 1.2 var(--fm);
+  white-space: nowrap;
+}
+.ig-pin {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid var(--s2);
+}
+.ig-pin.fast {
+  background: var(--ind);
+}
+.ig-pin.slow {
+  background: var(--tx2);
+}
+.ig-pin.px {
+  background: var(--ink);
+}
+.ig-pin.fast b {
+  background: var(--ind);
+  color: var(--onind);
+}
+.ig-pin.slow b {
+  background: var(--tx2);
+  color: var(--s1);
+}
+.ig-pin.dn b {
+  bottom: auto;
+  top: calc(100% + 5px);
+}
+.ig-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+  font: 500 var(--t-xs) var(--fm);
+  color: var(--tx2);
+}
+.ig-bar.line + .ig-ends {
+  margin-top: 0;
+}
+.ig-dl {
+  font: 600 var(--t-xs) var(--fm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tx2);
+}
+.ig-mini,
+.ig-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-xs);
+}
+.ig-meter {
+  position: relative;
+  width: 70px;
+  height: 8px;
+  border: var(--bw) solid var(--ink);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.ig-meter i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--tx2);
+}
+.ig-dots > span:not(.ig-dl) {
+  display: inline-flex;
+  gap: 3px;
+}
+.ig-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--tx2);
+}
+.ig-dots i.f {
+  background: var(--warn);
+  border-color: var(--warn);
+}
+.ig-hist {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--t-xs);
+}
+.ig-bars {
+  flex: 1;
+  height: 36px;
+  display: flex;
+  gap: 2px;
+  background: linear-gradient(var(--tx2), var(--tx2)) 0 50% / 100% 1px no-repeat;
+}
+.ig-bars span {
+  position: relative;
+  flex: 1;
+}
+.ig-bars i {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.ig-bars i.up {
+  background: var(--gain);
+}
+.ig-bars i.dn {
+  background: var(--loss);
+}
+.ig-hist b.g {
+  color: var(--gain);
+}
+
+.ind-dd {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.ind-dont,
+.ind-do {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 6px 9px;
+  border-radius: var(--r-m);
+  background: var(--s1);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.ind-dont {
+  border: var(--bw) solid var(--loss);
+}
+.ind-dont svg {
+  color: var(--loss);
+  flex: none;
+}
+.ind-do {
+  border: var(--bw) solid var(--gain);
+}
+.ind-do svg {
+  color: var(--gain);
+  flex: none;
+}
+.ind-why summary {
+  cursor: pointer;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  font: 600 var(--t-xs) var(--fm);
+  color: var(--tx2);
+}
+.ind-why p {
+  margin: 4px 0 0;
+  font-size: var(--t-s);
+  line-height: 1.45;
+}
+@media (max-width: 560px) {
+  .ind-dd {
+    grid-template-columns: 1fr;
+  }
+  .ind-vchip {
+    margin-left: 0;
+  }
+}
+
+/* Indicator read along the drawn line */
+.i-ln.i-proj {
+  stroke-dasharray: 6 4;
+  stroke-width: 2;
+  opacity: 1;
+}
+.i-check circle {
+  fill: var(--s1);
+  stroke-width: 3;
+  stroke: var(--tx2);
+}
+.i-check line {
+  stroke: var(--tx2);
+  stroke-width: 1.2;
+}
+.i-check.g circle,
+.i-check.g line {
+  stroke: var(--gain);
+}
+.i-check.r circle,
+.i-check.r line {
+  stroke: var(--loss);
+}
+.tag.ichk rect {
+  fill: var(--tx2);
+}
+.tag.ichk.g rect {
+  fill: var(--gain);
+}
+.tag.ichk.r rect {
+  fill: var(--loss);
+}
+.tag.ichk text {
+  fill: #fff;
+}
+.ind-line {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ind-line ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ind-line li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 9px;
+  border-left: 3px solid var(--tx2);
+  border-radius: 0 var(--r-s) var(--r-s) 0;
+  background: var(--s1);
+  font-size: var(--t-xs);
+  line-height: 1.35;
+}
+.ind-line li svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--tx2);
+}
+.ind-line li.g {
+  border-color: var(--gain);
+}
+.ind-line li.g svg {
+  color: var(--gain);
+}
+.ind-line li.r {
+  border-color: var(--loss);
+}
+.ind-line li.r svg {
+  color: var(--loss);
+}
+.ind-line-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--t-xs);
+  color: var(--tx2);
+}
+.empty .ex-link {
+  margin-left: 14px;
+}
+.rail .indcard {
+  margin: 0;
+}
+.ind-peek {
+  margin-left: auto;
+  min-height: 36px;
+  flex: none;
+}
