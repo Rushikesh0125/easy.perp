@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { aprFrom } from "../src/earn";
-import { coverageView } from "../src/vault";
+import { coverageView, simErrorCode } from "../src/vault";
+
+describe("simErrorCode (crank simulation failures)", () => {
+  it("uses the Anchor error name when the program logged one", () =>
+    expect(simErrorCode(["Program log: AnchorError occurred. Error Code: MarketFull. Error Number: 6019."], { InstructionError: [0, { Custom: 6019n }] })).toBe(
+      "MarketFull",
+    ));
+  it("serializes bigint fields in the RPC error instead of throwing", () => {
+    expect(simErrorCode(["Allocate: account already in use"], { InstructionError: [0n, { Custom: 0n }] })).toBe('{"InstructionError":[0,{"Custom":0}]}');
+    expect(simErrorCode(null, { InsufficientFundsForRent: { account_index: 0n } })).toBe('{"InsufficientFundsForRent":{"account_index":0}}');
+  });
+  it("keeps u64 values past 2^53 exact as strings", () =>
+    expect(simErrorCode([], { Custom: 18_446_744_073_709_551_615n })).toBe('{"Custom":"18446744073709551615"}'));
+  it("passes plain string errors through", () => expect(simErrorCode([], "BlockhashNotFound")).toBe('"BlockhashNotFound"'));
+});
 
 const open = 1_800_000_000;
 

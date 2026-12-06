@@ -83,6 +83,17 @@ export async function closeCheckpointInstruction(env: Env, rpc: Rpc, owner: Addr
 
 export type CrankResult = { ok: true; detail?: string } | { ok: false; retry: boolean; error: string };
 
+/** A failed simulation as a short string (stored in cov_error, matched by name): the Anchor error name when the
+ *  program logged one, else the RPC error as JSON. Kit decodes RPC integers as bigint (e.g. `{ Custom: 0n }` from
+ *  the System program, `{ InsufficientFundsForRent: { account_index: 0n } }`), which plain JSON.stringify rejects. */
+export function simErrorCode(logs: readonly string[] | null | undefined, err: unknown): string {
+  const named = /Error Code: (\w+)/.exec((logs ?? []).join("\n"))?.[1];
+  if (named) return named;
+  return JSON.stringify(err, (_k, v) =>
+    typeof v === "bigint" ? (v <= BigInt(Number.MAX_SAFE_INTEGER) && v >= -BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : v.toString()) : v,
+  );
+}
+
 async function sendCrank(env: Env, ixs: Instruction[]): Promise<CrankResult> {
   const signer = await sponsorSigner(env);
   if (!signer) return { ok: false, retry: false, error: "no fee payer configured for the crank" };
@@ -97,8 +108,7 @@ async function sendCrank(env: Env, ixs: Instruction[]): Promise<CrankResult> {
   const b64 = getBase64EncodedWireTransaction(await signTransactionMessageWithSigners(msg));
   const sim = await rpc.simulateTransaction(b64, { encoding: "base64", sigVerify: true }).send();
   if (sim.value.err) {
-    const logs = (sim.value.logs ?? []).join("\n");
-    const code = /Error Code: (\w+)/.exec(logs)?.[1] ?? JSON.stringify(sim.value.err);
+    const code = simErrorCode(sim.value.logs, sim.value.err);
     // Retry later for conditions that clear with time; give up on the rest.
     const retry = /EpochCapReached|Paused|WindowOpen|BlockhashNotFound/.test(code);
     return { ok: false, retry, error: code };
