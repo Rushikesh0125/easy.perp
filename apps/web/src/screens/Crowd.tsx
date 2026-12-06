@@ -238,7 +238,11 @@ function Ideas({ now }: { now: number }) {
   useApp((s) => s.mktVer);
   const { ideas, remote, filter, online, hidden } = useCrowd();
   const ranks = weekRanks();
+  const [sort, setSort] = useState<"new" | "well" | "taken">("new");
   const shown = feed({ ideas, remote }).filter((i) => (filter === "all" || i.sym === filter) && !hidden.includes(i.id));
+  // Newest keeps the feed's order (real ideas first); the others rank by result or by how many took it.
+  if (sort === "well") shown.sort((a, b) => ideaView(b, now).move - ideaView(a, now).move);
+  if (sort === "taken") shown.sort((a, b) => b.tails - a.tails);
   return (
     <>
       <div className="row cr-filter" role="group" aria-label="Market filter">
@@ -254,6 +258,19 @@ function Ideas({ now }: { now: number }) {
           </button>
         ))}
         <span className="sp" />
+        <div className="seg cr-sort" role="group" aria-label="Sort ideas">
+          {(
+            [
+              ["new", "Newest"],
+              ["well", "Doing well"],
+              ["taken", "Most taken"],
+            ] as const
+          ).map(([k, n]) => (
+            <button type="button" key={k} className={sort === k ? "on" : ""} aria-pressed={sort === k} onClick={() => setSort(k)}>
+              {n}
+            </button>
+          ))}
+        </div>
         <button type="button" className="btn sm" onClick={() => actions.setTab("trade")}>
           <Icon n="pen" /> Post your own
         </button>
@@ -329,34 +346,26 @@ function IdeaCard({ i, now, rank, simTag }: { i: Idea; now: number; rank?: numbe
             small: true,
             room: 0.015,
             nowLabel: "Now",
+            noNowTag: true,
           }}
         />
-        <div className="cr-stats">
-          <div>
-            <small>Posted at</small>
-            <b>${px(v.p0, m.dp)}</b>
-          </div>
-          <div>
-            <small>Target</small>
-            <b>${px(v.target, m.dp)}</b>
-          </div>
-          <div tabIndex={0} data-tip="Price change since it was posted, in the idea's direction.">
-            <small>
-              Since posted
-              <Ti />
-            </small>
-            <b className={v.move >= 0 ? "g" : "l"}>{pct(v.move, 2)}</b>
-          </div>
-          <div>
-            <small>Taken by</small>
-            <b>{i.tails}</b>
-          </div>
-        </div>
-        <div className="row jsb">
+        <div className="cr-res">
+          <b
+            className={v.move >= 0 ? "g" : "l"}
+            tabIndex={0}
+            data-tip="Price change since it was posted, in the idea's direction."
+          >
+            {pct(v.move, 2)}
+          </b>
           <span className={`state cr-${status}`}>
             <i />
             {v.ended ? `Ended · ${statusLbl.toLowerCase()}` : statusLbl}
           </span>
+        </div>
+        <p className="cr-line">
+          ${px(v.p0, m.dp)} → <b>${px(v.target, m.dp)}</b> · taken by {i.tails}
+        </p>
+        <div className="row jsb cr-acts">
           {mine ? (
             <span className="row g10">
               <span className="muted fs-s">Your idea</span>

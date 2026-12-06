@@ -20,6 +20,7 @@ const PATHS = {
   candles:
     '<path d="M7 4v16M17 4v16"/><rect x="4.5" y="8" width="5" height="7" rx="1"/><rect x="14.5" y="6" width="5" height="9" rx="1"/>',
   grid: '<path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>',
+  ind: '<path d="M3 16c2.5 0 3-8 6-8s3.5 8 6 8 3-5 6-5"/><path d="M3 20h18" opacity=".5"/>',
   coins:
     '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
   crowd:

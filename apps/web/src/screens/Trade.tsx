@@ -1,13 +1,31 @@
-import { calc, isTrade, lineNotes, tradeOptions } from "@easyperp/core";
-import { DrawTools, Interp, Metrics, OddsBar, PriceMap, SignalTiles, Why } from "../components/Bits";
+import { calc, combineVerdict, IND_NAME, isTrade, lineNotes, projectIndicator, tradeOptions } from "@easyperp/core";
+import { useMemo } from "react";
+import { DrawTools, Interp } from "../components/Bits";
 import { Chart } from "../components/Chart";
 import { Coach } from "../components/Coach";
 import { Icon, Ti } from "../components/Icons";
+import { IndCard, IndPicker } from "../components/Indicator";
+import { CostTime, Ladder, RatioBar, ReadRecord, RiskMeter, SignalDots } from "../components/Ladder";
+import { Tour } from "../components/Tour";
 import { useCoach } from "../lib/coach";
 import { crowd } from "../lib/crowd";
 import { useExplain } from "../lib/explain";
+import { useIndicator } from "../lib/indicator";
 import { tradeView } from "../lib/view";
-import { actions, bal, mkt, SPAN_CANDLE, SPAN_LABEL, SPAN_PAST, SPANS, startOrder, toast, tradeInput, useApp } from "../store";
+import {
+  actions,
+  bal,
+  mkt,
+  SPAN_CANDLE,
+  SPAN_LABEL,
+  SPAN_PAST,
+  SPANS,
+  startOrder,
+  toast,
+  tradeInput,
+  useApp,
+  VENUE,
+} from "../store";
 
 const NO_DIP_TIP =
   "Live trades enter at the current price. Jupiter can't hold an order until the price dips, so use a wider exit instead.";
@@ -64,10 +82,42 @@ export function Trade({ phone }: { phone: boolean }) {
   const options = ready ? tradeOptions(inp) : [];
   const notes = T ? lineNotes(T, m) : [];
   const aiOn = ai?.source === "ai";
-  const sigs = aiOn ? ai.signals : (V?.sigs ?? []);
+  // Indicator applied for this candle size, with its verdict on the drawn trade.
+  const indSt = useIndicator({ sym: s.mkt, span: s.span, ind: s.ind }, payload);
+  const indData = s.ind ? indSt.data : null;
+  // The indicator run along the drawn line, recomputed locally as the line changes.
+  const line = s.input === "draw" ? s.path : ready ? c.path : [];
+  const proj = useMemo(
+    () =>
+      indData?.base && line.length > 1
+        ? projectIndicator(indData.kind, indData.base.c, indData.base.t, indData.candleH, line, Date.now() / 1000, indData.dp)
+        : null,
+    [indData, line],
+  );
+  // The setup verdict from the API, adjusted by what the indicator says about the line itself.
+  const verdict =
+    indData?.verdict && proj ? combineVerdict(indData.kind, indData.verdict, proj.checks) : (indData?.verdict ?? null);
+  const ind = indData ? { ...indData, proj, verdict } : null;
+  const indSig =
+    ind?.verdict && ind.verdict.stance !== "mixed"
+      ? [
+          {
+            t: ind.verdict.stance === "agrees" ? ("g" as const) : ("r" as const),
+            l: ind.verdict.strength,
+            h: ind.verdict.label,
+            tip: ind.verdict.line,
+          },
+        ]
+      : [];
+  const sigs = [...(aiOn ? ai.signals : (V?.sigs ?? [])), ...indSig];
   const sigLbl = aiOn ? ai.balance.label : V?.sigLbl;
   const pvStyle = V ? (aiOn ? { ...V.css, ["--sg" as string]: `${ai.balance.share * 100}%` } : V.css) : undefined;
   const draw = s.input === "draw";
+  // What the open trades lose if every planned exit triggers (shown next to this trade's own loss).
+  const openRisk = s.positions
+    .filter((q) => q.state === "open")
+    .reduce((a, q) => a + (q.E * Math.abs(q.entryPrice - q.stop)) / q.entryPrice, 0);
+  const sizeMax = Math.max(VENUE.minCollateral, Math.floor(bal(s)), Math.ceil(T?.coll ?? 0));
   const tools = (
     <DrawTools
       tool={s.tool}
@@ -79,6 +129,11 @@ export function Trade({ phone }: { phone: boolean }) {
     />
   );
   const sheetOpen = s.sheetOpen && phone && ready;
+  // Phones with a trade: the reading goes in the trade sheet, next to the trade it judges (no room under the chart).
+  const inSheet = phone && !!V;
+  const indCard = s.ind ? (
+    <IndCard st={indSt} proj={proj} verdict={verdict} compact={phone && !inSheet} onClose={() => actions.setInd(null)} />
+  ) : null;
 
   return (
     <div className="trade">
@@ -99,36 +154,39 @@ export function Trade({ phone }: { phone: boolean }) {
           <div className="pricebox">
             <div className="price">{usdFmt(m.dp).format(m.price)}</div>
             <span className={`chg ${m.chg >= 0 ? "g" : "l"}`}>
-              {m.chg >= 0 ? "▲" : "▼"} {Math.abs(m.chg)}%
+              {m.chg >= 0 ? "▲" : "▼"} {Math.abs(m.chg)}% <small>24h</small>
             </span>
           </div>
-          <div className="seg spans" role="group" aria-label="Candle size">
-            {SPANS.map((sp) => (
-              <button
-                type="button"
-                key={sp}
-                className={s.span === sp ? "on" : ""}
-                aria-pressed={s.span === sp}
-                onClick={() => actions.setSpan(sp)}
-              >
-                {SPAN_LABEL[sp]}
-              </button>
-            ))}
-          </div>
-          <div className="seg cstyle" role="group" aria-label="Chart type">
-            {(["line", "candle"] as const).map((k) => (
-              <button
-                type="button"
-                key={k}
-                className={s.chartStyle === k ? "on" : ""}
-                aria-pressed={s.chartStyle === k}
-                aria-label={k === "line" ? "Line chart" : "Candlestick chart"}
-                data-tip={k === "line" ? "Line" : "Candles"}
-                onClick={() => actions.setChartStyle(k)}
-              >
-                <Icon n={k === "line" ? "trade" : "candles"} />
-              </button>
-            ))}
+          <div className="cctl">
+            <div className="seg spans" role="group" aria-label="Candle size">
+              {SPANS.map((sp) => (
+                <button
+                  type="button"
+                  key={sp}
+                  className={s.span === sp ? "on" : ""}
+                  aria-pressed={s.span === sp}
+                  onClick={() => actions.setSpan(sp)}
+                >
+                  {SPAN_LABEL[sp]}
+                </button>
+              ))}
+            </div>
+            <div className="seg cstyle" role="group" aria-label="Chart type">
+              {(["line", "candle"] as const).map((k) => (
+                <button
+                  type="button"
+                  key={k}
+                  className={s.chartStyle === k ? "on" : ""}
+                  aria-pressed={s.chartStyle === k}
+                  aria-label={k === "line" ? "Line chart" : "Candlestick chart"}
+                  data-tip={k === "line" ? "Switch to a line chart" : "Switch to candles"}
+                  onClick={() => actions.setChartStyle(k)}
+                >
+                  <Icon n={k === "line" ? "trade" : "candles"} />
+                </button>
+              ))}
+            </div>
+            <IndPicker value={s.ind} onChange={actions.setInd} />
           </div>
           {draw && <div className="tools">{tools}</div>}
         </div>
@@ -161,6 +219,7 @@ export function Trade({ phone }: { phone: boolean }) {
             invite: draw,
             handle: draw,
             dragLevels: true,
+            ind,
           }}
           draw={{
             can: () => useApp.getState().input === "draw",
@@ -201,14 +260,6 @@ export function Trade({ phone }: { phone: boolean }) {
               <Interp v={V.interp} />
             </p>
           )}
-          {!ready && draw && (
-            <span className="muted">
-              Drag from the Now line into the shaded area.{" "}
-              <button type="button" className="link" onClick={actions.sample}>
-                See an example
-              </button>
-            </span>
-          )}
           {V?.dip && (
             <div className="q">
               <span className="lbl">Enter</span>
@@ -234,6 +285,7 @@ export function Trade({ phone }: { phone: boolean }) {
             </div>
           )}
         </div>
+        {!inSheet && indCard}
       </section>
       {draw && <div className="mtools">{tools}</div>}
       <aside className={`panel rail ${sheetOpen ? "open" : ""}`} id="pv" aria-label="Trade preview" style={pvStyle}>
@@ -259,6 +311,17 @@ export function Trade({ phone }: { phone: boolean }) {
           ) : (
             <span className="lbl">Your trade</span>
           )}
+          {V && (
+            <button
+              type="button"
+              className="ibtn i36 pv-crowd"
+              onClick={crowd.post}
+              aria-label="Post to Crowd"
+              data-tip="Share this drawing in Crowd so others can take it. Only the shape is shared, not your size."
+            >
+              <Icon n="crowd" />
+            </button>
+          )}
           {phone && (
             <button
               type="button"
@@ -270,7 +333,7 @@ export function Trade({ phone }: { phone: boolean }) {
             </button>
           )}
         </div>
-        {!V && (
+        {!V && phone && (
           <div className="empty">
             <button
               type="button"
@@ -285,14 +348,73 @@ export function Trade({ phone }: { phone: boolean }) {
             </button>
             <div>
               <div className="big">{flat ? "Draw a clearer move" : `Draw where ${m.sym} goes next`}</div>
-              <p className="muted sub mt6">Your drawing becomes a trade you can review.</p>
               <button type="button" className="link qp fs-xs mh28" onClick={() => actions.set({ quick: true })}>
                 Not sure? Quick pick ↑ / ↓
               </button>
+              {draw && (
+                <button type="button" className="link fs-xs mh28 ex-link" onClick={actions.sample}>
+                  See an example
+                </button>
+              )}
             </div>
-            <button type="button" className="link sub fs-s" onClick={() => actions.set({ quick: true })}>
-              Not sure? Quick pick ↑ / ↓
+          </div>
+        )}
+        {!V && !phone && (
+          <div className="start">
+            <ol className="start-steps">
+              <li>
+                <b>Draw</b>
+                <span>From the Now line, sketch where {m.sym} goes and by when.</span>
+              </li>
+              <li>
+                <b>Review</b>
+                <span>Your line becomes a trade: what you put in, your target and your exit.</span>
+              </li>
+              <li>
+                <b>Open</b>
+                <span>Open it as is, or adjust the size and exit first.</span>
+              </li>
+            </ol>
+            <button type="button" className="btn sm start-ex" onClick={actions.sample}>
+              <Icon n="pen" /> See an example
             </button>
+            <div className="start-qp">
+              <span className="lbl">Not sure? Quick pick</span>
+              <div className="start-qp-b">
+                {(["up", "down"] as const).map((d) => (
+                  <button type="button" key={d} className={`qpb ${d}`} onClick={() => actions.set({ dir: d, quick: true })}>
+                    <span aria-hidden="true">{d === "up" ? "▲" : "▼"}</span> {d === "up" ? "Goes up" : "Goes down"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <dl className="start-mkt" aria-label={`${m.sym} right now`}>
+              <div>
+                <dt>24h change</dt>
+                <dd className={m.chg >= 0 ? "g" : "l"}>
+                  {m.chg >= 0 ? "+" : "−"}
+                  {Math.abs(m.chg)}%
+                </dd>
+              </div>
+              <div>
+                <dt
+                  tabIndex={0}
+                  data-tip="How far the price usually moves in 4 hours, up or down. A target well past this needs an unusual move."
+                >
+                  Usual 4h move
+                </dt>
+                <dd>±{(m.vol4h * 100).toFixed(1)}%</dd>
+              </div>
+              <div>
+                <dt
+                  tabIndex={0}
+                  data-tip="Jupiter charges this every hour a trade is open, on the position size, for longs and shorts."
+                >
+                  Borrow fee
+                </dt>
+                <dd>{(m.carry * 100).toFixed(4)}%/h</dd>
+              </div>
+            </dl>
           </div>
         )}
         {V && (
@@ -301,140 +423,38 @@ export function Trade({ phone }: { phone: boolean }) {
               <p className="ps fs-17">
                 <Interp v={V.interp} />
               </p>
+              {inSheet && verdict && !s.sheetOpen && (
+                <button
+                  type="button"
+                  className={`ind-vchip ind-peek ${verdict.stance}`}
+                  onClick={() => actions.set({ sheetOpen: true })}
+                  aria-label={`${indData?.label ?? "Indicator"}: ${verdict.stance}. Open the reading`}
+                >
+                  <Icon n={verdict.stance === "agrees" ? "check" : verdict.stance === "disagrees" ? "x" : "warn"} size={14} />
+                  <span>
+                    {IND_NAME[indData!.kind]}: <b>{verdict.stance}</b>
+                  </span>
+                </button>
+              )}
               {V.conflict && (
                 <span className="cflag" tabIndex={0} data-tip={V.tipConflict}>
                   <Icon n="warn" /> Exit in dip
                 </span>
               )}
             </div>
-            <Metrics
-              big
-              commit={V.collShort}
-              gain={V.gainShort}
-              loss={V.lossShort}
-              tips={{ commit: V.tipCommit, target: V.tipTarget, exit: V.tipExit }}
+            <ReadRecord
+              reads={s.reads}
+              days={s.days}
+              sym={m.sym}
+              open={s.venueMode === "live" ? s.liveOpen : s.positions.filter((q) => q.state === "open").length}
             />
+            <Ladder c={T!} m={m} V={V} draw={draw} live={s.venueMode === "live"} phone={phone} />
             <div className="more">
-              <OddsBar rr={V.rr} tip={V.tipRR} />
-              <PriceMap tip={V.tipMap} entryKind={V.entryKind} e={V.mapE} t={V.mapT} f={V.mapF} s={V.mapS} />
-              <div className="levels">
-                <div className="step exitstep">
-                  <span
-                    className="lbl"
-                    tabIndex={0}
-                    data-tip="Your planned exit. Move it with − / + or drag the red line on the chart. A wider exit gives the trade more room and makes the position smaller, so the loss at exit stays near your risk budget."
-                  >
-                    Exit
-                    <Ti />
-                  </span>
-                  <button type="button" onClick={() => actions.nudgeExit(-1)} aria-label="Move exit closer">
-                    −
-                  </button>
-                  <b className="l">{V.mapS}</b>
-                  <button type="button" onClick={() => actions.nudgeExit(1)} aria-label="Move exit further">
-                    +
-                  </button>
-                  {T!.customExit && (
-                    <button type="button" className="link" onClick={actions.resetExit} data-tip="Back to the suggested exit">
-                      ↺
-                    </button>
-                  )}
-                </div>
-                {T!.exitPastForced && (
-                  <span
-                    className="cflag"
-                    tabIndex={0}
-                    data-tip="The forced close would happen before this exit. Move the exit closer or lower the leverage."
-                  >
-                    <Icon n="warn" /> Exit past forced close
-                  </span>
-                )}
-                <div className="tgts" role="group" aria-label="Targets">
-                  {T!.targets.map((t, i) => (
-                    <span
-                      key={`tgt-${t.p}`}
-                      className="chip tgt"
-                      tabIndex={0}
-                      data-tip={`Closes ${Math.round(t.share * 100)}% of the position at $${t.p.toFixed(m.dp)}. Drag its green line on the chart to move it.`}
-                    >
-                      {T!.targets.length > 1 ? `Target ${i + 1}` : "Target"} <b className="g">{t.p.toFixed(m.dp)}</b>
-                      {T!.targets.length > 1 && <small>{Math.round(t.share * 100)}%</small>}
-                      {i < T!.targets.length - 1 && (
-                        <button
-                          type="button"
-                          className="x"
-                          onClick={() => actions.removeTarget(i)}
-                          aria-label={`Remove target ${i + 1}`}
-                        >
-                          ×
-                        </button>
-                      )}
-                    </span>
-                  ))}
-                  {T!.targets.length < 4 && (
-                    <button
-                      type="button"
-                      className="chip addtgt"
-                      onClick={actions.addTarget}
-                      data-tip="Add a target between entry and your last target. The position closes in equal parts at each target."
-                    >
-                      + Target
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div className="costrow">
-                <Why
-                  label={
-                    <>
-                      Costs <b>{V.costs}</b>
-                    </>
-                  }
-                >
-                  {V.tipCosts}
-                </Why>
-                <Why label="Borrow · hourly">
-                  Jupiter charges a borrow fee every hour the trade is open, on both longs and shorts. There is no funding rate.
-                </Why>
-                <Why
-                  label={
-                    <>
-                      Forced close <b className="l">{V.mapF}</b>
-                    </>
-                  }
-                >
-                  If the price reaches {V.mapF}, the venue closes the trade and keeps the {V.collShort} collateral, before your
-                  exit can help. Lower leverage moves it further away.
-                </Why>
-              </div>
+              <RatioBar c={T!} V={V} />
+              <SignalDots sigs={sigs} label={sigLbl} ai={{ on: aiOn, summary: ai?.summary }} />
+              {inSheet && indCard}
               <Coach notes={notes} options={options} ai={coachAi} />
-              <button
-                type="button"
-                className="sigs-h"
-                onClick={() => actions.set({ sigOpen: !s.sigOpen })}
-                aria-expanded={s.sigOpen}
-              >
-                <span className="lbl">Signals</span>
-                <span className="sb-track">
-                  <span />
-                </span>
-                <b className="fs-s">{sigLbl}</b>
-                {aiOn && (
-                  <span
-                    className="aichip"
-                    tabIndex={0}
-                    data-tip={ai.summary ?? "Signals worded by Claude from the numbers above. Every number is checked."}
-                  >
-                    AI
-                  </span>
-                )}
-                <span aria-hidden="true">{s.sigOpen ? "–" : "+"}</span>
-              </button>
-              {s.sigOpen && (
-                <div className="sigs">
-                  <SignalTiles sigs={sigs} />
-                </div>
-              )}
+              <CostTime c={T!} V={V} timed={s.timed} />
               <details className="adj">
                 <summary>Adjust</summary>
                 <div className="adjgrid">
@@ -503,19 +523,50 @@ export function Trade({ phone }: { phone: boolean }) {
         )}
         {V && (
           <div className="pv-foot">
-            <Stepper
-              label="Trade size"
-              tip={
-                s.size
-                  ? `The collateral you put in, at ${s.lev}×. If your exit triggers you lose about ${V.lossShort.slice(1)}. Change the risk budget to size from risk again.`
-                  : `The collateral you put in. It's sized so your exit loses about your $${s.budget} risk budget${ready && c.cap === "bal" ? ", limited by your balance" : ""}. − / + pick an amount instead.`
-              }
-              value={`${V.collShort} · lose ${V.lossShort.slice(1)} at exit`}
-              onDown={() => actions.nudgeSize(-1)}
-              onUp={() => actions.nudgeSize(1)}
-              down="Smaller trade"
-              up="Bigger trade"
-            />
+            <div className="szrow">
+              <div className="szv">
+                <span
+                  className="lbl"
+                  tabIndex={0}
+                  data-tip={
+                    s.size
+                      ? `The collateral you put in, at ${s.lev}×. If your exit triggers you lose about ${V.lossShort.slice(1)}. Change the risk budget to size from risk again.`
+                      : `The collateral you put in. It's sized so your exit loses about your $${s.budget} risk budget${T!.cap === "bal" ? ", limited by your balance" : ""}. Drag or use − / + to pick an amount instead.`
+                  }
+                >
+                  Trade size
+                  <Ti />
+                </span>
+                <b>{V.collShort}</b>
+                <small>lose {V.lossShort.slice(1)} at exit</small>
+              </div>
+              <button type="button" className="szb" onClick={() => actions.nudgeSize(-1)} aria-label="Smaller trade">
+                −
+              </button>
+              <input
+                type="range"
+                className="szr"
+                min={VENUE.minCollateral}
+                max={sizeMax}
+                step={1}
+                value={Math.round(T!.coll)}
+                onChange={(e) => actions.setSize(+e.target.value)}
+                aria-label="Trade size"
+                aria-valuetext={`${V.collShort}, lose ${V.lossShort.slice(1)} at exit`}
+                style={{
+                  ["--p" as string]: `${((T!.coll - VENUE.minCollateral) / Math.max(1, sizeMax - VENUE.minCollateral)) * 100}%`,
+                }}
+              />
+              <button type="button" className="szb" onClick={() => actions.nudgeSize(1)} aria-label="Bigger trade">
+                +
+              </button>
+            </div>
+            {s.size != null && (
+              <button type="button" className="link fs-xs szreset" onClick={() => actions.nudgeBudget(0)}>
+                Size from my ${s.budget} risk budget instead
+              </button>
+            )}
+            {!!s.user && <RiskMeter open={openRisk} add={T!.loss} balance={bal(s)} />}
             {!!s.user && !V.belowMin && (
               <p className="cta-cost">
                 <b>{V.collShort}</b> collateral + about <b>{V.costs}</b> in fees and borrow
@@ -524,17 +575,15 @@ export function Trade({ phone }: { phone: boolean }) {
             <button type="button" className="btn pri" onClick={startOrder} disabled={!!s.user && V.belowMin}>
               {s.venueMode === "live" ? V.cta.replace("demo trade", "live trade") : V.cta}
             </button>
-            <button
-              type="button"
-              className="btn ghost sm"
-              onClick={crowd.post}
-              data-tip="Share this drawing in Crowd so others can take it. Only the shape is shared, not your size."
-            >
-              <Icon n="crowd" /> Post to Crowd
-            </button>
+            <label className="toggle remind">
+              <input type="checkbox" checked={s.remind} onChange={(e) => actions.setRemind(e.target.checked)} />
+              <span className="sw2" aria-hidden="true" />
+              <span>Tell me when it closes, to see if my read was right</span>
+            </label>
           </div>
         )}
       </aside>
+      <Tour active={!s.menu && !s.quick && s.onb == null && !s.sheetOpen} drawn={!!V} />
     </div>
   );
 }

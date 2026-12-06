@@ -233,19 +233,27 @@ export function DrawTools(p: {
       </button>
       <button
         type="button"
-        className={`tbtn ${p.tool === "move" ? "on" : ""}`}
+        className={`tbtn ic ${p.tool === "move" ? "on" : ""}`}
         aria-pressed={p.tool === "move"}
         onClick={() => p.onTool("move")}
         aria-label="Move chart"
+        data-tip="Move the chart"
       >
         <Icon n="move" />
         <span>Move</span>
       </button>
-      <button type="button" className="tbtn" disabled={!p.canUndo} onClick={p.onUndo} aria-label="Undo">
+      <button type="button" className="tbtn ic" disabled={!p.canUndo} onClick={p.onUndo} aria-label="Undo" data-tip="Undo">
         <Icon n="undo" />
         <span>Undo</span>
       </button>
-      <button type="button" className="tbtn" disabled={!p.canClear} onClick={p.onClear} aria-label="Clear and redraw">
+      <button
+        type="button"
+        className="tbtn ic"
+        disabled={!p.canClear}
+        onClick={p.onClear}
+        aria-label="Clear and redraw"
+        data-tip="Clear and redraw"
+      >
         <Icon n="clear" />
         <span>Clear</span>
       </button>

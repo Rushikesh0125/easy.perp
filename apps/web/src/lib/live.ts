@@ -4,7 +4,7 @@ import type { Pt } from "@easyperp/core";
 import { getBase64Decoder, getBase64Encoder } from "@solana/kit";
 import { create } from "zustand";
 import { useAuth } from "../auth/store";
-import { type Order, toast, useApp } from "../store";
+import { type Order, toast, tradeClosed, useApp } from "../store";
 import { api } from "./api";
 import { signWithExternal } from "./extWallet";
 
@@ -136,6 +136,7 @@ export async function runLive(o: Order) {
     }
     if (!positionId) throw Object.assign(new Error("Still waiting for the fill. Check Positions in a moment."), { step: 2 });
     patch(key, { status: "done", step: 4, note: undefined, protect: "pending", positionId });
+    if (useApp.getState().remind) remindOn(positionId);
     useApp.setState({ path: [], undo: [], entryMode: "now", exitMode: "tight", sheetOpen: false });
     const ok = await protect(positionId);
     patch(key, { protect: ok ? "ok" : "failed" });
@@ -199,6 +200,7 @@ export interface LivePosition {
 }
 export interface LiveReceipt {
   id: string;
+  positionId: string;
   sym: string;
   dir: "up" | "down";
   entry: number;
@@ -217,3 +219,49 @@ export interface LiveReceipt {
   borrowRefund: number | null;
 }
 export const fetchLivePositions = () => api<{ positions: LivePosition[]; receipts: LiveReceipt[] }>("/positions");
+
+/* ---------- closes of live trades: record of reads and the close reminder ---------- */
+const loadIds = (k: string): string[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(k) ?? "null");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+};
+const saveIds = (k: string, ids: string[]) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(ids.slice(-100)));
+  } catch {}
+};
+/** Live positions opened with the reminder switch on (position ids). */
+function remindOn(positionId: string) {
+  saveIds("ep.lremind", [...loadIds("ep.lremind").filter((x) => x !== positionId), positionId]);
+}
+
+/** Checks the server's receipts for live trades that closed since the last look, wherever the user is in the app.
+ *  The first check only remembers what's there, so old receipts don't arrive as a burst of reminders. */
+export async function checkLiveCloses() {
+  const d = await fetchLivePositions();
+  useApp.setState({ liveOpen: d.positions.filter((p) => p.state === "open").length });
+  const first = localStorage.getItem("ep.lseen") == null;
+  const seen = new Set(loadIds("ep.lseen"));
+  const fresh = d.receipts.filter((r) => !seen.has(r.id));
+  if (!fresh.length && !first) return;
+  saveIds("ep.lseen", [...seen, ...fresh.map((r) => r.id)]);
+  if (first) return;
+  const remind = new Set(loadIds("ep.lremind"));
+  for (const r of [...fresh].reverse()) {
+    tradeClosed({
+      sym: r.sym,
+      right: (r.dir === "up" ? 1 : -1) * (r.exit - r.entry) > 0,
+      net: r.net,
+      remind: remind.has(r.positionId),
+      at: r.closedAt * 1000,
+    });
+  }
+  saveIds(
+    "ep.lremind",
+    [...remind].filter((id) => !fresh.some((r) => r.positionId === id)),
+  );
+}

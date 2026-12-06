@@ -74,10 +74,11 @@ export function Practice({ phone }: { phone: boolean }) {
             {SCENARIOS.map((x, i) => (
               <button type="button" key={x.id} className={`chip ${i === pr.i ? "on" : ""}`} onClick={() => practice.scenario(i)}>
                 {x.sym} · {x.date.split(",")[0]}
+                <DayMark call={pr.hist.find((h) => h.id === x.id)} />
               </button>
             ))}
           </div>
-          {pr.played === 0 ? (
+          {pr.played === 0 && !pr.hist.length ? (
             <p className="score-new">
               <b>Play your first one</b>
               <span className="muted">Pick a day above, draw your call, then see what really happened.</span>
@@ -94,7 +95,7 @@ export function Practice({ phone }: { phone: boolean }) {
               </div>
               <div>
                 <small className="lbl">Played</small>
-                <b>{pr.played}</b>
+                <b>{Math.max(pr.played, pr.hist.length)}</b>
               </div>
             </div>
           )}
@@ -106,6 +107,29 @@ export function Practice({ phone }: { phone: boolean }) {
               <div className="big">Draw your call</div>
               <p className="muted m0">The future is hidden. Draw, review the trade, then reveal what happened.</p>
             </div>
+          ) : null}
+          {!ready ? (
+            pr.hist.length > 0 && (
+              <section className="prac-hist" aria-label="Your past calls">
+                <div className="lbl">Your calls</div>
+                <ul>
+                  {pr.hist.slice(0, 6).map((h) => (
+                    <li key={h.at}>
+                      <span
+                        className={`ph-mk ${h.dirRight ? "g" : "l"}`}
+                        aria-label={h.dirRight ? "Direction right" : "Direction wrong"}
+                      >
+                        {h.dirRight ? "✓" : "✕"}
+                      </span>
+                      <span className="ph-t">
+                        <b>{h.sym}</b> {h.title}
+                      </span>
+                      <b className={h.net >= 0 ? "g" : "l"}>{sgn(h.net, 0)}</b>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )
           ) : pr.phase === "draw" ? (
             <>
               <PracMetrics c={c} />
@@ -256,5 +280,18 @@ function Result() {
         Costs use {VENUE.label} fees and hourly {VENUE.carryLabel.toLowerCase()}.
       </p>
     </>
+  );
+}
+
+/** Result of your latest call on a day, shown on its chip. */
+function DayMark({ call }: { call?: { net: number } }) {
+  if (!call) return null;
+  return (
+    <span
+      className={`daymk ${call.net >= 0 ? "g" : "l"}`}
+      aria-label={call.net >= 0 ? ", last call made money" : ", last call lost"}
+    >
+      {call.net >= 0 ? "✓" : "✕"}
+    </span>
   );
 }

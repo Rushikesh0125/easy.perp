@@ -1,6 +1,12 @@
 /* SVG price chart: history, the drawn trade line, trade levels, conflict band, fog and replay.
    Rendered as an SVG string for speed (it redraws on every pointer move while drawing). */
-import { clock, getClockBase, hhmm, type Pt, px, relDur } from "@easyperp/core";
+import { clock, getClockBase, hhmm, type IndPoint, type IndResult, type Projection, type Pt, px, relDur } from "@easyperp/core";
+
+/** What the chart needs to draw an indicator (times are unix seconds). */
+export type IndDraw = Pick<IndResult, "label" | "pane" | "lines" | "bars" | "fill" | "levels" | "range" | "marks" | "candleH"> & {
+  /** The indicator run along the drawn line (dashed, right of Now) and its checks pinned to the line. */
+  proj?: Projection | null;
+};
 
 export interface Levels {
   g: 1 | -1;
@@ -33,6 +39,8 @@ export interface ChartOpts {
   room?: number;
   base?: number;
   nowLabel?: string;
+  /** Hide the "Now hh:mm" tag (small charts in a list, where every tag would read the same). */
+  noNowTag?: boolean;
   faint?: boolean;
   /** Exit and target lines can be dragged (trade chart). */
   dragLevels?: boolean;
@@ -40,6 +48,8 @@ export interface ChartOpts {
   style?: "line" | "candle";
   /** Candle size in hours (candlestick style). */
   candleH?: number;
+  /** Indicator overlay (price pane) or sub-pane (RSI, MACD). */
+  ind?: IndDraw | null;
 }
 
 interface Bar {
@@ -117,7 +127,7 @@ function smoothD(P: number[][]) {
 const lineD = (P: number[][]) => (P.length ? `M${P.map((p) => `${f1(p[0]!)},${f1(p[1]!)}`).join(" L")}` : "");
 
 function tag(x: number, y: number, txt: string, cls: string, anchor: "start" | "middle" | "end" = "start") {
-  const w = txt.length * 6.4 + 14,
+  const w = txt.length * 7.2 + 14,
     h = 19;
   const rx = anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x;
   return `<g class="tag ${cls}"><rect x="${f1(rx)}" y="${f1(y - h / 2)}" width="${f1(w)}" height="${h}"/><text x="${f1(rx + 7)}" y="${f1(y + 3.8)}">${txt}</text></g>`;
@@ -147,8 +157,17 @@ export function renderChart(
     dp = m.dp;
   const pl = small ? 8 : 12,
     pr = small ? 110 : 104,
-    pb = small ? 20 : 28,
+    pbAxis = small ? 20 : 28,
     pt = small ? 30 : 28;
+  // Oscillators get their own pane under the price; the price pane ends above it.
+  const ind = o.ind && !small ? o.ind : null;
+  const subH = ind?.pane === "sub" ? Math.max(80, Math.round((H - pt - pbAxis) * 0.25)) : 0;
+  const pb = pbAxis + subH;
+  // Indicator points in chart hours (centred on the candle in candlestick style), past only.
+  const nowS = Date.now() / 1000,
+    indOff = candleOff(o, ind);
+  const iT = (t: number) => Math.min(0, (t - nowS) / 3600 + indOff);
+  const iIn = (q: IndPoint) => iT(q.t) >= tMin;
   const drafting = !!ui.lock;
   const candle = o.style === "candle";
   const bars = candle ? toBars(o.hist, o.candleH ?? 0.25).filter((b) => b.t + (o.candleH ?? 0.25) > tMin) : [];
@@ -163,6 +182,7 @@ export function renderChart(
       pred.map((q) => q.p),
     );
     if (o.actual) for (const q of o.actual) vals.push(q.p);
+    if (ind?.pane === "price") for (const l of ind.lines) for (const q of l.pts) if (iIn(q)) vals.push(q.v);
     if (c && o.levels) vals.push(c.stop, c.entry, c.target);
     const room = o.room ?? 0.06,
       pad = P * 0.006;
@@ -202,7 +222,7 @@ export function renderChart(
   for (let a = Math.ceil((baseMin + tMin * 60) / every) * every; a <= baseMin + tMax * 60 + 1e-6; a += every) {
     const xx = x((a - baseMin) / 60);
     if (xx < pl + 2 || xx > x1 - 2) continue;
-    s += `<line x1="${xx}" x2="${xx}" y1="${pt}" y2="${yb}"/>`;
+    s += `<line x1="${xx}" x2="${xx}" y1="${pt}" y2="${H - pbAxis}"/>`;
     // Midnight ticks show the date on the live chart (practice charts pass their own clock base).
     const midnight = ((Math.round(a) % 1440) + 1440) % 1440 === 0;
     const lbl =
@@ -230,6 +250,7 @@ export function renderChart(
     s += "</g>";
   } else if (hp.length)
     s += `<path class="c-histfill" d="${smoothD(hp)} L${nx},${yb} L${hp[0]![0]},${yb}Z"/><path class="c-hist" d="${smoothD(hp)}"/>`;
+  if (ind) s += drawInd(ind, { x, y, iT, iIn, off: indOff, tMin, nx, pl, x1, pt, yb, bot: H - pbAxis, dp });
   if (o.fog != null) {
     const fx = x(Math.max(0, o.fog));
     if (fx < x1 - 1) {
@@ -238,7 +259,7 @@ export function renderChart(
         s += `<text class="c-foglbl" x="${(fx + x1) / 2}" y="${pt + 18}" text-anchor="middle">FUTURE HIDDEN</text>`;
     }
   }
-  s += `<line class="c-now" x1="${nx}" x2="${nx}" y1="${pt - 4}" y2="${yb}"/>${tag(nx, pt - 14, `${o.nowLabel || "Now"} ${clock(0, o.base)}`, "now", "middle")}`;
+  s += `<line class="c-now" x1="${nx}" x2="${nx}" y1="${pt - 4}" y2="${yb}"/>${o.noNowTag ? "" : tag(nx, pt - 14, `${o.nowLabel || "Now"} ${clock(0, o.base)}`, "now", "middle")}`;
   if (invite) {
     const sx = nx,
       sy = y(P),
@@ -249,11 +270,17 @@ export function renderChart(
       cx2 = sx + (ex - sx) * 0.55;
     s += `<path class="c-ghost" d="M${sx},${sy} C${cx1},${sy + 60} ${cx2},${sy + 40} ${(sx + ex) / 2},${(sy + ey) / 2 + 10} S${ex - 30},${ey + 6} ${ex},${ey}"/>`;
     s += `<circle class="c-start" cx="${sx}" cy="${sy}" r="9"/><circle class="c-ghostpen" cx="${sx}" cy="${sy}" r="7"/>`;
-    const tx = (nx + x1) / 2,
-      ty = Math.min(yb - 40, y(P) + (yb - y(P)) * 0.55);
-    // Fit the hint inside the shaded zone: ~0.56em per glyph for "Draw your trade".
-    const fs = Math.max(12, Math.min(22, (x1 - nx - 16) / (15 * 0.56)));
-    s += `<text class="c-invite" style="font-size:${fs}px" x="${tx}" y="${ty}" text-anchor="middle">Draw your trade</text><text class="c-invite2" x="${tx}" y="${ty + 20}" text-anchor="middle">drag from Now →</text>`;
+    const ty = Math.min(yb - 40, y(P) + (yb - y(P)) * 0.55);
+    // Fit the hint inside the shaded zone: ~0.56em per glyph for "Draw your trade", 7.3px per mono glyph below.
+    const room = x1 - nx - 16;
+    const fs = Math.max(12, Math.min(22, room / (15 * 0.56)));
+    const short = room < 15 * 0.56 * fs;
+    const t1 = short ? "Draw here" : "Draw your trade";
+    const w = Math.max(t1.length * 0.56 * fs, room >= 110 ? 110 : 0);
+    // Centred in the zone but never past its right edge, where the price axis labels sit.
+    const tx = Math.max(nx + 8 + w / 2, Math.min((nx + x1) / 2, x1 - 8 - w / 2));
+    s += `<text class="c-invite" style="font-size:${fs}px" x="${tx}" y="${ty}" text-anchor="middle">${t1}</text>`;
+    if (room >= 110) s += `<text class="c-invite2" x="${tx}" y="${ty + 20}" text-anchor="middle">drag from Now →</text>`;
   }
   const rtags: [number, string, string][] = [];
   const conflictOn = !!(c && c.conflict && o.mode === "draw" && !drafting);
@@ -334,7 +361,7 @@ export function renderChart(
     for (let i = rtags.length - 2; i >= 0; i--) if (rtags[i + 1]![0] - rtags[i]![0] < gap) rtags[i]![0] = rtags[i + 1]![0] - gap;
   }
   // Long tags (e.g. an off-chart forced close) slide left rather than run past the edge.
-  for (const [ty, tx, cl] of rtags) s += tag(Math.min(x1 + 4, W - (tx.length * 6.4 + 14) - 2), ty, tx, cl);
+  for (const [ty, tx, cl] of rtags) s += tag(Math.min(x1 + 4, W - (tx.length * 7.2 + 14) - 2), ty, tx, cl);
   if (ui.readout) {
     const rx = x(ui.readout.t),
       ry = y(ui.readout.p);
@@ -342,11 +369,12 @@ export function renderChart(
     s += `<line class="c-ro" x1="${rx}" x2="${rx}" y1="${pt}" y2="${yb}"/><line class="c-ro" x1="${pl}" x2="${x1}" y1="${ry}" y2="${ry}"/>${tag(x1 + 4, ry, px(ui.readout.p, dp), "ro")}${tag(rx, yb - 12, `${when} · ${relDur(ui.readout.t)}`, "ro", "middle")}`;
     // Label that follows the cursor: price, clock time and how far from now.
     const label = `$${px(ui.readout.p, dp)} · ${when} (${relDur(ui.readout.t)})`;
-    const lw = label.length * 6.4 + 14;
+    const lw = label.length * 7.2 + 14;
     const lx = rx + 14 + lw > x1 ? rx - 14 - lw : rx + 14;
     const ly = ry - 22 < pt + 10 ? ry + 22 : ry - 22;
     s += tag(lx, ly, label, "ro cur");
   }
+  if (ind?.proj) s += drawChecks(ind.proj, x, y, pt, H - pb, nx, x1);
   let callout: { left: number; top: number } | null = null;
   if (c && conflictOn && !small) {
     const cx = x(c.conflict!.a),
@@ -358,6 +386,183 @@ export function renderChart(
   }
   svg.innerHTML = s;
   return { geo, callout };
+}
+
+/* ---------- indicators ---------- */
+
+function candleOff(o: ChartOpts, ind: IndDraw | null) {
+  return ind && o.style === "candle" ? (o.candleH ?? ind.candleH) / 2 : 0;
+}
+
+interface IndCtx {
+  x: (t: number) => number;
+  y: (p: number) => number;
+  iT: (t: number) => number;
+  iIn: (q: IndPoint) => boolean;
+  /** Candle-centre offset (hours) for projected points. */
+  off: number;
+  tMin: number;
+  nx: number;
+  pl: number;
+  x1: number;
+  pt: number;
+  /** Bottom of the price pane. */
+  yb: number;
+  /** Bottom of the sub-pane (above the time axis). */
+  bot: number;
+  dp: number;
+}
+
+/** Points in the window plus the one just before it, as [x, y]. */
+function inWindow(ps: IndPoint[], k: IndCtx, yOf: (v: number) => number) {
+  const first = ps.findIndex(k.iIn);
+  if (first < 0) return [];
+  return ps.slice(Math.max(0, first - 1)).map((q) => [k.x(Math.max(k.tMin, k.iT(q.t))), yOf(q.v)]);
+}
+
+function drawInd(ind: IndDraw, k: IndCtx): string {
+  let s = '<g class="c-ind">';
+  let ySub = (v: number) => v;
+  if (ind.pane === "sub") {
+    const top = k.yb + 16,
+      bot = k.bot - 4;
+    let lo: number, hi: number;
+    if (ind.range) [lo, hi] = ind.range;
+    else {
+      const vs = [...ind.lines.flatMap((l) => l.pts), ...(ind.bars ?? [])].filter(k.iIn).map((q) => Math.abs(q.v));
+      if (ind.proj) for (const l of ind.proj.lines) for (const q of l.pts) vs.push(Math.abs(q.v));
+      hi = Math.max(1e-9, ...vs) * 1.15;
+      lo = -hi;
+    }
+    ySub = (v: number) => top + ((hi - v) / (hi - lo)) * (bot - top);
+    s += `<line class="i-sep" x1="${k.pl}" x2="${k.x1}" y1="${k.yb + 6}" y2="${k.yb + 6}"/>`;
+    // Regime-adjusted zone (RSI): shaded between its two lines.
+    const zone = (ind.levels ?? []).filter((l) => l.kind === "zone");
+    if (zone.length === 2) {
+      const a = ySub(Math.max(zone[0]!.v, zone[1]!.v)),
+        b = ySub(Math.min(zone[0]!.v, zone[1]!.v));
+      s += `<rect class="i-zone" x="${k.pl}" y="${f1(a)}" width="${f1(k.x1 - k.pl)}" height="${f1(b - a)}"/>`;
+    }
+    // Labels for the zone first; others only where they don't collide.
+    const used: number[] = [];
+    const lv = [...(ind.levels ?? [])].sort((a, b) => (a.kind === "zone" ? -1 : 0) - (b.kind === "zone" ? -1 : 0));
+    for (const l of lv) {
+      const yy = ySub(l.v);
+      s += `<line class="i-lvl ${l.kind}" x1="${k.pl}" x2="${k.x1}" y1="${f1(yy)}" y2="${f1(yy)}"/>`;
+      if (used.every((u) => Math.abs(u - yy) >= 11)) {
+        used.push(yy);
+        s += `<text class="i-ax ${l.kind}" x="${k.x1 + 8}" y="${f1(yy + 3.5)}">${l.label}</text>`;
+      }
+    }
+    if (ind.bars?.length) {
+      const inb = ind.bars.filter(k.iIn);
+      const w = inb.length > 1 ? Math.max(1, ((k.nx - k.pl) / inb.length) * 0.6) : 3;
+      const z = ySub(0);
+      for (const q of inb) {
+        const xx = k.x(k.iT(q.t)),
+          yy = ySub(q.v);
+        s += `<rect class="i-bar ${q.v >= 0 ? "up" : "dn"}" x="${f1(xx - w / 2)}" y="${f1(Math.min(z, yy))}" width="${f1(w)}" height="${f1(Math.max(0.5, Math.abs(yy - z)))}"/>`;
+      }
+    }
+    const main = ind.lines[0];
+    const lastV = main?.pts[main.pts.length - 1]?.v;
+    if (lastV != null)
+      s += `<text class="i-title" x="${k.pl + 4}" y="${k.yb + 19}">${ind.label} · ${Math.abs(lastV) >= 100 ? lastV.toFixed(0) : lastV.toFixed(Math.abs(lastV) < 1 ? 3 : 1)}</text>`;
+  } else if (ind.fill) {
+    const up = inWindow(ind.fill.upper, k, k.y),
+      dn = inWindow(ind.fill.lower, k, k.y).reverse();
+    if (up.length && dn.length) s += `<path class="i-fill" d="${lineD([...up, ...dn])}Z"/>`;
+  }
+  const yOf = ind.pane === "sub" ? ySub : k.y;
+  const drawn: number[][][] = [];
+  for (const l of ind.lines) {
+    const P = inWindow(l.pts, k, yOf);
+    if (P.length > 1) s += `<path class="i-ln ${l.key}" d="${lineD(P)}"/>`;
+    drawn.push(P);
+  }
+  // Highest and lowest line point between two x positions (sub-pane labels keep clear of the lines).
+  const span = (x0: number, x1: number) => {
+    let a = Infinity,
+      b = -Infinity;
+    for (const P of drawn)
+      for (const [px, py] of P)
+        if (px! >= x0 && px! <= x1) {
+          a = Math.min(a, py!);
+          b = Math.max(b, py!);
+        }
+    return [a, b] as const;
+  };
+  // Projection along the drawn line: dashed, from the current candle into the future.
+  if (ind.proj) {
+    const yP = ind.proj.pane === "sub" ? ySub : k.y;
+    for (const l of ind.proj.lines) {
+      const P = l.pts.map((q) => [Math.min(k.x1, k.x(Math.max(k.tMin, q.t + k.off))), yP(q.v)]);
+      if (P.length > 1) s += `<path class="i-ln i-proj ${l.key}" d="${lineD(P)}"/>`;
+    }
+  }
+  if (ind.pane === "price") {
+    // Legend in the top-left corner of the price pane.
+    let lx = k.pl + 4;
+    for (const l of ind.lines) {
+      if (l.key === "upper" || l.key === "lower") continue;
+      s += `<g class="i-leg ${l.key}"><line x1="${lx}" x2="${lx + 14}" y1="${k.pt + 10}" y2="${k.pt + 10}"/><text x="${lx + 18}" y="${k.pt + 13.5}">${l.label}</text></g>`;
+      lx += l.label.length * 7.2 + 34;
+    }
+  }
+  // Marks the reading refers to. Every mark gets a dot; labels go newest first and skip any that would overlap.
+  const boxes: { x0: number; x1: number; y: number }[] = [];
+  let dots = "",
+    labels = "";
+  for (const m of [...ind.marks].reverse()) {
+    if (!k.iIn(m)) continue;
+    const mx = k.x(k.iT(m.t)),
+      my = (m.pane === "sub" ? ySub : k.y)(m.v);
+    dots += `<circle class="${m.tone}" cx="${f1(mx)}" cy="${f1(my)}" r="4.5"/>`;
+    const w = m.label.length * 7.2 + 14;
+    const cx = Math.min(Math.max(mx, k.pl + w / 2), k.nx - w / 2);
+    let ly: number;
+    if (m.pane === "sub") {
+      // Above or below every line under the label, inside the pane; no room either side: dot only.
+      const [a, b] = span(cx - w / 2, cx + w / 2);
+      const top = k.yb + 26,
+        bot = k.bot - 12;
+      if (Math.min(a, my) - 13 >= top) ly = Math.min(a, my) - 13;
+      else if (Math.max(b, my) + 13 <= bot) ly = Math.max(b, my) + 13;
+      else continue;
+    } else ly = Math.max(k.pt + 8, m.tone === "g" ? my + 16 : my - 14);
+    const box = { x0: cx - w / 2 - 4, x1: cx + w / 2 + 4, y: ly };
+    if (boxes.some((b) => b.x0 < box.x1 && box.x0 < b.x1 && Math.abs(b.y - box.y) < 20)) continue;
+    boxes.push(box);
+    labels += tag(cx, ly, m.label, `imk ${m.tone}`, "middle");
+  }
+  s += `<g class="i-mark">${dots}</g>${labels}`;
+  return `${s}</g>`;
+}
+
+/** What the indicator says about the drawn line, pinned to it (drawn on top of the line and its handle). */
+function drawChecks(
+  pr: Projection,
+  x: (t: number) => number,
+  y: (p: number) => number,
+  pt: number,
+  yb: number,
+  nx: number,
+  x1: number,
+) {
+  let s = "";
+  const placed: number[][] = [];
+  for (const c of pr.checks) {
+    if (!c.at) continue;
+    const cx = x(c.at.t),
+      cy = y(c.at.p);
+    const w = c.label.length * 7.2 + 14;
+    let ly = cy + 26 > yb - 10 ? cy - 26 : cy + 26;
+    const lx = Math.min(Math.max(cx, nx + w / 2 + 4), x1 - w / 2 - 4);
+    if (placed.some(([px0, py]) => Math.abs(px0! - lx) < w && Math.abs(py! - ly) < 20)) ly += ly > cy ? 22 : -22;
+    placed.push([lx, ly]);
+    s += `<g class="i-check ${c.tone}"><line x1="${f1(cx)}" y1="${f1(cy)}" x2="${f1(lx)}" y2="${f1(ly)}"/><circle cx="${f1(cx)}" cy="${f1(cy)}" r="7"/></g>${tag(lx, Math.max(pt + 8, ly), c.label, `ichk ${c.tone}`, "middle")}`;
+  }
+  return s;
 }
 
 /* ---------- drawing helpers ---------- */

@@ -1,27 +1,69 @@
 import { money } from "@easyperp/core";
+import { useShallow } from "zustand/react/shallow";
 import { AUTH_MODE, useAuth } from "../auth/store";
 import { ConfirmButton } from "../components/Bits";
 import { Icon, Ti } from "../components/Icons";
 import { WalletPanel } from "../components/WalletPanel";
 import { account, actions, toast, useApp, VENUE } from "../store";
 
-function Appearance() {
-  const mode = useApp((s) => s.mode);
+/** Theme and the settings the next drawing starts from. */
+function Settings() {
+  const { mode, budget, lev } = useApp(useShallow((s) => ({ mode: s.mode, budget: s.budget, lev: s.lev })));
   return (
     <section className="panel">
-      <h2>Appearance</h2>
-      <div className="seg" role="group" aria-label="Theme">
-        {(["dark", "light"] as const).map((m) => (
-          <button
-            type="button"
-            key={m}
-            className={mode === m ? "on" : ""}
-            aria-pressed={mode === m}
-            onClick={() => actions.setMode(m)}
-          >
-            {m === "dark" ? "Dark" : "Light"}
+      <h2>Settings</h2>
+      <div className="setrow">
+        <span>Theme</span>
+        <div className="seg" role="group" aria-label="Theme">
+          {(["dark", "light"] as const).map((m) => (
+            <button
+              type="button"
+              key={m}
+              className={mode === m ? "on" : ""}
+              aria-pressed={mode === m}
+              onClick={() => actions.setMode(m)}
+            >
+              {m === "dark" ? "Dark" : "Light"}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="setrow">
+        <span
+          tabIndex={0}
+          data-tip="The most a trade plans to lose if its exit triggers, fees included. Each new trade is sized from it."
+        >
+          Risk budget
+          <Ti />
+        </span>
+        <div className="step">
+          <button type="button" onClick={() => actions.nudgeBudget(-1)} aria-label="Lower risk budget">
+            −
           </button>
-        ))}
+          <b>{money(budget, 0)}</b>
+          <button type="button" onClick={() => actions.nudgeBudget(1)} aria-label="Raise risk budget">
+            +
+          </button>
+        </div>
+      </div>
+      <div className="setrow">
+        <span tabIndex={0} data-tip="More leverage needs less collateral but brings the forced-close price closer.">
+          Leverage
+          <Ti />
+        </span>
+        <div className="seg" role="group" aria-label="Leverage">
+          {[3, 5, 10].map((l) => (
+            <button
+              type="button"
+              key={l}
+              className={lev === l ? "on" : ""}
+              aria-pressed={lev === l}
+              onClick={() => actions.set({ lev: l })}
+            >
+              {l}×
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -37,15 +79,26 @@ export function Account() {
         <div className="page-h">
           <h1>Account</h1>
         </div>
-        <div className="blank">
-          <b>Explore first, sign in when ready</b>
-          <span className="muted">Sign in creates a Solana wallet you own and adds demo funds.</span>
-          <button type="button" className="btn pri auto" onClick={account.signIn}>
-            Sign in
-          </button>
-        </div>
         <div className="acct">
-          <Appearance />
+          <section className="panel signin">
+            <h2>Sign in when you're ready</h2>
+            <ul className="perks">
+              <li>
+                <Icon n="acct" /> A Solana wallet you own, recoverable with your Google sign-in
+              </li>
+              <li>
+                <Icon n="coins" /> Demo USDC to open practice trades with
+              </li>
+              <li>
+                <Icon n="pos" /> Your open trades and receipts, kept between visits
+              </li>
+            </ul>
+            <button type="button" className="btn pri" onClick={account.signIn}>
+              Sign in
+            </button>
+            <p className="muted fs-s m0">You can draw and preview trades without signing in.</p>
+          </section>
+          <Settings />
         </div>
       </div>
     );
@@ -181,7 +234,7 @@ export function Account() {
           <span className="lbl">Settlement chain</span>
           <b>Solana</b>
         </section>
-        <Appearance />
+        <Settings />
         <section className="panel">
           <h2>Demo controls</h2>
           <button
