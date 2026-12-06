@@ -15,15 +15,17 @@ export function Positions() {
         <div className="page-h">
           <h1>Positions</h1>
         </div>
-        <div className="ghost-wrap">
-          <ExampleCard />
-          <div className="ghost-cta">
+        <div className="signbar">
+          <div>
             <b>Sign in to open demo trades</b>
-            <span className="muted">Open trades show here like this example. You can draw and preview without signing in.</span>
-            <button type="button" className="btn pri auto" onClick={account.signIn}>
-              Sign in
-            </button>
+            <span className="muted">Your open trades show here, like the example below.</span>
           </div>
+          <button type="button" className="btn pri auto" onClick={account.signIn}>
+            Sign in
+          </button>
+        </div>
+        <div className="cards">
+          <ExampleCard />
         </div>
       </div>
     );
@@ -88,8 +90,9 @@ const EXAMPLE_VARS = mapVars([150.2, 165.5, 170, 182], 172) as React.CSSProperti
 /** A greyed, static example of an open position, shown behind the sign-in prompt. */
 function ExampleCard() {
   return (
-    <article className="panel pcard ghost" aria-hidden="true" inert style={EXAMPLE_VARS}>
+    <article className="panel pcard ghost" inert style={EXAMPLE_VARS} aria-label="Example position">
       <div className="pc-h">
+        <span className="extag">Example</span>
         <span className="pill">Long SOL</span>
         <span className="chipi">5× · $2,000</span>
         <span className="state live ml-auto">

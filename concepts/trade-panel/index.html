@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-style="mid">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade panel concept: one picture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&family=Urbanist:wght@600;700;800&display=swap">
+<style>
+/* Concept: the trade preview as one continuous picture (no section headings).
+   Three looks share one layout: Tactile (Direction A), Ink (Direction B) and Middle, the blend. */
+
+/* ---- Middle (default): tactile's depth, soft slabs and pills; ink's warm stock, grain, Archivo and mono prices ---- */
+:root{
+  --bg:#ECE7DB;--s1:#F9F6EF;--s2:#E6E0D2;--s3:#D8D1C1;--ink:#1A1917;--tx:#1A1917;--tx2:#57524A;--tx3:#77716A;
+  --line2:rgba(26,25,23,.16);--line3:rgba(26,25,23,.07);--bd:rgba(26,25,23,.16);
+  --gain:#2C6A45;--gainf:#CFE3CF;--loss:#C2391A;--lossf:#F5D6CB;--warn:#8F5A0C;--warnf:#E3A43F;
+  --sel:#1A1917;--onsel:#F9F6EF;--brand:#E8452C;--ind:#3653c2;
+  --fd:"Archivo",system-ui,sans-serif;--fb:"Figtree",system-ui,sans-serif;--fm:"IBM Plex Mono",ui-monospace,monospace;
+  --bw:1px;--rp:26px;--rc:12px;--rch:999px;--rcta:14px;
+  --sh:0 1px 0 rgba(255,255,255,.6) inset,0 18px 44px rgba(60,48,24,.13);
+  --ctash:3px 3px 0 var(--brand);--ctash-on:1px 1px 0 var(--brand);--grain-op:.07;--dw:850;--ds:112%;
+  color-scheme:light}
+:root[data-theme="dark"]{
+  --bg:#0D0D0C;--s1:#161514;--s2:#201F1C;--s3:#2A2825;--ink:#F1EDE3;--tx:#F1EDE3;--tx2:#ADA898;--tx3:#7F7A6E;
+  --line2:rgba(241,237,227,.15);--line3:rgba(241,237,227,.07);--bd:rgba(241,237,227,.13);
+  --gain:#8FDCAE;--gainf:#1C3326;--loss:#FF8468;--lossf:#3E1E18;--warn:#F0BE5C;--warnf:#E3A43F;
+  --sel:#F1EDE3;--onsel:#0D0D0C;--ind:#A3B3FF;
+  --sh:0 1px 0 rgba(255,255,255,.05) inset,0 24px 60px rgba(0,0,0,.5);--grain-op:.045;color-scheme:dark}
+
+/* ---- Tactile (Direction A): graphite, hairlines, big radii, pills, glow; no grain ---- */
+:root[data-style="tactile"]{
+  --bg:#F2F2F0;--s1:#FFFFFF;--s2:#EDEDEA;--s3:#DEDED9;--ink:#111112;--tx:#111112;--tx2:#5C5C62;--tx3:#85858A;
+  --line2:rgba(0,0,0,.13);--line3:rgba(0,0,0,.06);--bd:rgba(0,0,0,.08);
+  --gain:#1F7A4A;--gainf:#D6EFE0;--loss:#C8442C;--lossf:#FADBD3;--warn:#8A5A00;
+  --sel:#111112;--onsel:#FFFFFF;--ind:#3653c2;
+  --fd:"Urbanist",system-ui,sans-serif;--fb:"Figtree",system-ui,sans-serif;--fm:"Figtree",system-ui,sans-serif;
+  --rp:30px;--rc:16px;--rch:999px;--rcta:999px;--sh:0 20px 50px rgba(0,0,0,.1);
+  --ctash:0 8px 24px rgba(0,0,0,.18);--ctash-on:0 2px 8px rgba(0,0,0,.18);--grain-op:0;--dw:800;--ds:100%}
+:root[data-style="tactile"][data-theme="dark"]{
+  --bg:#0A0A0B;--s1:#141416;--s2:#1C1C1F;--s3:#27272B;--ink:#F5F5F2;--tx:#F5F5F2;--tx2:#A6A6AB;--tx3:#77777D;
+  --line2:rgba(255,255,255,.16);--line3:rgba(255,255,255,.06);--bd:rgba(255,255,255,.08);
+  --gain:#8FE3B5;--gainf:#17301F;--loss:#FF8F7D;--lossf:#3A1F1A;--warn:#F2C76B;
+  --sel:#FFFFFF;--onsel:#0A0A0B;--ind:#9DB0FF;
+  --sh:0 24px 60px rgba(0,0,0,.55);--ctash:0 0 22px rgba(255,255,255,.22);--ctash-on:0 0 8px rgba(255,255,255,.2)}
+
+/* ---- Ink (Direction B): heavy ink borders, small radii, offset shadows, grain ---- */
+:root[data-style="ink"]{
+  --bg:#E9E1CD;--s1:#F6F1E4;--s2:#DCD3BD;--s3:#CBC4B2;--ink:#161512;--tx:#161512;--tx2:#4D483E;--tx3:#6F695C;
+  --line2:rgba(22,21,18,.2);--line3:rgba(22,21,18,.09);--bd:var(--ink);
+  --gain:#2C6A45;--gainf:#A9C6A6;--loss:#C2391A;--lossf:#F2C9BC;--warn:#8F5A0C;
+  --sel:#161512;--onsel:#F6F1E4;--ind:#3653c2;--fb:"Archivo",system-ui,sans-serif;
+  --bw:2px;--rp:22px;--rc:8px;--rch:6px;--rcta:8px;--sh:none;
+  --ctash:4px 4px 0 var(--brand);--ctash-on:1px 1px 0 var(--brand);--grain-op:.14;--dw:850;--ds:118%}
+:root[data-style="ink"][data-theme="dark"]{
+  --bg:#11100E;--s1:#1A1916;--s2:#25231F;--s3:#2B2924;--ink:#ECE5D2;--tx:#ECE5D2;--tx2:#B2AA97;--tx3:#8B8475;
+  --line2:rgba(236,229,210,.18);--line3:rgba(236,229,210,.08);
+  --gain:#8FCFA2;--gainf:#203A2A;--loss:#FF7650;--lossf:#47201A;--warn:#EBB352;
+  --sel:#ECE5D2;--onsel:#11100E;--ind:#9db0ff;--grain-op:.07}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 var(--fb);transition:background .25s}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:9;opacity:var(--grain-op);
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5 0 0 0 0 .47 0 0 0 0 .4 0 0 0 1 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ind);outline-offset:2px}
+.stage{min-height:100vh;display:flex;gap:40px;justify-content:center;align-items:flex-start;padding:32px 16px}
+.notes{max-width:310px;display:flex;flex-direction:column;gap:14px;padding-top:8px}
+.notes h1{margin:0;font:var(--dw) 28px/1.05 var(--fd);font-stretch:var(--ds);letter-spacing:-.02em}
+.notes h2{margin:6px 0 0;font:700 12px var(--fm);letter-spacing:.06em;text-transform:uppercase;color:var(--tx3)}
+.notes p{margin:0;color:var(--tx2)}
+.notes ol{margin:0;padding-left:18px;color:var(--tx2);display:flex;flex-direction:column;gap:8px}
+.notes b{color:var(--tx)}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:flex;padding:3px;gap:2px;border:var(--bw) solid var(--bd);border-radius:var(--rch);background:var(--s1)}
+.seg button{min-height:34px;padding:0 12px;border-radius:var(--rch);font-weight:600;font-size:13px;color:var(--tx2)}
+.seg button[aria-pressed="true"]{background:var(--sel);color:var(--onsel)}
+.theme{min-height:40px;border:var(--bw) solid var(--bd);border-radius:var(--rch);padding:0 14px;font-weight:600;font-size:13px;background:var(--s1)}
+
+/* panel */
+.pv{width:380px;flex:none;border:var(--bw) solid var(--bd);border-radius:var(--rp);background:var(--s1);box-shadow:var(--sh);display:flex;flex-direction:column;overflow:hidden;transition:border-radius .25s,box-shadow .25s}
+.top{display:flex;align-items:center;gap:8px;padding:14px 16px 6px}
+.dir{font:var(--dw) 22px var(--fd);font-stretch:var(--ds);letter-spacing:-.02em}
+.dir i{font-style:normal;color:var(--gain)}
+.chip{font:600 12px var(--fm);padding:4px 9px;border-radius:var(--rch);background:var(--s2)}
+.more{margin-left:auto;width:40px;height:40px;border-radius:var(--rch);display:grid;place-items:center;font-size:20px;color:var(--tx2)}
+.more:hover{background:var(--s2)}
+
+/* the picture */
+.pic{position:relative;padding:4px 8px 0}
+svg{display:block;width:100%;height:auto;touch-action:none;user-select:none}
+.lbl{font:600 12px var(--fm);fill:var(--tx2)}
+.lblb{font:700 13px var(--fm);fill:var(--tx)}
+.amt{font:800 17px var(--fd);font-stretch:var(--ds)}
+.amt.g{fill:var(--gain)} .amt.l{fill:var(--loss)}
+.band{fill:var(--ind);opacity:.12}
+.bandl{font:600 11.5px var(--fm);fill:var(--ind)}
+.grab{cursor:ns-resize}
+.grab:focus{outline:none}
+.grab:focus-visible .knob{stroke:var(--ind);stroke-width:3}
+
+/* ratio + signals + costs flow straight on, no headings */
+.flow{display:flex;flex-direction:column;gap:14px;padding:6px 16px 16px}
+.ratio{display:flex;flex-direction:column;gap:6px}
+.rbar{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px}
+.rbar i{display:block;height:100%;transition:flex-grow .2s}
+.rbar .w{background:var(--gain)} .rbar .ls{background:var(--loss)}
+.rtxt{display:flex;justify-content:space-between;font-size:13px;color:var(--tx2)}
+.rtxt b{color:var(--tx);font-weight:800}
+.sig{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dot{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:700 12px var(--fm);border:2px solid transparent;position:relative}
+.dot.g{background:var(--gainf);color:var(--gain)}
+.dot.a{background:color-mix(in srgb,var(--warnf) 25%,transparent);color:var(--warn)}
+.dot.r{background:var(--lossf);color:var(--loss)}
+.dot[aria-pressed="true"]{border-color:var(--ink)}
+.dot svg{width:16px;height:16px}
+.sigsum{margin-left:auto;text-align:right;font-size:12px;color:var(--tx2);line-height:1.2}
+.sigsum b{display:block;font-size:15px;color:var(--tx);font-weight:800}
+.say{min-height:40px;display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;color:var(--tx2);padding:9px 12px;border-radius:var(--rc);background:var(--s2)}
+.say b{color:var(--tx)}
+.cost{display:flex;flex-direction:column;gap:5px}
+.cbar{position:relative;height:8px;border-radius:4px;background:var(--gainf);overflow:hidden}
+.cbar i{position:absolute;inset:0 auto 0 0;background:var(--tx2)}
+.ctxt{display:flex;justify-content:space-between;font-size:12px;color:var(--tx2)}
+.clock{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--tx2)}
+.tl{flex:1;height:22px;position:relative}
+.tl::before{content:"";position:absolute;left:0;right:0;top:10px;height:2px;background:var(--line2)}
+.tl i{position:absolute;top:6px;width:2px;height:10px;background:var(--tx3)}
+.tl b{position:absolute;top:4px;width:14px;height:14px;border-radius:50%;background:var(--ink);transform:translateX(-50%)}
+.tl s{position:absolute;right:0;top:4px;width:14px;height:14px;border-radius:3px;background:var(--brand);text-decoration:none}
+
+/* footer */
+.foot{border-top:var(--bw) solid var(--bd);padding:12px 16px 16px;display:flex;flex-direction:column;gap:10px;background:var(--s1)}
+.size{display:flex;align-items:center;gap:12px}
+.size .v{font:800 20px var(--fd);font-stretch:var(--ds);min-width:70px}
+.size .v small{display:block;font:500 12px var(--fb);color:var(--tx2)}
+input[type=range]{flex:1;appearance:none;height:28px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ink) var(--p),var(--s2) var(--p))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:24px;height:24px;margin-top:-9px;border-radius:50%;background:var(--s1);border:2px solid var(--ink)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--s2)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--ink)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--s1);border:2px solid var(--ink)}
+.cta:disabled{background:var(--s3);color:var(--tx2);box-shadow:none;cursor:not-allowed}
+.cta{min-height:52px;border-radius:var(--rcta);background:var(--sel);color:var(--onsel);font:var(--dw) 16px var(--fd);font-stretch:var(--ds);box-shadow:var(--ctash);transition:transform .12s,box-shadow .12s}
+.cta:active{transform:translate(2px,2px);box-shadow:var(--ctash-on)}
+.tip{font-size:12px;color:var(--tx3);text-align:center;margin:0}
+
+
+/* ---- preview dock ---- */
+.dock{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;display:flex;gap:8px;align-items:center;padding:6px;border-radius:999px;background:color-mix(in srgb,var(--s1) 88%,transparent);backdrop-filter:blur(10px);border:1px solid var(--line2);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.stage{padding-bottom:90px}
+
+/* ---- desktop Trade screen (hidden in panel view) ---- */
+.shell{display:contents}
+.appbar,.chartcard{display:none}
+:root[data-layout="desktop"] .notes{display:none}
+:root[data-layout="desktop"] .stage{display:block;padding:0}
+:root[data-layout="desktop"] .shell{display:flex;flex-direction:column;height:100vh}
+:root[data-layout="desktop"] .appbar{display:flex;align-items:center;gap:14px;padding:10px 20px;border-bottom:var(--bw) solid var(--bd);background:var(--s1)}
+:root[data-layout="desktop"] .work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding:16px 16px 84px}
+:root[data-layout="desktop"] .chartcard{display:flex;flex-direction:column;min-height:0;border:var(--bw) solid var(--bd);border-radius:var(--rp);background:var(--s1);box-shadow:var(--sh);padding:16px 18px 12px;gap:10px}
+:root[data-layout="desktop"] .pv{width:auto;min-height:0;overflow:auto}
+:root[data-layout="desktop"] .foot{position:sticky;bottom:0;margin-top:auto}
+.brand{display:flex;align-items:center;gap:8px;font:var(--dw) 18px var(--fd);font-stretch:var(--ds);letter-spacing:-.02em}
+.brand i{width:20px;height:20px;border-radius:50%;background:var(--brand);box-shadow:inset -4px -4px 0 rgba(0,0,0,.18)}
+.mkt{display:flex;align-items:baseline;gap:6px;padding:6px 12px;border-radius:var(--rch);background:var(--s2);font:600 14px var(--fm)}
+.mkt b{font:var(--dw) 15px var(--fd)}
+.mkt em{font-style:normal;color:var(--gain)}
+.mkt small{color:var(--tx3);font-size:12px}
+.nav{display:flex;gap:2px;margin-left:12px}
+.nav a{padding:8px 14px;border-radius:var(--rch);font-weight:600;color:var(--tx2);cursor:pointer}
+.nav a:hover{background:var(--s2);color:var(--tx)}
+.nav a[aria-current]{background:var(--sel);color:var(--onsel)}
+.demo{margin-left:auto;font:600 12px var(--fm);color:var(--warn);padding:5px 10px;border-radius:var(--rch);background:color-mix(in srgb,var(--warnf) 16%,transparent)}
+.bal{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
+.bal small{font-size:12px;color:var(--tx2)}
+.bal b{font:800 16px var(--fm)}
+.acct,.ic{width:40px;height:40px;border-radius:var(--rch);display:grid;place-items:center;border:var(--bw) solid var(--bd);color:var(--tx2)}
+.acct svg,.ic svg{width:20px;height:20px}
+.chead{display:flex;align-items:center;gap:10px}
+.interp{margin:0;margin-right:auto;font:500 18px/1.35 var(--fb);color:var(--tx2)}
+.interp b{color:var(--tx);font-weight:700}
+.seg.tf button{min-height:32px;padding:0 12px}
+#chart{flex:1;min-height:0;width:100%;height:100%}
+#chart text{font:500 12px var(--fm);fill:var(--tx3)}
+#chart .now{fill:var(--tx);font-weight:700}
+.tg rect{rx:10}
+.tg text{font:700 12px var(--fm)!important}
+@media (max-width:1000px){:root[data-layout="desktop"] .work{grid-template-columns:1fr;overflow:auto}:root[data-layout="desktop"] .chartcard{min-height:420px}:root[data-layout="desktop"] .nav{display:none}}
+
+/* habit loop: record of reads (reward), risk budget (healthy friction), check-back reminder (trigger) */
+.rec{display:flex;align-items:center;gap:10px;padding:2px 16px 4px;font-size:12.5px;color:var(--tx2)}
+.marks{display:flex;gap:4px}
+.mk{width:18px;height:18px;border-radius:var(--rch);display:grid;place-items:center;font:700 11px var(--fm)}
+.mk.y{background:var(--gainf);color:var(--gain)}.mk.n{background:var(--lossf);color:var(--loss)}
+.mk.p{border:1.5px dashed var(--tx3);color:var(--tx3)}
+.mk.p.on{border-color:var(--ind);color:var(--ind);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+.rec b{color:var(--tx);font-weight:700}
+.rt{white-space:nowrap}
+.streak{margin-left:auto;white-space:nowrap;flex:none;display:flex;align-items:center;gap:4px;font:600 12px var(--fm);color:var(--warn);padding:3px 9px 3px 6px;border-radius:var(--rch);background:color-mix(in srgb,var(--warnf) 16%,transparent)}
+.streak svg{width:14px;height:14px}
+.bud{display:flex;flex-direction:column;gap:5px}
+.btrack{display:flex;height:8px;border-radius:var(--rch);overflow:hidden;background:var(--s2);gap:2px}
+.btrack i{display:block;height:100%}
+.btrack .u{background:var(--tx3)}
+.btrack .t{background:repeating-linear-gradient(135deg,var(--loss) 0 4px,color-mix(in srgb,var(--loss) 55%,transparent) 4px 8px)}
+.btxt{display:flex;justify-content:space-between;font-size:12px;color:var(--tx2)}
+.btxt b{color:var(--tx)}
+.btxt.over b{color:var(--loss)}
+.remind{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--tx2);cursor:pointer;min-height:40px}
+.remind input{position:absolute;opacity:0;width:1px;height:1px}
+.sw{width:38px;height:22px;border-radius:999px;background:var(--s3);position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--s1);box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.remind input:checked+.sw{background:var(--ind)}
+.remind input:checked+.sw::after{transform:translateX(16px)}
+.remind input:focus-visible+.sw{outline:2px solid var(--ind);outline-offset:2px}
+.remind b{color:var(--tx)}
+.done{display:none;flex-direction:column;gap:8px;align-items:center;text-align:center;padding:6px 0 2px}
+.done .big{font:var(--dw) 18px var(--fd);font-stretch:var(--ds)}
+.done p{margin:0;font-size:13px;color:var(--tx2);max-width:300px}
+.live{display:flex;flex-direction:column;gap:10px}.foot.saved .live{display:none}.foot.saved .done{display:flex}
+.link{font-weight:600;font-size:13px;text-decoration:underline;text-underline-offset:3px;min-height:36px;padding:0 8px}
+@media (prefers-reduced-motion:reduce){.mk.p.on{animation:none}.cta,.sw,.sw::after,.pv{transition:none}}
+@media (max-width:760px){.stage{flex-direction:column;align-items:center}.notes{max-width:380px}.pv{width:100%;max-width:380px}}
+@media (prefers-reduced-motion:reduce){.rbar i{transition:none}}
+</style>
+
+<div class="stage">
+  <aside class="notes">
+    <h1>Your trade, as one picture</h1>
+    <p>Concept for the Trade screen's right panel. No section headings: the eye reads from top to bottom and every number sits on the thing it describes.</p>
+    <ol>
+      <li><b>Price ladder</b> replaces the metric boxes, price map, Exit stepper and target chips. Drag the green or red handle.</li>
+      <li><b>Blue band</b> is the usual 4h move. A target outside it is the coach tip, drawn instead of written.</li>
+      <li><b>Dashed dip marker</b> is the "wait for the dip" alternative. Tap it to try it.</li>
+      <li><b>Win/lose bar</b> replaces the risk/reward bar.</li>
+      <li><b>Signal dots</b> replace the Signals list and the indicator verdict. Tap one to read it.</li>
+      <li><b>Cost bar and clock</b> replace the costs and borrow rows.</li>
+      <li><b>Size slider</b> replaces the size stepper; the button names the trade.</li>
+      <li><b>Your reads</b> at the top is the reward: past calls marked right or wrong, and this one pending. The streak counts days you check a read or practise, never trades.</li>
+      <li><b>Today's risk</b> shows what this trade adds to the day's loss budget. Over it, the button won't open.</li>
+      <li><b>Remind me</b> brings you back at close time to see the result, which feeds the record.</li>
+    </ol>
+    <h2>Look</h2>
+    <p><b>Middle</b> takes tactile's soft depth, rounded slabs, pills and hairlines, and ink's warm stock, grain, Archivo headings, mono prices and offset button shadow.</p>
+  </aside>
+
+  <div class="shell">
+    <header class="appbar">
+      <span class="brand"><i></i>easy.perp</span>
+      <span class="mkt"><b>SOL</b> $57.71 <em>+2.1%</em> <small>24h</small></span>
+      <nav class="nav" aria-label="Main">
+        <a aria-current="page">Trade</a><a>Positions</a><a>Crowd</a><a>Practice</a><a>Earn</a>
+      </nav>
+      <span class="demo">Demo</span>
+      <span class="bal"><small>Trading balance</small><b>$1,240</b></span>
+      <button class="acct" type="button" aria-label="Account"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.8 17c.9-3 3.3-4.6 6.2-4.6s5.3 1.6 6.2 4.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </header>
+    <div class="work">
+      <main class="chartcard" aria-label="Chart">
+        <div class="chead">
+          <p class="interp" id="interp"></p>
+          <div class="seg tf" role="group" aria-label="Timeframe"><button type="button" aria-pressed="false">1h</button><button type="button" aria-pressed="true">4h</button><button type="button" aria-pressed="false">1d</button></div>
+          <button class="ic" type="button" aria-label="Clear the drawing"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+        </div>
+        <svg id="chart" viewBox="0 0 820 480" role="img" aria-label="SOL price over the last 8 hours, with your drawn line to 16:07"></svg>
+      </main>
+  <section class="pv" aria-label="Trade preview">
+    <div class="top">
+      <span class="dir"><i>↗</i> Long SOL</span>
+      <span class="chip">4h</span>
+      <span class="chip">5×</span>
+      <button class="more" type="button" aria-label="More: post to Crowd, settings">⋯</button>
+    </div>
+    <div class="rec">
+      <span class="marks" aria-label="Your last reads: right, right, wrong, right, and this one pending">
+        <span class="mk y">✓</span><span class="mk y">✓</span><span class="mk n">✕</span><span class="mk y">✓</span><span class="mk p" id="mkp">?</span>
+      </span>
+      <span class="rt"><b>3 of 4</b> right this week</span>
+      <span class="streak" title="Days in a row you checked a read or practised. Trading more doesn't add to it.">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8.6 1.2c.3 2.1-.9 3.2-2 4.4C5.4 6.9 4 8.3 4 10.4 4 12.9 5.8 15 8 15s4-1.9 4-4.4c0-1.7-.9-2.9-1.6-3.6.1 1.1-.4 1.9-1.1 2.2.4-2.4-.1-5.3-.7-8z"/></svg>4 days</span>
+    </div>
+
+    <div class="pic">
+      <svg id="pic" viewBox="0 0 364 330" role="img" aria-labelledby="picdesc">
+        <desc id="picdesc">Price ladder: target, entry, exit and forced-close prices with what each one wins or loses.</desc>
+        <g id="g"></g>
+      </svg>
+    </div>
+
+    <div class="flow">
+      <div class="ratio">
+        <div class="rbar" aria-hidden="true"><i class="w" id="rw"></i><i class="ls" id="rl"></i></div>
+        <div class="rtxt"><span id="rtxt"></span><span>win : lose</span></div>
+      </div>
+
+      <div class="sig" role="group" aria-label="Signals" id="sig"></div>
+      <div class="say" id="say" aria-live="polite"></div>
+
+      <div class="cost">
+        <div class="cbar" aria-hidden="true"><i id="cfill"></i></div>
+        <div class="ctxt"><span id="ctxt"></span><span>of the win</span></div>
+      </div>
+
+      <div class="clock">
+        <span>Now</span>
+        <div class="tl" aria-hidden="true"><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i><b style="left:0"></b><s></s></div>
+        <span>16:07</span>
+      </div>
+    </div>
+
+    <div class="foot" id="foot">
+      <div class="live">
+      <div class="size">
+        <div class="v" id="sizev"></div>
+        <input type="range" id="size" min="50" max="1000" step="1" value="273" aria-label="Amount you put in">
+      </div>
+      <div class="bud">
+        <div class="btrack" aria-hidden="true"><i class="u" id="bu"></i><i class="t" id="bt"></i></div>
+        <div class="btxt" id="btxt"></div>
+      </div>
+      <button class="cta" type="button" id="cta"></button>
+      <label class="remind"><input type="checkbox" id="rem" checked><span class="sw"></span><span>Remind me at <b>16:07</b> to see if my read was right</span></label>
+      </div>
+      <div class="done" role="status">
+        <span class="big">Read saved</span>
+        <p id="donep"></p>
+        <button type="button" class="link" id="undo">Undo</button>
+      </div>
+    </div>
+  </section>
+    </div>
+  </div>
+</div>
+<div class="dock" role="toolbar" aria-label="Preview controls">
+  <div class="seg" id="layouts" role="group" aria-label="View">
+    <button type="button" data-l="panel" aria-pressed="true">Panel</button>
+    <button type="button" data-l="desktop" aria-pressed="false">Desktop</button>
+  </div>
+  <div class="seg" id="styles" role="group" aria-label="Look">
+    <button type="button" data-s="tactile" aria-pressed="false">Tactile</button>
+    <button type="button" data-s="mid" aria-pressed="true">Middle</button>
+    <button type="button" data-s="ink" aria-pressed="false">Ink</button>
+  </div>
+  <button class="theme" id="theme" type="button">Light mode</button>
+</div>
+
+
+<script>
+const NOW = 57.71, LEV = 5, USUAL = 0.044, DIP = 56.7, FEE = 0.0012, BORROW_H = 0.000015, H = 4;
+const USED = 60, BUDGET = 200;
+const st = { target: 62.15, exit: 55.67, coll: 273, dip: false, sig: 0 };
+const W = 364, HT = 330, PX = 64, PY0 = 22, PY1 = 286;
+const lo = 53.6, hi = 63.6; // visible price window; the forced close sits below it, pinned
+const y = (p) => PY0 + ((hi - p) / (hi - lo)) * (PY1 - PY0);
+const p = (yy) => hi - ((yy - PY0) / (PY1 - PY0)) * (hi - lo);
+const usd = (v, d = 0) => `$${Math.abs(v).toFixed(d)}`;
+const entry = () => (st.dip ? DIP : NOW);
+
+function calc() {
+  const E = entry(), S = st.coll * LEV;
+  const costs = S * FEE + S * BORROW_H * H;
+  const win = S * (st.target - E) / E - costs;
+  const lose = S * (E - st.exit) / E + costs;
+  const forced = E * (1 - (1 / LEV) * 0.99);
+  const stretch = (st.target - E) / E / USUAL;
+  return { E, S, costs, win, lose, forced, stretch };
+}
+
+const SIGS = [
+  { k: "g", t: "4h", name: "Trend", say: "<b>Trend agrees.</b> The 4h trend is up, the same way as your line." },
+  { k: "a", t: "RSI", name: "RSI", say: "<b>RSI is mixed.</b> RSI 51 sits mid-range: no edge either way in a sideways market." },
+  { k: "g", t: "Vol", name: "Volume", say: "<b>Volume agrees.</b> Buying volume rose over the last few candles." },
+  { k: "r", t: "↕", name: "Usual move", say: "" },
+  { k: "g", t: "62%", name: "Crowd", say: "<b>The crowd leans your way.</b> 62% of recent ideas on SOL are long." },
+  { k: "g", t: "$", name: "Borrow", say: "<b>Borrow is cheap.</b> Holding for 4h costs a few cents." },
+];
+
+function draw() {
+  const c = calc(), E = c.E;
+  let s = "";
+  // usual 4h move band around the entry
+  const b1 = y(E * (1 + USUAL)), b0 = y(E * (1 - USUAL));
+  s += `<rect class="band" x="${PX}" y="${b1}" width="${W - PX - 6}" height="${b0 - b1}" rx="6"/>`;
+  // band label: at the band's top, or its bottom if a row sits there; dropped if both are taken
+  const busy = (ly) => [st.target, st.exit, E, st.dip ? null : DIP].some((p) => p != null && Math.abs(y(p) - ly) < 22);
+  const bl = [b1 + 14, b0 - 6].find((ly) => !busy(ly));
+  if (bl != null) s += `<text class="bandl" x="${W - 12}" y="${bl}" text-anchor="end">usual 4h move ±${(USUAL * 100).toFixed(1)}%</text>`;
+  // spine
+  s += `<line x1="${PX}" x2="${PX}" y1="${PY0 - 8}" y2="${PY1 + 18}" stroke="var(--line2)" stroke-width="2"/>`;
+  // win and lose zones along the spine
+  s += `<rect x="${PX - 5}" y="${y(st.target)}" width="10" height="${y(E) - y(st.target)}" rx="3" fill="var(--gain)" opacity=".85"/>`;
+  s += `<rect x="${PX - 5}" y="${y(E)}" width="10" height="${y(st.exit) - y(E)}" rx="3" fill="var(--loss)" opacity=".85"/>`;
+  // dip alternative (ghost)
+  if (!st.dip) {
+    s += `<g class="grab" id="dipg" tabindex="0" role="button" aria-label="Try entering on the dip at ${DIP}">
+      <line x1="${PX}" x2="${W - 8}" y1="${y(DIP)}" y2="${y(DIP)}" stroke="var(--ind)" stroke-dasharray="4 4"/>
+      <rect x="${PX - 10}" y="${y(DIP) - 13}" width="${W - PX + 4}" height="26" fill="transparent"/>
+      <circle cx="${PX}" cy="${y(DIP)}" r="6" fill="var(--s1)" stroke="var(--ind)" stroke-width="2"/>
+      <text class="bandl" x="${W - 12}" y="${y(DIP) - 5}" text-anchor="end">wait for ${DIP.toFixed(2)}? → tap</text></g>`;
+  }
+  // rows: price on the left, label + money on the right
+  const row = (price, lbl, amt, cls, id, knob) => {
+    const yy = y(price);
+    let g = `<g ${id ? `id="${id}" class="grab" tabindex="0" role="slider" aria-label="${lbl}" aria-valuenow="${price.toFixed(2)}"` : ""}>`;
+    if (id) g += `<rect x="0" y="${yy - 18}" width="${W}" height="36" fill="transparent"/>`;
+    g += `<line x1="${PX}" x2="${W - 8}" y1="${yy}" y2="${yy}" stroke="${knob}" stroke-width="${id ? 2 : 1.5}" ${id ? "" : 'stroke-dasharray="2 3"'}/>`;
+    g += `<text class="lblb" x="${PX - 12}" y="${yy + 4.5}" text-anchor="end">${price.toFixed(2)}</text>`;
+    g += `<circle class="knob" cx="${PX}" cy="${yy}" r="${id ? 9 : 7}" fill="${id ? knob : "var(--s1)"}" stroke="${id ? "var(--s1)" : "var(--ink)"}" stroke-width="2.5"/>`;
+    g += `<text class="lbl" x="${PX + 18}" y="${yy - 7}">${lbl}</text>`;
+    if (amt) g += `<text class="amt ${cls}" x="${W - 12}" y="${yy - 7}" text-anchor="end">${amt}</text>`;
+    return g + "</g>";
+  };
+  s += row(st.target, `Target · +${((st.target - E) / E * 100).toFixed(1)}%`, `+${usd(c.win)}`, "g", "tg", "var(--gain)");
+  s += row(E, st.dip ? "Entry on the dip" : "Entry · now", "", "", null, "var(--ink)");
+  s += row(st.exit, `Exit · −${((E - st.exit) / E * 100).toFixed(1)}%`, `−${usd(c.lose)}`, "l", "ex", "var(--loss)");
+  // stretch warning on the target
+  if (c.stretch > 1.2) {
+    const yy = y(st.target);
+    s += `<g><rect x="${PX + 18}" y="${yy + 6}" width="${138}" height="20" rx="10" fill="var(--warnf)" opacity=".25"/>
+      <text class="lbl" x="${PX + 28}" y="${yy + 20}" style="fill:var(--warn)">needs ${c.stretch.toFixed(1)}× usual move</text></g>`;
+  }
+  // forced close pinned below the window
+  s += `<g><line x1="${PX}" x2="${W - 8}" y1="${PY1 + 26}" y2="${PY1 + 26}" stroke="var(--line2)" stroke-dasharray="2 4"/>
+    <text class="lbl" x="${PX - 12}" y="${PY1 + 30}" text-anchor="end">${c.forced.toFixed(2)}</text>
+    <text class="lbl" x="${PX + 18}" y="${PY1 + 21}">↓ forced close, far away</text>
+    <text class="lbl" x="${W - 12}" y="${PY1 + 21}" text-anchor="end">−${usd(st.coll)}</text></g>`;
+  document.getElementById("g").innerHTML = s;
+
+  // win : lose bar
+  const tot = Math.max(1, c.win + c.lose);
+  document.getElementById("rw").style.flexGrow = Math.max(0.02, c.win / tot);
+  document.getElementById("rl").style.flexGrow = c.lose / tot;
+  document.getElementById("rtxt").innerHTML = `<b>${(c.win / c.lose).toFixed(1)}×</b> more to win than to lose`;
+  // costs
+  document.getElementById("cfill").style.width = `${Math.min(100, (c.costs / Math.max(c.win, 0.01)) * 100)}%`;
+  document.getElementById("ctxt").textContent = `Costs ≈ $${c.costs.toFixed(2)}, ${Math.round((c.costs / Math.max(c.win, 0.01)) * 100)}%`;
+  // size + button
+  const r = document.getElementById("size");
+  r.style.setProperty("--p", `${((st.coll - r.min) / (r.max - r.min)) * 100}%`);
+  document.getElementById("sizev").innerHTML = `${usd(st.coll)}<small>lose ${usd(c.lose)} at exit</small>`;
+  const over = USED + c.lose > BUDGET;
+  document.getElementById("bu").style.width = `${(USED / BUDGET) * 100}%`;
+  document.getElementById("bt").style.width = `${Math.min(100 - (USED / BUDGET) * 100, (c.lose / BUDGET) * 100)}%`;
+  const bt = document.getElementById("btxt");
+  bt.className = `btxt${over ? " over" : ""}`;
+  bt.innerHTML = over
+    ? `<span><b>Over today's risk budget</b> by ${usd(USED + c.lose - BUDGET)}</span><span>${usd(BUDGET)} a day</span>`
+    : `<span>Today's risk <b>${usd(USED)} + ${usd(c.lose)}</b></span><span>of ${usd(BUDGET)}</span>`;
+  const cta = document.getElementById("cta");
+  cta.textContent = over ? `Lower the size to fit today's budget` : `Open demo long · ${usd(st.coll)}`;
+  cta.disabled = over;
+  // signals
+  SIGS[3].k = c.stretch > 1.2 ? "r" : "g";
+  SIGS[3].say = c.stretch > 1.2
+    ? `<b>Target is a stretch.</b> It needs ${c.stretch.toFixed(1)}× the usual 4h move. Drag it into the blue band, or allow more time.`
+    : "<b>Target is realistic.</b> It sits inside the usual 4h move.";
+  const agree = SIGS.filter((x) => x.k === "g").length;
+  document.getElementById("sig").innerHTML =
+    SIGS.map((x, i) => `<button type="button" class="dot ${x.k}" aria-pressed="${i === st.sig}" aria-label="${x.name}" data-i="${i}">${x.t}</button>`).join("") +
+    `<span class="sigsum"><b>${agree} of ${SIGS.length}</b>agree with you</span>`;
+  document.getElementById("say").innerHTML = SIGS[st.sig].say;
+  drawChart(c);
+  bind();
+}
+
+
+// ---- chart for the desktop view: same prices as the ladder, so dragging a handle moves its line ----
+const CW = 820, CT = 16, CB = 440, AX = 760, HPX = 52, NX = 8 * HPX + 20, EX = NX + 4 * HPX;
+const cy = (pr) => CT + ((hi - pr) / (hi - lo)) * (CB - CT);
+const HIST = (() => {
+  let v = NOW, seed = 7; const out = [v];
+  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  for (let i = 1; i < 96; i++) { v -= (rnd() - 0.47) * 0.34; v = Math.min(59.6, Math.max(55.4, v)); out.push(v); }
+  return out.reverse();
+})();
+function drawChart(c) {
+  const svg = document.getElementById("chart");
+  if (!svg) return;
+  const E = c.E, x = (i) => 20 + (i / (HIST.length - 1)) * (NX - 20);
+  let s = "";
+  for (let pr = 54; pr <= 63; pr++) s += `<line x1="12" x2="${AX}" y1="${cy(pr)}" y2="${cy(pr)}" stroke="var(--line3)"/><text x="${AX + 10}" y="${cy(pr) + 4}">${pr}.00</text>`;
+  s += `<rect x="${NX}" y="${CT}" width="${AX - NX}" height="${CB - CT}" fill="var(--line3)" opacity=".7"/>`;
+  // usual 4h move as a cone from Now
+  s += `<path d="M${NX},${cy(E)} L${EX},${cy(E * (1 + USUAL))} L${EX},${cy(E * (1 - USUAL))} Z" fill="var(--ind)" opacity=".12"/>`;
+  s += `<text x="${EX - 6}" y="${cy(E * (1 + USUAL)) - 6}" text-anchor="end" style="fill:var(--ind)">usual 4h move</text>`;
+  // history
+  const pts = HIST.map((v, i) => `${x(i).toFixed(1)},${cy(v).toFixed(1)}`).join(" L");
+  s += `<path d="M${pts} L${NX},${CB} L20,${CB} Z" fill="var(--tx)" opacity=".05"/><path d="M${pts}" fill="none" stroke="var(--tx2)" stroke-width="1.8" stroke-linejoin="round"/>`;
+  // levels
+  const lvl = (pr, col, dash, w) => `<line x1="${NX}" x2="${AX}" y1="${cy(pr)}" y2="${cy(pr)}" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ""}/>`;
+  s += lvl(st.target, "var(--gain)", "6 5", 1.5) + lvl(st.exit, "var(--loss)", "6 5", 1.5) + lvl(E, "var(--tx3)", "", 1);
+  // Now line
+  s += `<line x1="${NX}" x2="${NX}" y1="${CT}" y2="${CB}" stroke="var(--tx2)" stroke-dasharray="3 4"/>`;
+  // drawn line: through the dip if chosen
+  const sy = cy(NOW), ty = cy(st.target);
+  s += st.dip
+    ? `<path d="M${NX},${sy} Q${NX + 40},${cy(DIP) + 14} ${NX + 60},${cy(DIP)} S${EX - 60},${ty + 10} ${EX},${ty}" fill="none" stroke="var(--tx)" stroke-width="3" stroke-linecap="round"/><circle cx="${NX + 60}" cy="${cy(DIP)}" r="5" fill="var(--s1)" stroke="var(--ind)" stroke-width="2"/>`
+    : `<path d="M${NX},${sy} C${NX + 90},${sy} ${EX - 90},${ty} ${EX},${ty}" fill="none" stroke="var(--tx)" stroke-width="3" stroke-linecap="round"/>`;
+  s += `<circle cx="${NX}" cy="${sy}" r="6" fill="var(--tx)"/><circle cx="${EX}" cy="${ty}" r="8" fill="var(--s1)" stroke="var(--tx)" stroke-width="3"/>`;
+  // price tags on the axis
+  const tag = (pr, txt, bg, fg) => `<g class="tg"><rect x="${AX + 2}" y="${cy(pr) - 11}" width="${txt.length * 7.4 + 14}" height="22" fill="${bg}"/><text x="${AX + 9}" y="${cy(pr) + 4}" style="fill:${fg}">${txt}</text></g>`;
+  s += tag(E, E.toFixed(2), "var(--sel)", "var(--onsel)") + tag(st.target, st.target.toFixed(2), "var(--gainf)", "var(--gain)") + tag(st.exit, st.exit.toFixed(2), "var(--lossf)", "var(--loss)");
+  // money right on the lines
+  s += `<text x="${AX - 8}" y="${cy(st.target) - 8}" text-anchor="end" style="fill:var(--gain);font-weight:700">Target +${usd(c.win)}</text>`;
+  s += `<text x="${AX - 8}" y="${cy(st.exit) + 18}" text-anchor="end" style="fill:var(--loss);font-weight:700">Exit −${usd(c.lose)}</text>`;
+  // time axis
+  for (const [tx, t] of [[20, "04:07"], [20 + 4 * HPX, "08:07"], [EX, "16:07"]]) s += `<text x="${tx}" y="${CB + 22}" text-anchor="middle">${t}</text>`;
+  s += `<text class="now" x="${NX}" y="${CB + 22}" text-anchor="middle">Now</text>`;
+  s += `<text x="${AX - 8}" y="${CB - 8}" text-anchor="end">forced close ${c.forced.toFixed(2)} ↓</text>`;
+  svg.innerHTML = s;
+  document.getElementById("interp").innerHTML = st.dip
+    ? `You think SOL <b>dips to $${DIP.toFixed(2)}</b>, then <b>rises to $${st.target.toFixed(2)}</b> by <b>16:07</b>`
+    : `You think SOL <b>rises to $${st.target.toFixed(2)}</b> by <b>16:07</b>`;
+}
+
+function bind() {
+  for (const [id, key] of [["tg", "target"], ["ex", "exit"]]) {
+    const el = document.getElementById(id);
+    const svg = document.getElementById("pic");
+    el.onpointerdown = (e) => {
+      el.setPointerCapture(e.pointerId);
+      const move = (ev) => {
+        const pt = svg.createSVGPoint();
+        pt.x = ev.clientX; pt.y = ev.clientY;
+        const v = p(pt.matrixTransform(svg.getScreenCTM().inverse()).y);
+        const E = entry();
+        st[key] = key === "target" ? Math.min(hi - 0.2, Math.max(E + 0.3, v)) : Math.max(lo + 0.2, Math.min(E - 0.3, v));
+        draw();
+        document.getElementById(id)?.focus({ preventScroll: true });
+      };
+      const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); };
+      addEventListener("pointermove", move); addEventListener("pointerup", up);
+    };
+    el.onkeydown = (e) => {
+      const d = e.key === "ArrowUp" ? 0.1 : e.key === "ArrowDown" ? -0.1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      const E = entry();
+      st[key] = key === "target" ? Math.max(E + 0.3, Math.min(hi - 0.2, st[key] + d)) : Math.min(E - 0.3, Math.max(lo + 0.2, st[key] + d));
+      draw();
+      document.getElementById(id).focus();
+    };
+  }
+  const dip = document.getElementById("dipg");
+  if (dip) {
+    const go = () => { st.dip = true; st.exit = Math.min(st.exit, DIP - 1.2); draw(); };
+    dip.onclick = go;
+    dip.onkeydown = (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), go());
+  }
+  for (const b of document.querySelectorAll(".dot")) b.onclick = () => { st.sig = +b.dataset.i; draw(); };
+}
+
+document.getElementById("size").oninput = (e) => { st.coll = +e.target.value; draw(); };
+document.getElementById("theme").onclick = (e) => {
+  const d = document.documentElement, dark = d.dataset.theme === "dark";
+  d.dataset.theme = dark ? "light" : "dark";
+  e.target.textContent = dark ? "Dark mode" : "Light mode";
+};
+const foot = document.getElementById("foot"), mkp = document.getElementById("mkp");
+document.getElementById("cta").onclick = () => {
+  const rem = document.getElementById("rem").checked;
+  document.getElementById("donep").textContent = rem
+    ? "It's the pending mark at the top. We'll remind you at 16:07 to check it, win or lose."
+    : "It's the pending mark at the top. Check back after 16:07 to see if you were right.";
+  foot.classList.add("saved"); mkp.classList.add("on");
+};
+document.getElementById("undo").onclick = () => { foot.classList.remove("saved"); mkp.classList.remove("on"); document.getElementById("cta").focus(); };
+for (const b of document.querySelectorAll("#styles button")) b.onclick = () => {
+  document.documentElement.dataset.style = b.dataset.s;
+  for (const o of document.querySelectorAll("#styles button")) o.setAttribute("aria-pressed", o === b);
+};
+for (const b of document.querySelectorAll("#layouts button")) b.onclick = () => {
+  document.documentElement.dataset.layout = b.dataset.l;
+  for (const o of document.querySelectorAll("#layouts button")) o.setAttribute("aria-pressed", o === b);
+};
+if (location.hash === "#desktop") document.querySelector('[data-l="desktop"]').click();
+st.sig = 3;
+draw();
+</script>
+</html>

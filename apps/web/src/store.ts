@@ -132,6 +132,17 @@ export interface Prac {
   best: number;
   played: number;
   result: { o: PracticeOutcome; dirRight: boolean; targetHit: boolean } | null;
+  /** Past calls, newest first (kept between visits). */
+  hist: PracCall[];
+}
+
+export interface PracCall {
+  id: string;
+  sym: string;
+  title: string;
+  net: number;
+  dirRight: boolean;
+  at: number;
 }
 
 export interface Toast {
@@ -223,7 +234,17 @@ const initialPrac = (): Prac => ({
   best: 0,
   played: 0,
   result: null,
+  hist: loadHist(),
 });
+
+function loadHist(): PracCall[] {
+  try {
+    const v = JSON.parse(store.get("pracHist") ?? "[]");
+    return Array.isArray(v) ? v.slice(0, 20) : [];
+  } catch {
+    return [];
+  }
+}
 
 export const useApp = create<State>(() => ({
   mode: store.get("mode") === "light" ? "light" : "dark",
@@ -347,7 +368,9 @@ const snap = (s: State): Undo => ({
 const FRESH = { entryMode: "now" as EntryMode, exitMode: "tight" as ExitMode, stopPrice: null, targets: [] as number[] };
 export const actions = {
   setTab(tab: Tab) {
-    set({ tab, menu: null, sheetOpen: false });
+    // The product follows the section: Earn is the vault, Account keeps whichever was in use.
+    const product: Product = tab === "earn" ? "earn" : tab === "account" ? get().product : "trade";
+    set({ tab, product, menu: null, sheetOpen: false });
   },
   /** Trade ⇄ Earn switch. Account is shared; other tabs belong to one product. */
   setProduct(product: Product) {
@@ -524,8 +547,17 @@ export const actions = {
       .filter((x) => x >= VENUE.minCollateral && x <= max)
       .sort((a, b) => a - b);
     const next = d > 0 ? steps.find((x) => x > cur + 0.5) : [...steps].reverse().find((x) => x < cur - 0.5);
-    if (next == null) return toast(d > 0 ? `That's your whole balance (${money(bal(s), 0)}).` : `${money(VENUE.minCollateral, 0)} is the smallest trade.`);
+    if (next == null)
+      return toast(
+        d > 0 ? `That's your whole balance (${money(bal(s), 0)}).` : `${money(VENUE.minCollateral, 0)} is the smallest trade.`,
+      );
     set({ size: next });
+  },
+  /** Collateral picked on the size slider (USD), kept within the venue minimum and the balance. */
+  setSize(v: number) {
+    const s = get();
+    const max = Math.max(VENUE.minCollateral, Math.floor(bal(s)));
+    set({ size: clamp(Math.round(v), VENUE.minCollateral, max) });
   },
   set(p: Partial<State>) {
     set(p);
@@ -863,7 +895,10 @@ export const practice = {
       const dirRight = c.g * (end.p - s.price) > 0;
       const targetHit = s.actual.some((q) => c.g * (q.p - c.target) >= 0);
       const streak = o.net > 0 ? pr.streak + 1 : 0;
+      const hist = [{ id: s.id, sym: s.sym, title: s.title, net: o.net, dirRight, at: Date.now() }, ...pr.hist].slice(0, 20);
+      store.set("pracHist", JSON.stringify(hist));
       setPrac({
+        hist,
         phase: "done",
         reveal: 6,
         played: pr.played + 1,

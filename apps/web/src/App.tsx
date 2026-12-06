@@ -13,58 +13,19 @@ import { Practice } from "./screens/Practice";
 import { Trade } from "./screens/Trade";
 import { account, actions, type Product, type Tab, useApp } from "./store";
 
-const NAVS: Record<Product, [Tab, string, IconName][]> = {
-  trade: [
-    ["trade", "Trade", "trade"],
-    ["positions", "Positions", "pos"],
-    ["crowd", "Crowd", "crowd"],
-    ["practice", "Practice", "prac"],
-    ["account", "Account", "acct"],
-  ],
-  earn: [
-    ["earn", "Earn", "coins"],
-    ["account", "Account", "acct"],
-  ],
-};
+/** One set of sections for both products; Account sits behind the person icon in the top bar. */
+const NAV: [Tab, string, IconName][] = [
+  ["trade", "Trade", "trade"],
+  ["positions", "Positions", "pos"],
+  ["crowd", "Crowd", "crowd"],
+  ["practice", "Practice", "prac"],
+  ["earn", "Earn", "coins"],
+];
 
 /** Badge count on a nav item: open positions. */
 function useCounts() {
   const open = useApp((s) => s.positions.length);
   return (k: Tab) => (k === "positions" ? open : 0);
-}
-
-function ModeSwitch() {
-  const product = useApp((s) => s.product);
-  // Animate the knob only for switches the user makes, not when the saved product loads.
-  const [anim, setAnim] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setAnim(true), 300);
-    return () => clearTimeout(id);
-  }, []);
-  return (
-    <div className={`mode ${anim ? "anim" : ""}`} data-v={product} role="group" aria-label="Product">
-      <span className="knob" aria-hidden="true" />
-      <button
-        type="button"
-        className={product === "trade" ? "on" : ""}
-        aria-pressed={product === "trade"}
-        onClick={() => actions.setProduct("trade")}
-      >
-        <Icon n="candles" />
-        Trade
-      </button>
-      <button
-        type="button"
-        className={product === "earn" ? "on" : ""}
-        aria-pressed={product === "earn"}
-        onClick={() => actions.setProduct("earn")}
-        data-tip="Stake USDC in the funding vault. It earns from easy.perp's trading fees and pays back traders' first-day borrow fees."
-      >
-        <Icon n="coins" />
-        Earn
-      </button>
-    </div>
-  );
 }
 
 /** Phone layout when the app itself is narrower than 720px (also inside the phone preview frame). */
@@ -82,14 +43,12 @@ function useIsPhone(ref: React.RefObject<HTMLDivElement | null>) {
 function TopBar() {
   const s = useApp();
   const count = useCounts();
-  const NAV = NAVS[s.product];
   return (
     <header className="top">
       <div className="brand">
         <i aria-hidden="true" />
         easy.perp
       </div>
-      <ModeSwitch />
       <nav className="navtabs" aria-label="Sections">
         {NAV.map(([k, n]) => (
           <button
@@ -147,21 +106,33 @@ function TopBar() {
         )}
         <button
           type="button"
+          className={`ibtn acctbtn ${s.tab === "account" ? "on" : ""}`}
+          onClick={() => actions.setTab("account")}
+          aria-label="Account"
+          aria-current={s.tab === "account" ? "page" : undefined}
+          data-tip="Account: wallet, balances and settings"
+        >
+          <Icon n="acct" />
+        </button>
+        <button
+          type="button"
           className="ibtn"
           onClick={actions.toggleMode}
           aria-label={`Switch to ${s.mode === "dark" ? "light" : "dark"} mode`}
         >
           <Icon n={s.mode === "dark" ? "sun" : "moon"} />
         </button>
-        <button
-          type="button"
-          className={`ibtn devbtn ${s.device === "auto" ? "auto" : ""}`}
-          onClick={actions.toggleDevice}
-          aria-label={s.device !== "auto" ? "Show desktop layout" : "Preview phone layout"}
-          data-tip={s.device !== "auto" ? "Back to full width" : "Preview the phone layout"}
-        >
-          <Icon n={s.device !== "auto" ? "desk" : "phone"} />
-        </button>
+        {import.meta.env.DEV && (
+          <button
+            type="button"
+            className={`ibtn devbtn ${s.device === "auto" ? "auto" : ""}`}
+            onClick={actions.toggleDevice}
+            aria-label={s.device !== "auto" ? "Show desktop layout" : "Preview phone layout"}
+            data-tip={s.device !== "auto" ? "Back to full width" : "Preview the phone layout"}
+          >
+            <Icon n={s.device !== "auto" ? "desk" : "phone"} />
+          </button>
+        )}
       </div>
     </header>
   );
@@ -169,11 +140,10 @@ function TopBar() {
 
 function TabBar() {
   const tab = useApp((s) => s.tab);
-  const product = useApp((s) => s.product);
   const count = useCounts();
   return (
     <nav className="tabbar" aria-label="Sections">
-      {NAVS[product].map(([k, n, ic]) => (
+      {NAV.map(([k, n, ic]) => (
         <button
           type="button"
           key={k}

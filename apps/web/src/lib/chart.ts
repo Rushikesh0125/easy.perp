@@ -39,6 +39,8 @@ export interface ChartOpts {
   room?: number;
   base?: number;
   nowLabel?: string;
+  /** Hide the "Now hh:mm" tag (small charts in a list, where every tag would read the same). */
+  noNowTag?: boolean;
   faint?: boolean;
   /** Exit and target lines can be dragged (trade chart). */
   dragLevels?: boolean;
@@ -125,7 +127,7 @@ function smoothD(P: number[][]) {
 const lineD = (P: number[][]) => (P.length ? `M${P.map((p) => `${f1(p[0]!)},${f1(p[1]!)}`).join(" L")}` : "");
 
 function tag(x: number, y: number, txt: string, cls: string, anchor: "start" | "middle" | "end" = "start") {
-  const w = txt.length * 6.4 + 14,
+  const w = txt.length * 7.2 + 14,
     h = 19;
   const rx = anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x;
   return `<g class="tag ${cls}"><rect x="${f1(rx)}" y="${f1(y - h / 2)}" width="${f1(w)}" height="${h}"/><text x="${f1(rx + 7)}" y="${f1(y + 3.8)}">${txt}</text></g>`;
@@ -257,7 +259,7 @@ export function renderChart(
         s += `<text class="c-foglbl" x="${(fx + x1) / 2}" y="${pt + 18}" text-anchor="middle">FUTURE HIDDEN</text>`;
     }
   }
-  s += `<line class="c-now" x1="${nx}" x2="${nx}" y1="${pt - 4}" y2="${yb}"/>${tag(nx, pt - 14, `${o.nowLabel || "Now"} ${clock(0, o.base)}`, "now", "middle")}`;
+  s += `<line class="c-now" x1="${nx}" x2="${nx}" y1="${pt - 4}" y2="${yb}"/>${o.noNowTag ? "" : tag(nx, pt - 14, `${o.nowLabel || "Now"} ${clock(0, o.base)}`, "now", "middle")}`;
   if (invite) {
     const sx = nx,
       sy = y(P),
@@ -359,7 +361,7 @@ export function renderChart(
     for (let i = rtags.length - 2; i >= 0; i--) if (rtags[i + 1]![0] - rtags[i]![0] < gap) rtags[i]![0] = rtags[i + 1]![0] - gap;
   }
   // Long tags (e.g. an off-chart forced close) slide left rather than run past the edge.
-  for (const [ty, tx, cl] of rtags) s += tag(Math.min(x1 + 4, W - (tx.length * 6.4 + 14) - 2), ty, tx, cl);
+  for (const [ty, tx, cl] of rtags) s += tag(Math.min(x1 + 4, W - (tx.length * 7.2 + 14) - 2), ty, tx, cl);
   if (ui.readout) {
     const rx = x(ui.readout.t),
       ry = y(ui.readout.p);
@@ -367,7 +369,7 @@ export function renderChart(
     s += `<line class="c-ro" x1="${rx}" x2="${rx}" y1="${pt}" y2="${yb}"/><line class="c-ro" x1="${pl}" x2="${x1}" y1="${ry}" y2="${ry}"/>${tag(x1 + 4, ry, px(ui.readout.p, dp), "ro")}${tag(rx, yb - 12, `${when} · ${relDur(ui.readout.t)}`, "ro", "middle")}`;
     // Label that follows the cursor: price, clock time and how far from now.
     const label = `$${px(ui.readout.p, dp)} · ${when} (${relDur(ui.readout.t)})`;
-    const lw = label.length * 6.4 + 14;
+    const lw = label.length * 7.2 + 14;
     const lx = rx + 14 + lw > x1 ? rx - 14 - lw : rx + 14;
     const ly = ry - 22 < pt + 10 ? ry + 22 : ry - 22;
     s += tag(lx, ly, label, "ro cur");

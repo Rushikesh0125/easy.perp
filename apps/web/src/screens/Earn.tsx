@@ -259,6 +259,7 @@ export function Earn() {
             <>
               <b className="mine muted">$0.00</b>
               <span className="muted sub">Sign in to stake. Demo money first, real USDC when you go live.</span>
+              {stats?.apr != null && <Estimate apr={stats.apr} days={stats.aprDays} />}
               <button type="button" className="btn pri auto" onClick={account.signIn}>
                 Sign in
               </button>
@@ -432,6 +433,41 @@ function Header({ live }: { live: boolean }) {
       >
         {live ? "Live · Solana" : "Demo · simulated"} <Ti />
       </span>
+    </div>
+  );
+}
+
+/** What an amount would earn at the recent yield: an illustration, not a promise. */
+function Estimate({ apr, days }: { apr: number; days?: number | null }) {
+  const [amt, setAmt] = useState(1000);
+  const month = (amt * apr) / 12;
+  return (
+    <div className="eest">
+      <label htmlFor="est-amt" className="lbl">
+        If you staked
+      </label>
+      <div className="eest-row">
+        <span className="eest-in">
+          $
+          <input
+            id="est-amt"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step={100}
+            value={amt}
+            onChange={(e) => setAmt(Math.max(0, Number(e.target.value) || 0))}
+          />
+        </span>
+        <span aria-hidden="true">→</span>
+        <b>
+          about ${month.toFixed(2)} <small>a month</small>
+        </b>
+      </div>
+      <p className="muted small m0">
+        At {days ? `the last ${Math.round(days)} days'` : "today's"} {(apr * 100).toFixed(1)}% a year. Yield changes with trading,
+        and the vault can lose money.
+      </p>
     </div>
   );
 }
