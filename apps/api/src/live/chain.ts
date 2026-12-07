@@ -124,6 +124,45 @@ export async function relay(env: Env, userId: string, wallet: string, b64: strin
 
 /** The close of a position, read from Jupiter's own event in the position's latest transactions (newest first).
  *  null when it can't be found (RPC pruned, unexpected layout): callers fall back to an estimate. */
+/** Accepts a wallet-signed transaction we will send LATER (a dip entry and the exit and target that follow it):
+ *  same checks as relay (our exact message, the wallet's signature, the sponsor policy), plus an optional
+ *  simulation now so a missing balance shows up while the user is still here. Nothing is signed or sent. */
+export async function checkForLater(
+  env: Env,
+  wallet: string,
+  b64: string,
+  expectHash: string | null,
+  simulate: boolean,
+): Promise<{ ok: true } | Extract<Relay, { ok: false }>> {
+  let wire: Uint8Array;
+  let tx: ReturnType<ReturnType<typeof getTransactionDecoder>["decode"]>;
+  try {
+    wire = new Uint8Array(getBase64Encoder().encode(b64));
+    tx = getTransactionDecoder().decode(wire);
+  } catch {
+    return { ok: false, status: 400, error: "transaction must be a base64 Solana transaction" };
+  }
+  if (!expectHash || (await sha256hex(new Uint8Array(tx.messageBytes))) !== expectHash)
+    return { ok: false, status: 409, error: "this transaction doesn't match the one we prepared; start again" };
+  if (!tx.signatures[wallet as Address]) return { ok: false, status: 422, error: "your wallet hasn't signed this transaction" };
+  const s = await sponsorSigner(env);
+  if (s) {
+    const verdict = checkSponsorPolicy(wire, s.address, address(wallet));
+    if (!verdict.ok) return { ok: false, status: 422, error: verdict.reason };
+  }
+  if (!simulate) return { ok: true };
+  const sim = await rpcOf(env)
+    .simulateTransaction(getBase64EncodedWireTransaction(tx), { encoding: "base64", sigVerify: false })
+    .send();
+  if (!sim.value.err) return { ok: true };
+  return {
+    ok: false,
+    status: 422,
+    error: "this order would fail on the network right now (check your USDC balance)",
+    logs: sim.value.logs?.slice(-8),
+  };
+}
+
 export async function closeEvent(env: Env, position: string): Promise<(CloseEvent & { sig: string }) | null> {
   const rpc = rpcOf(env);
   const sigs = await rpc.getSignaturesForAddress(address(position), { limit: 6, commitment: "confirmed" }).send();

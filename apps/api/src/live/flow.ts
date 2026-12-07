@@ -100,3 +100,31 @@ export async function stepPosition(p: PositionRow, chain: ChainView, nowSec: num
   const needs = p.timed_exit_at && nowSec >= p.timed_exit_at && p.state === "open" ? "close" : p.needs;
   return { closed: null, needs, recheckMs: p.state === "exit" ? RECHECK.fast : RECHECK.position };
 }
+
+/* ---------------- dip entries ---------------- */
+
+export const DIP = {
+  /** How often a waiting dip entry checks the price. */
+  pollMs: 5000,
+  /** After a send that didn't go through, wait this long and try again, at most maxAttempts times. */
+  retryMs: 10_000,
+  maxAttempts: 3,
+};
+
+export interface DipRow {
+  dir: "up" | "down";
+  trigger: number;
+  expiresAt: number | null;
+  attempts: number | null;
+}
+
+export type DipStep = { kind: "wait"; recheckMs: number } | { kind: "fire" } | { kind: "expire"; error: string };
+
+/** A long enters when the price falls to the dip; a short when it rises to it. No price: keep waiting. */
+export function dipStep(o: DipRow, price: number | null, nowSec: number): DipStep {
+  if (o.expiresAt != null && nowSec >= o.expiresAt)
+    return { kind: "expire", error: "The price didn't reach your dip in time. Nothing was opened." };
+  if (price == null || !(price > 0)) return { kind: "wait", recheckMs: DIP.pollMs };
+  const hit = o.dir === "up" ? price <= o.trigger : price >= o.trigger;
+  return hit ? { kind: "fire" } : { kind: "wait", recheckMs: DIP.pollMs };
+}

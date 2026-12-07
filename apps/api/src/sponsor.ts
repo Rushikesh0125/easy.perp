@@ -34,6 +34,24 @@ const u64 = (b: ReadonlyUint8Array, o: number) => {
   return v;
 };
 
+/** System program: SOL transfers from the user (wrapping), and the user's own durable nonces (a dip entry the
+ *  wallet signs now and we send when the price gets there). Returns why it's refused, or null. */
+function systemRule(kind: number, accounts: readonly { address: Address }[], index: number, user: Address): string | null {
+  switch (kind) {
+    case 2: // Transfer
+      return accounts[0]?.address === user ? null : "SOL transfers must come from the user";
+    case 3: // CreateAccountWithSeed: the user pays the nonce account's rent
+      return accounts[0]?.address === user ? null : "new accounts must be paid for by the user";
+    case 4: // AdvanceNonceAccount: only as the first instruction, on a nonce the user controls
+      if (index !== 0) return "a nonce may only be advanced first";
+      return accounts[2]?.address === user ? null : "the nonce must belong to the user";
+    case 6: // InitializeNonceAccount
+      return null;
+    default:
+      return "this system instruction is not allowed";
+  }
+}
+
 /** Checks a wire transaction (base64-decoded bytes) against the sponsorship policy. */
 export function checkSponsorPolicy(wire: Uint8Array, sponsor: Address, user: Address): PolicyResult {
   let tx: ReturnType<ReturnType<typeof getTransactionDecoder>["decode"]>;
@@ -58,7 +76,7 @@ export function checkSponsorPolicy(wire: Uint8Array, sponsor: Address, user: Add
     return { ok: false, reason: "the signed-in wallet must sign this transaction" };
   if (signers.some((s) => s !== sponsor && s !== user)) return { ok: false, reason: "unexpected extra signer" };
   if (msg.instructions.length > POLICY.maxInstructions) return { ok: false, reason: "too many instructions" };
-  for (const ix of msg.instructions) {
+  for (const [i, ix] of msg.instructions.entries()) {
     if (!POLICY.programs.has(ix.programAddress)) return { ok: false, reason: `program not allowed: ${ix.programAddress}` };
     if ((ix.accounts ?? []).some((a) => a.address === sponsor))
       return { ok: false, reason: "the sponsor may only pay the network fee" };
@@ -68,9 +86,8 @@ export function checkSponsorPolicy(wire: Uint8Array, sponsor: Address, user: Add
       if (d[0] === 2 && u32(d, 1) > POLICY.maxCuLimit) return { ok: false, reason: "compute unit limit too high" };
     }
     if (ix.programAddress === SYSTEM) {
-      // Only SOL transfers (discriminator 2) for wrapping, and only from the user.
-      if (u32(d, 0) !== 2) return { ok: false, reason: "only SOL transfers are allowed on the system program" };
-      if (ix.accounts?.[0]?.address !== user) return { ok: false, reason: "SOL transfers must come from the user" };
+      const r = systemRule(u32(d, 0), ix.accounts ?? [], i, user);
+      if (r) return { ok: false, reason: r };
     }
   }
   return { ok: true, owner: user, signers };

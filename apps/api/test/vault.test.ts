@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aprFrom } from "../src/earn";
-import { coverageView, simErrorCode } from "../src/vault";
+import { coverageView, registerDecision, simErrorCode } from "../src/vault";
 
 describe("simErrorCode (crank simulation failures)", () => {
   it("uses the Anchor error name when the program logged one", () =>
@@ -42,5 +42,29 @@ describe("aprFrom (Earn yield estimate)", () => {
   it("ignores snapshots older than 7 days", () => {
     const r = aprFrom([{ ts: now - 30 * 86_400, price: 0.5 }, { ts: now - 2 * 86_400, price: 1 }], now, 1.001);
     expect(r?.days).toBeCloseTo(2);
+  });
+});
+
+describe("registerDecision", () => {
+  const submitted = 1_000_000;
+  it("registers on success", () => {
+    expect(registerDecision({ ok: true }, submitted + 5, submitted)).toEqual({ kind: "registered" });
+  });
+  it("retries a retryable failure while the fee receipt is still valid", () => {
+    expect(registerDecision({ ok: false, retry: true, error: "rpc down" }, submitted + 60, submitted)).toEqual({
+      kind: "retry",
+      error: "rpc down",
+    });
+  });
+  it("gives up a minute before the receipt expires, so the fee can be refunded", () => {
+    expect(registerDecision({ ok: false, retry: true, error: "rpc down" }, submitted + 15 * 60 - 60, submitted).kind).toBe(
+      "give_up",
+    );
+  });
+  it("gives up at once on a failure that won't clear", () => {
+    expect(registerDecision({ ok: false, retry: false, error: "no fee receipt" }, submitted + 5, submitted)).toEqual({
+      kind: "give_up",
+      error: "no fee receipt",
+    });
   });
 });

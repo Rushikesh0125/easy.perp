@@ -7,3 +7,4 @@ export * from "./rpc";
 export * from "./trade";
 export * from "./tx";
 export * from "./events";
+export * from "./nonce";

@@ -6,11 +6,22 @@ import { DurableObject } from "cloudflare:workers";
 import { JUPITER } from "@easyperp/core";
 import { FEE_RECEIPT_TTL_SEC } from "@easyperp/vault";
 import type { Env } from "../env";
-import { chainNowSec, crankRefund, crankRegister, crankSettle, settleDueAt, vaultEnabled } from "../vault";
-import { chainView, closeEvent, getPrices } from "./chain";
-import { type OrderRow, type PositionRow, stepOrder, stepPosition } from "./flow";
+import {
+  type CrankResult,
+  chainNowSec,
+  crankRefund,
+  crankRegister,
+  crankSettle,
+  registerDecision,
+  settleDueAt,
+  vaultEnabled,
+} from "../vault";
+import { chainView, closeEvent, getPrices, relay, tradePrices } from "./chain";
+import { DIP, dipStep, type OrderRow, type PositionRow, stepOrder, stepPosition } from "./flow";
 
 type Watch =
+  /** A dip entry waiting for its price: send the wallet-signed entry when the price gets there. */
+  | { kind: "dip"; id: string }
   | { kind: "order"; id: string }
   | { kind: "position"; id: string }
   /** Keep settling a closed position's coverage until it is paid (e.g. after a daily payout cap). */
@@ -19,6 +30,8 @@ type Watch =
   | { kind: "refund"; requestKey: string; at: number };
 
 const RETRY_MS = 5 * 60_000;
+/** How often an open position retries a coverage registration that hit an unexpected error. */
+const REGISTER_RETRY_MS = 30_000;
 
 /** Start a refund watcher for a fee receipt (its own Durable Object instance, so it never displaces another watch). */
 export async function scheduleRefund(env: Env, requestKey: string, submittedAtSec: number) {
@@ -34,6 +47,9 @@ export class OrderWatch extends DurableObject<Env> {
   /** Last chain-clock read for the coverage window, and whether it said settlement is due. */
   private chainCheckedAt = 0;
   private chainDue = false;
+  /** Last coverage registration attempt, and whether this position's order paid no fee (nothing to register). */
+  private registerTriedAt = 0;
+  private noFee = false;
 
   override async fetch(req: Request) {
     const w = (await req.json()) as Watch;
@@ -47,7 +63,9 @@ export class OrderWatch extends DurableObject<Env> {
     if (!w) return;
     try {
       const next =
-        w.kind === "order"
+        w.kind === "dip"
+          ? await this.tickDip(w.id)
+          : w.kind === "order"
           ? await this.tickOrder(w.id)
           : w.kind === "position"
             ? await this.tickPosition(w.id)
@@ -59,6 +77,97 @@ export class OrderWatch extends DurableObject<Env> {
       console.error("watch tick failed", w, e);
       await this.ctx.storage.setAlarm(Date.now() + 5000); // RPC hiccup: retry
     }
+  }
+
+  private async tickDip(id: string): Promise<number | null> {
+    const db = this.env.DB;
+    const o = await db.prepare("SELECT * FROM orders WHERE id = ?").bind(id).first<Record<string, any>>();
+    if (!o || o.state !== "confirm" || !o.armed_at || !o.armed_tx) return null; // cancelled, or already sent
+    const nowSec = Math.floor(Date.now() / 1000);
+    const price = (await tradePrices(this.env).catch(() => null))?.[o.market as "SOL"] ?? null;
+    const step = dipStep({ dir: o.dir, trigger: o.trigger_price, expiresAt: o.expires_at, attempts: o.fire_attempts }, price, nowSec);
+    if (step.kind === "wait") return step.recheckMs;
+    if (step.kind === "expire") {
+      await db
+        .prepare(
+          `UPDATE orders SET state = 'cancelled', error = ?, armed_tx = NULL, protect_tx = NULL, updated_at = unixepoch()
+           WHERE id = ? AND state = 'confirm'`,
+        )
+        .bind(step.error, id)
+        .run();
+      return null;
+    }
+    // Claim the order first, so a cancel that arrives while we send can't report success.
+    const claim = await db
+      .prepare("UPDATE orders SET state = 'submitted', updated_at = unixepoch() WHERE id = ? AND state = 'confirm' AND armed_tx IS NOT NULL")
+      .bind(id)
+      .run();
+    if (!claim.meta.changes) return null;
+    const wallet = await db.prepare("SELECT wallet FROM users WHERE privy_id = ?").bind(o.user_id).first<{ wallet: string }>();
+    const r = wallet
+      ? await relay(this.env, o.user_id, wallet.wallet, o.armed_tx, o.msg_hash).catch((e) => ({
+          ok: false as const,
+          status: 422 as const,
+          error: e instanceof Error ? e.message : String(e),
+        }))
+      : ({ ok: false, status: 422, error: "wallet not found" } as const);
+    if (r.ok) {
+      await db
+        .prepare(
+          "UPDATE orders SET tx_sig = ?, submitted_at = unixepoch(), armed_tx = NULL, updated_at = unixepoch() WHERE id = ?",
+        )
+        .bind(r.signature, id)
+        .run();
+      await this.ctx.storage.put("watch", { kind: "order", id } satisfies Watch);
+      return 1000;
+    }
+    // Not sent. Rate limits clear with time; anything else (balance gone, nonce already used) gets a few tries.
+    const attempts = (o.fire_attempts ?? 0) + 1;
+    const give = r.status !== 429 && attempts >= DIP.maxAttempts;
+    // A send that errored may still have landed (its nonce is then used, so every retry fails): if the request
+    // or the bigger position is on chain, follow it like any sent order.
+    if (give && (await this.landed(o))) {
+      await db
+        .prepare("UPDATE orders SET state = 'waiting', submitted_at = unixepoch(), armed_tx = NULL, updated_at = unixepoch() WHERE id = ?")
+        .bind(id)
+        .run();
+      await this.ctx.storage.put("watch", { kind: "order", id } satisfies Watch);
+      return 1000;
+    }
+    await db
+      .prepare(
+        give
+          ? `UPDATE orders SET state = 'failed', error = ?, armed_tx = NULL, protect_tx = NULL, fire_attempts = ?, updated_at = unixepoch() WHERE id = ?`
+          : "UPDATE orders SET state = 'confirm', error = ?, fire_attempts = ?, updated_at = unixepoch() WHERE id = ?",
+      )
+      .bind(give ? `The price reached your dip but the order couldn't be sent: ${r.error}` : r.error, attempts, id)
+      .run();
+    return give ? null : DIP.retryMs;
+  }
+
+  private async landed(o: Record<string, any>) {
+    const chain = chainView(this.env);
+    if (o.request_pda && (await chain.requestPending(o.request_pda).catch(() => false))) return true;
+    const pos = o.position_pda ? await chain.position(o.position_pda).catch(() => null) : null;
+    return !!pos && pos.size > (o.base_size ?? 0) + 0.5;
+  }
+
+  /** After a dip entry fills: send the exit and target the wallet signed with it. On failure the position just
+   *  asks for them (needs = 'protect'), like any other open. */
+  private async sendSignedProtect(posId: string, o: Record<string, any>) {
+    if (!o.protect_tx) return;
+    const db = this.env.DB;
+    const wallet = await db.prepare("SELECT wallet FROM users WHERE privy_id = ?").bind(o.user_id).first<{ wallet: string }>();
+    const r = wallet
+      ? await relay(this.env, o.user_id, wallet.wallet, o.protect_tx, o.protect_hash).catch((e) => {
+          console.error("signed protect failed", posId, e);
+          return null;
+        })
+      : null;
+    await db.prepare("UPDATE orders SET protect_tx = NULL WHERE id = ?").bind(o.id).run();
+    if (r?.ok)
+      await db.prepare("UPDATE positions SET protect_sig = ?, needs = NULL WHERE id = ?").bind(r.signature, posId).run();
+    else if (r) console.error("signed protect refused", posId, r.error, r.logs);
   }
 
   private async tickOrder(id: string): Promise<number | null> {
@@ -111,29 +220,58 @@ export class OrderWatch extends DurableObject<Env> {
           o.targets_json ?? "[]",
         ),
     ]);
+    await this.sendSignedProtect(posId, o);
     if (vaultEnabled(this.env) && o.app_fee && o.request_pda && o.position_pda)
-      await this.register(posId, o.request_pda, o.position_pda, o.submitted_at).catch((e) =>
-        console.error("coverage register failed", posId, e),
-      );
+      await this.register(posId, o.request_pda, o.position_pda, o.submitted_at);
     await this.ctx.storage.put("watch", { kind: "position", id: posId } satisfies Watch);
     return 3000;
   }
 
-  /** Prove the fill to the vault and start coverage. If it can't be registered, the fee is refunded after expiry. */
+  /** Prove the fill to the vault and start coverage. Unexpected errors (RPC, a bug) are retried while the open
+   *  position is watched; if it still can't be registered, the fee is refunded after the receipt expires. */
   private async register(posId: string, requestKey: string, position: string, submittedAt: number | null) {
     const db = this.env.DB;
-    const { result, openTime } = await crankRegister(this.env, { requestKey, position });
-    if (result.ok) {
+    this.registerTriedAt = Date.now();
+    const nowSec = Math.floor(Date.now() / 1000);
+    const submitted = submittedAt ?? nowSec;
+    let result: CrankResult;
+    let openTime: number | null = null;
+    try {
+      ({ result, openTime } = await crankRegister(this.env, { requestKey, position }));
+    } catch (e) {
+      console.error("coverage register failed", posId, e);
+      result = { ok: false, retry: true, error: e instanceof Error ? e.message : String(e) };
+    }
+    const d = registerDecision(result, nowSec, submitted);
+    if (d.kind === "registered") {
       await db
         .prepare("UPDATE positions SET cov_state = 'registered', cov_open_time = ?, cov_error = NULL WHERE id = ?")
         .bind(openTime, posId)
         .run();
       return;
     }
+    if (d.kind === "retry") {
+      await db.prepare("UPDATE positions SET cov_error = ? WHERE id = ?").bind(d.error, posId).run();
+      return;
+    }
     // Couldn't register (for example the trade increased an existing, already covered position): no coverage, and
     // the fee goes back to the trader once the receipt expires.
-    await db.prepare("UPDATE positions SET cov_state = 'none', cov_error = ? WHERE id = ?").bind(result.error, posId).run();
-    await scheduleRefund(this.env, requestKey, submittedAt ?? Math.floor(Date.now() / 1000));
+    await db.prepare("UPDATE positions SET cov_state = 'none', cov_error = ? WHERE id = ?").bind(d.error, posId).run();
+    await scheduleRefund(this.env, requestKey, submitted);
+  }
+
+  /** Retry a registration that hasn't resolved yet (cov_state still empty), at most every REGISTER_RETRY_MS. */
+  private async retryRegister(p: Record<string, any>) {
+    if (this.noFee || Date.now() - this.registerTriedAt < REGISTER_RETRY_MS) return;
+    this.registerTriedAt = Date.now();
+    const o = await this.env.DB.prepare("SELECT app_fee, request_pda, position_pda, submitted_at FROM orders WHERE id = ?")
+      .bind(p.order_id)
+      .first<{ app_fee: number | null; request_pda: string | null; position_pda: string | null; submitted_at: number | null }>();
+    if (!o?.app_fee || !o.request_pda || !o.position_pda) {
+      this.noFee = true; // opened without the vault fee: nothing to register
+      return;
+    }
+    await this.register(p.id, o.request_pda, o.position_pda, o.submitted_at);
   }
 
   /** Settle a closed position's coverage, retrying while conditions that clear with time (daily cap, pause) hold. */
@@ -173,6 +311,7 @@ export class OrderWatch extends DurableObject<Env> {
     const p = await db.prepare("SELECT * FROM positions WHERE id = ?").bind(id).first<PositionRow & Record<string, any>>();
     if (!p || p.state === "closed") return null;
     const nowSec = Math.floor(Date.now() / 1000);
+    if (vaultEnabled(this.env) && p.cov_state == null) await this.retryRegister(p);
     // Coverage window over while the position is still open: settle it now (the position stays watched). The
     // program checks the window against the CHAIN clock, so decide on the chain clock too (read at most once a
     // minute per position, and only while coverage is registered).
@@ -205,8 +344,7 @@ export class OrderWatch extends DurableObject<Env> {
     const openFee = p.size_usd * JUPITER.feeOpen;
     // Without the event, work the exit price back from Jupiter's realised result (net + open and close fees; borrow
     // is small and ignored). The price at the moment we notice the close can be far from where it actually filled.
-    const implied =
-      p.size_usd > 0 ? p.entry * (1 + (g * (net + openFee + p.size_usd * JUPITER.feeClose)) / p.size_usd) : null;
+    const implied = p.size_usd > 0 ? p.entry * (1 + (g * (net + openFee + p.size_usd * JUPITER.feeClose)) / p.size_usd) : null;
     const estPx =
       implied && Number.isFinite(implied) && implied > 0
         ? implied

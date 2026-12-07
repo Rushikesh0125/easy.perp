@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   CLOSE_GRACE_SEC,
   type ChainView,
+  DIP,
+  dipStep,
   EXIT_SLIPPAGE,
   exitSlippage,
   type OrderRow,
@@ -21,7 +23,11 @@ describe("validateOrder", () => {
   it.each([
     ["missing idempotency key", { idemKey: "" }, "idempotency"],
     ["unknown market", { sym: "DOGE" }, "market"],
-    ["dip entry (not live yet)", { entryMode: "dip" }, "not live"],
+    ["dip entry without a price", { entryMode: "dip" }, "entry price"],
+    ["dip entry above the price (long)", { entryMode: "dip", entry: 72.05 }, "already at your dip"],
+    ["dip entry too far away", { entryMode: "dip", entry: 40, stop: 38, target: 45 }, "too far"],
+    ["dip entry waiting too long", { entryMode: "dip", entry: 71, waitSec: 400 * 3600 }, "16 days"],
+    ["dip exit above the dip", { entryMode: "dip", entry: 69, stop: 69.5 }, "past your planned exit"],
     ["collateral under $10", { collUsd: 5, sizeUsd: 20 }, "at least $10"],
     ["collateral over the cap", { collUsd: 5000, sizeUsd: 10000 }, "capped"],
     ["leverage over 100x", { collUsd: 10, sizeUsd: 1500 }, "leverage"],
@@ -34,6 +40,13 @@ describe("validateOrder", () => {
     expect(r.ok).toBe(false);
     expect((r as { error: string }).error).toContain(msg);
   });
+  it("checks a dip entry against the dip price, not the current price", () => {
+    // Exit 68 is fine for an entry at 69; the exit and forced close are measured from the dip.
+    const r = validateOrder({ ...good, entryMode: "dip", entry: 69, stop: 68, waitSec: 3600 }, P);
+    expect(r).toMatchObject({ ok: true, order: { dip: { entry: 69, waitSec: 3600 } } });
+    expect(validateOrder({ ...good, dir: "down", entryMode: "dip", entry: 75, stop: 76, target: 70 }, P)).toMatchObject({ ok: true });
+  });
+  it("leaves enter-now orders without a dip", () => expect(validateOrder(good, P)).toMatchObject({ ok: true, order: { dip: null } }));
   it("accepts extra targets between the price and the last target, sorted", () => {
     const r = validateOrder({ ...good, targets: [78, 74] }, P);
     expect(r).toMatchObject({ ok: true, order: { targets: [74, 78] } });
@@ -133,4 +146,15 @@ describe("exit slippage", () => {
     expect(exitSlippage(null)).toBe(0.02);
     expect(EXIT_SLIPPAGE[0]).toBeGreaterThan(0.01);
   });
+});
+
+describe("dipStep", () => {
+  const long = { dir: "up" as const, trigger: 70, expiresAt: 2000, attempts: 0 };
+  it("waits while a long's price is above the dip", () =>
+    expect(dipStep(long, 71, 1000)).toEqual({ kind: "wait", recheckMs: DIP.pollMs }));
+  it("fires when a long's price reaches the dip", () => expect(dipStep(long, 70, 1000)).toEqual({ kind: "fire" }));
+  it("fires a short when the price rises to it", () =>
+    expect(dipStep({ ...long, dir: "down", trigger: 75 }, 75.2, 1000)).toEqual({ kind: "fire" }));
+  it("keeps waiting without a price", () => expect(dipStep(long, null, 1000)).toMatchObject({ kind: "wait" }));
+  it("expires at the end of the wait, even at the dip", () => expect(dipStep(long, 69, 2000)).toMatchObject({ kind: "expire" }));
 });

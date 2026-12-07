@@ -1,4 +1,4 @@
-import { CUSTODY, openMarketRequest } from "@easyperp/jupiter";
+import { CUSTODY, nonceAddress, nonceSetupInstructions, openMarketRequest, toNonceWire } from "@easyperp/jupiter";
 import {
   type Address,
   appendTransactionMessageInstructions,
@@ -6,6 +6,8 @@ import {
   createNoopSigner,
   createTransactionMessage,
   generateKeyPairSigner,
+  getBase64Encoder,
+  getTransactionDecoder,
   getTransactionEncoder,
   type Instruction,
   partiallySignTransaction,
@@ -16,7 +18,7 @@ import {
   type KeyPairSigner,
 } from "@solana/kit";
 import { getSetComputeUnitLimitInstruction, getSetComputeUnitPriceInstruction } from "@solana-program/compute-budget";
-import { getTransferSolInstruction } from "@solana-program/system";
+import { getAdvanceNonceAccountInstruction, getTransferSolInstruction, getWithdrawNonceAccountInstruction } from "@solana-program/system";
 import { exportSPKI, generateKeyPair, SignJWT } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
 import { verifyPrivyToken } from "../src/auth";
@@ -108,6 +110,53 @@ describe("sponsor policy", () => {
   });
   it("rejects garbage", () => {
     expect(checkSponsorPolicy(new Uint8Array([1, 2, 3]), sponsor.address, user.address).ok).toBe(false);
+  });
+  describe("durable nonces (dip entries)", () => {
+    const rentRpc = { getMinimumBalanceForRentExemption: () => ({ send: async () => 1_447_680n }) } as never;
+    const signB64 = async (b64: string, signers = [user]) => {
+      const tx = getTransactionDecoder().decode(getBase64Encoder().encode(b64));
+      return new Uint8Array(getTransactionEncoder().encode(await partiallySignTransaction(signers.map((s) => s.keyPair), tx)));
+    };
+    const nonceOf = async (authority = user) => ({
+      address: await nonceAddress(user.address, "entry"),
+      value: "11111111111111111111111111111111",
+      authority: authority.address,
+    });
+    it("accepts the one-time nonce setup, paid by the user", async () => {
+      const ixs = await nonceSetupInstructions(rentRpc, user.address, ["entry", "protect"]);
+      expect(ixs).toHaveLength(4);
+      expect(checkSponsorPolicy(await wire([...budget(), ...ixs]), sponsor.address, user.address)).toMatchObject({ ok: true });
+    });
+    it("rejects nonce setup paid by anyone else", async () => {
+      const ixs = await nonceSetupInstructions(rentRpc, other.address, ["entry"]);
+      const wrap = getTransferSolInstruction({ source: user, destination: other.address, amount: 1n });
+      const r = checkSponsorPolicy(await wire([...budget(), wrap, ...ixs], { signWith: [user, other] }), sponsor.address, user.address);
+      expect(r.ok).toBe(false);
+    });
+    it("accepts a pre-signed entry that advances the user's own nonce first", async () => {
+      const b64 = toNonceWire(await openIxs(), sponsor.address, await nonceOf());
+      expect(checkSponsorPolicy(await signB64(b64), sponsor.address, user.address)).toMatchObject({ ok: true });
+    });
+    it("rejects advancing a nonce the user doesn't control", async () => {
+      const b64 = toNonceWire(await openIxs(), sponsor.address, await nonceOf(other));
+      const r = checkSponsorPolicy(await signB64(b64, [user, other]), sponsor.address, user.address);
+      expect(r.ok).toBe(false);
+    });
+    it("rejects a nonce advance that isn't the first instruction", async () => {
+      const adv = getAdvanceNonceAccountInstruction({ nonceAccount: other.address, nonceAuthority: user });
+      const r = checkSponsorPolicy(await wire([...budget(), adv]), sponsor.address, user.address);
+      expect(r).toMatchObject({ ok: false, reason: expect.stringContaining("advanced first") });
+    });
+    it("rejects other system instructions such as nonce withdrawals", async () => {
+      const w = getWithdrawNonceAccountInstruction({
+        nonceAccount: other.address,
+        recipientAccount: user.address,
+        nonceAuthority: user,
+        withdrawAmount: 1n,
+      });
+      const r = checkSponsorPolicy(await wire([...budget(), w]), sponsor.address, user.address);
+      expect(r).toMatchObject({ ok: false, reason: expect.stringContaining("not allowed") });
+    });
   });
 });
 

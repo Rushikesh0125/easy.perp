@@ -12,6 +12,7 @@ import {
   checkpointIx,
   collectFeeIx,
   coverageAddress,
+  FEE_RECEIPT_TTL_SEC,
   feeFor,
   fetchMaybeFeeReceipt,
   fetchMaybeJupCoverage,
@@ -90,7 +91,11 @@ export function simErrorCode(logs: readonly string[] | null | undefined, err: un
   const named = /Error Code: (\w+)/.exec((logs ?? []).join("\n"))?.[1];
   if (named) return named;
   return JSON.stringify(err, (_k, v) =>
-    typeof v === "bigint" ? (v <= BigInt(Number.MAX_SAFE_INTEGER) && v >= -BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : v.toString()) : v,
+    typeof v === "bigint"
+      ? v <= BigInt(Number.MAX_SAFE_INTEGER) && v >= -BigInt(Number.MAX_SAFE_INTEGER)
+        ? Number(v)
+        : v.toString()
+      : v,
   );
 }
 
@@ -115,6 +120,16 @@ async function sendCrank(env: Env, ixs: Instruction[]): Promise<CrankResult> {
   }
   const sig = await rpc.sendTransaction(b64, { encoding: "base64", skipPreflight: true }).send();
   return { ok: true, detail: sig };
+}
+
+export type RegisterDecision = { kind: "registered" } | { kind: "retry"; error: string } | { kind: "give_up"; error: string };
+
+/** What to do after a registration attempt. An attempt that threw counts as retryable. Retries stop a minute before
+ *  the fee receipt expires; after that the fee is refunded instead, so the trader never pays for coverage they lack. */
+export function registerDecision(r: CrankResult, nowSec: number, submittedAtSec: number): RegisterDecision {
+  if (r.ok) return { kind: "registered" };
+  if (r.retry && nowSec < submittedAtSec + FEE_RECEIPT_TTL_SEC - 60) return { kind: "retry", error: r.error };
+  return { kind: "give_up", error: r.error };
 }
 
 /** After a fill: prove it and start coverage. Returns the position's open time when registered. */
