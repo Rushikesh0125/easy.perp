@@ -6,7 +6,9 @@ import { JUPITER, type Market, signals as ruleSignals, type Signal, type Trade }
 import type { Env } from "../env";
 import { allowedNumbers, buildFacts, type Facts, numbersCheck } from "./facts";
 
-export const DEFAULT_MODEL = "claude-opus-5-5";
+/* Haiku: these calls only word numbers we already computed (and every number is checked), so the small
+   model does the job at a fraction of the price. Set AI_MODEL to use another. */
+export const DEFAULT_MODEL = "claude-haiku-5-5";
 
 export const SYSTEM = `You explain a crypto perpetual futures trade to a beginner inside a trading app.
 You receive FACTS as JSON. Every number you write must appear in FACTS (you may round it the way it is shown); never compute new numbers, never invent prices, never forecast the price.
@@ -91,7 +93,7 @@ export function validateOutput(out: AiOutput, facts: Facts, fallback: Signal[]):
 export type Caller = (facts: Facts) => Promise<{ output: AiOutput | null; refused: boolean }>;
 
 /** A Claude call that returns JSON matching `schema` for the given facts. Shared by explain and coach. */
-export function jsonCaller<T>(env: Env, system: string, schema: { [key: string]: unknown }, maxTokens = 2000) {
+export function jsonCaller<T>(env: Env, system: string, schema: { [key: string]: unknown }, maxTokens = 2000, label = "explain") {
   const client = new Anthropic({
     apiKey: env.ANTHROPIC_API_KEY,
     // Optional Cloudflare AI Gateway (caching, logs, rate limits): https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/anthropic
@@ -99,23 +101,34 @@ export function jsonCaller<T>(env: Env, system: string, schema: { [key: string]:
     timeout: 12_000,
     maxRetries: 1,
   });
-  return async (facts: unknown): Promise<{ output: T | null; refused: boolean }> => {
-    const res = await client.beta.messages.create({
-      model: env.AI_MODEL || DEFAULT_MODEL,
+  const model = env.AI_MODEL || DEFAULT_MODEL;
+  // Haiku has no server-side refusal fallback; the larger models fall back by refusal category.
+  const fallback = !model.startsWith("claude-haiku");
+  return async (facts: unknown, signal?: AbortSignal): Promise<{ output: T | null; refused: boolean }> => {
+    const params = {
+      model,
       max_tokens: maxTokens,
-      // Server-side fallback if the model declines (routes by refusal category).
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "low", format: { type: "json_schema", schema } },
-      system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+      output_config: { effort: "low" as const, format: { type: "json_schema" as const, schema } },
+      system: [{ type: "text" as const, text: system, cache_control: { type: "ephemeral" as const } }],
       messages: [
         {
-          role: "user",
+          role: "user" as const,
           content: `FACTS:
 ${JSON.stringify(facts)}`,
         },
       ],
-    });
+    };
+    // A cancelled browser request cancels the model call too, so it isn't billed for an answer nobody reads.
+    const res = fallback
+      ? await client.beta.messages.create(
+          { ...params, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" },
+          { signal },
+        )
+      : await client.messages.create(params, { signal });
+    const u = res.usage;
+    console.log(
+      `ai ${label} ${res.model} in=${u.input_tokens} cache_read=${u.cache_read_input_tokens ?? 0} cache_write=${u.cache_creation_input_tokens ?? 0} out=${u.output_tokens} stop=${res.stop_reason}`,
+    );
     if (res.stop_reason === "refusal") return { output: null, refused: true };
     const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
     try {
@@ -126,8 +139,9 @@ ${JSON.stringify(facts)}`,
   };
 }
 
-export function claudeCaller(env: Env): Caller {
-  return jsonCaller<AiOutput>(env, SYSTEM, OUTPUT_SCHEMA);
+export function claudeCaller(env: Env, signal?: AbortSignal): Caller {
+  const call = jsonCaller<AiOutput>(env, SYSTEM, OUTPUT_SCHEMA);
+  return (facts) => call(facts, signal);
 }
 
 export async function explain(c: Trade, m: Market, caller: Caller | null): Promise<Explanation & { facts: Facts }> {

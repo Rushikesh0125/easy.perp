@@ -108,7 +108,7 @@ ai.post("/explain", async (c) => {
   const hit = await cache?.match(key);
   if (hit) return c.json({ ...(await hit.json<object>()), cached: true });
 
-  let caller = c.env.ANTHROPIC_API_KEY ? claudeCaller(c.env) : null;
+  let caller = c.env.ANTHROPIC_API_KEY ? claudeCaller(c.env, c.req.raw.signal) : null;
   if (caller && !(await underLimit(c.env, c.req.header("cf-connecting-ip") ?? "local"))) caller = null;
   const out = await explain(trade, m, caller);
   const body = {
@@ -135,7 +135,8 @@ ai.post("/coach", async (c) => {
   const hit = await cache?.match(key);
   if (hit) return c.json({ ...(await hit.json<object>()), cached: true });
 
-  let caller = c.env.ANTHROPIC_API_KEY ? jsonCaller<CoachAi>(c.env, COACH_SYSTEM, COACH_SCHEMA, 3000) : null;
+  const coachCall = c.env.ANTHROPIC_API_KEY ? jsonCaller<CoachAi>(c.env, COACH_SYSTEM, COACH_SCHEMA, 3000, "coach") : null;
+  let caller = coachCall ? (f: unknown) => coachCall(f, c.req.raw.signal) : null;
   if (caller && !(await underLimit(c.env, c.req.header("cf-connecting-ip") ?? "local"))) caller = null;
   const out = caller ? await coach(inp, trade, caller) : rulesOnly;
   const body = {
@@ -195,7 +196,8 @@ ai.post("/indicator", async (c) => {
     return c.json({ ...series, ...h, reading, cached: true });
   }
 
-  let caller = c.env.ANTHROPIC_API_KEY ? jsonCaller<IndAi>(c.env, IND_SYSTEM, IND_SCHEMA, 1500) : null;
+  const indCall = c.env.ANTHROPIC_API_KEY ? jsonCaller<IndAi>(c.env, IND_SYSTEM, IND_SCHEMA, 1500, "indicator") : null;
+  let caller = indCall ? (f: unknown) => indCall(f, c.req.raw.signal) : null;
   if (caller && !(await underLimit(c.env, c.req.header("cf-connecting-ip") ?? "local"))) caller = null;
   const out = caller ? await indText(x, trade, caller) : rulesOnly;
   const text = {

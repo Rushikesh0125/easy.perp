@@ -24,6 +24,6 @@ SPONSOR_DAILY_LIMIT=2000
 
 # AI explanations. Without a key the app uses rule-based signals.
 ANTHROPIC_API_KEY=
-# AI_MODEL=claude-opus-5-5
+# AI_MODEL=claude-haiku-5-5
 # AI_GATEWAY_URL=https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/anthropic
 # AI_HOURLY_LIMIT=60

@@ -5,7 +5,7 @@
   "name": "easyperp",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "enable_request_signal"],
   "assets": {
     "directory": "../web/dist",
     "not_found_handling": "single-page-application",

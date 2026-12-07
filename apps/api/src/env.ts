@@ -27,7 +27,7 @@ export interface Env {
   /** "1" lets users trade from an outside Wallet Standard wallet they link by signing a message (default off). */
   EXTERNAL_WALLETS?: string;
   ANTHROPIC_API_KEY?: string;
-  /** Model for explanations (default claude-opus-5-5 at low effort). */
+  /** Model for explanations (default claude-haiku-5-5 at low effort). */
   AI_MODEL?: string;
   /** Optional Cloudflare AI Gateway base URL for Anthropic. */
   AI_GATEWAY_URL?: string;
