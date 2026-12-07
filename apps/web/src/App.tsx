@@ -123,17 +123,6 @@ function TopBar() {
         >
           <Icon n={s.mode === "dark" ? "sun" : "moon"} />
         </button>
-        {import.meta.env.DEV && (
-          <button
-            type="button"
-            className={`ibtn devbtn ${s.device === "auto" ? "auto" : ""}`}
-            onClick={actions.toggleDevice}
-            aria-label={s.device !== "auto" ? "Show desktop layout" : "Preview phone layout"}
-            data-tip={s.device !== "auto" ? "Back to full width" : "Preview the phone layout"}
-          >
-            <Icon n={s.device !== "auto" ? "desk" : "phone"} />
-          </button>
-        )}
       </div>
     </header>
   );

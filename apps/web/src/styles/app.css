@@ -2231,9 +2231,6 @@ details.adj[open] > summary::after {
   border: 8px solid #000;
 }
 @container app (max-width: 719px) {
-  .devbtn.auto {
-    display: none;
-  }
   .page > .page-h:first-child h1 {
     display: none;
   }

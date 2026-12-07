@@ -476,9 +476,6 @@ export const actions = {
   toggleMode() {
     actions.setMode(get().mode === "dark" ? "light" : "dark");
   },
-  toggleDevice() {
-    set((s) => ({ device: s.device === "auto" ? "phone" : "auto" }));
-  },
   setMarket(sym: string) {
     set({ mkt: sym, menu: null, path: [], undo: [], ...FRESH });
   },
