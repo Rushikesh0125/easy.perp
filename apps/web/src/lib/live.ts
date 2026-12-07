@@ -54,10 +54,10 @@ export async function livePrices() {
   return (await api<{ prices: Record<string, number> }>("/prices")).prices;
 }
 
-/** Scale the drawn plan (made on the chart's price) to the live price, keeping its percentages. */
-export function scaleToLive(o: Order, live: number) {
-  const k = live / o.c.entry;
-  return { price: live, stop: o.c.stop * k, target: o.c.target * k, liq: o.c.liq * k };
+/** Scale the drawn plan (made on the chart's price `chartNow`) to the live price, keeping its percentages. */
+export function scaleToLive(o: Order, live: number, chartNow: number) {
+  const k = live / chartNow;
+  return { price: live, k, entry: o.c.entry * k, stop: o.c.stop * k, target: o.c.target * k, liq: o.c.liq * k };
 }
 
 /* The drawn line of a live trade, kept in this browser (the server only stores the levels). Saved as a share of
@@ -87,6 +87,7 @@ const patch = (key: string, p: Partial<Order>) => {
 
 /** Runs a live open end to end: prepare → sign → relay → wait for the keeper → set exit and target. */
 export async function runLive(o: Order) {
+  if (o.c.entryMode === "dip") return runLiveDip(o);
   const key = o.key;
   const lv = o.liveLevels!;
   let step = 0;
@@ -103,7 +104,7 @@ export async function runLive(o: Order) {
         stop: lv.stop,
         target: lv.target,
         // Extra targets (before the final one), at the live price; each closes an equal share on Jupiter.
-        targets: o.c.targets.slice(0, -1).map((t) => (t.p * lv.price) / o.c.entry),
+        targets: o.c.targets.slice(0, -1).map((t) => t.p * lv.k),
         timedExitH: useApp.getState().timed ? o.c.tEnd : null,
         entryMode: o.c.entryMode,
       },
@@ -143,6 +144,97 @@ export async function runLive(o: Order) {
   } catch (e) {
     const err = e as Error & { step?: number };
     patch(key, { status: "failed", failAt: err.step ?? step, error: err.message, note: undefined });
+  }
+}
+
+/** The wallet's one-time setup for dip entries (two nonce accounts, about 0.003 SOL of rent it keeps). */
+async function ensureNonces(key: string) {
+  const r = await api<{ ready: boolean; transaction: string | null }>("/nonces", { method: "POST" });
+  if (r.ready || !r.transaction) return;
+  patch(key, { note: "One-time setup for dip orders: approve in your wallet" });
+  await api("/nonces/submit", { method: "POST", json: { transaction: await sign(r.transaction) } });
+  patch(key, { note: "Finishing the setup" });
+  const t0 = Date.now();
+  while (Date.now() - t0 < 60_000) {
+    await sleep(2000);
+    if ((await api<{ ready: boolean }>("/nonces")).ready) return;
+  }
+  throw new Error("The one-time setup is taking long. Try again in a minute.");
+}
+
+/** A live dip entry: the wallet signs the entry and its exit and target now; our server sends the entry when the
+ *  price reaches the dip (until the drawn line ends), and the exit and target right after it fills. */
+async function runLiveDip(o: Order) {
+  const key = o.key;
+  const lv = o.liveLevels!;
+  let step = 0;
+  try {
+    patch(key, { status: "running", step: 0, note: "Checking your wallet" });
+    await ensureNonces(key);
+    patch(key, { note: "Approve the entry, then its exit and target" });
+    const prep = await api<{
+      order: { id: string; state: string; trigger: number | null; expiresAt: number | null };
+      transaction: string | null;
+      protectTransaction: string | null;
+    }>("/orders", {
+      method: "POST",
+      json: {
+        idemKey: key,
+        sym: o.sym,
+        dir: o.c.dir,
+        collUsd: +o.c.coll.toFixed(2),
+        sizeUsd: +o.c.E.toFixed(2),
+        entryMode: "dip",
+        entry: lv.entry,
+        // Wait until the drawn line ends (at least 5 minutes).
+        waitSec: Math.max(300, Math.round(o.c.tEnd * 3600)),
+        stop: lv.stop,
+        target: lv.target,
+        targets: o.c.targets.slice(0, -1).map((t) => t.p * lv.k),
+        timedExitH: useApp.getState().timed ? o.c.tEnd : null,
+      },
+    });
+    const id = prep.order.id;
+    patch(key, { orderId: id });
+    saveLivePath(`pos_${id}`, o);
+    let order = prep.order;
+    if (prep.transaction && prep.protectTransaction) {
+      const entry = await sign(prep.transaction);
+      patch(key, { note: "Now approve the exit and target" });
+      const prot = await sign(prep.protectTransaction);
+      step = 1;
+      patch(key, { step: 1, note: "Handing it to our watcher" });
+      order = (
+        await api<{ order: typeof prep.order }>(`/orders/${id}/arm`, {
+          method: "POST",
+          json: { transaction: entry, protectTransaction: prot },
+        })
+      ).order;
+    }
+    if (order.state !== "armed") throw Object.assign(new Error(`This order is ${order.state} already.`), { step });
+    patch(key, {
+      status: "done",
+      step: 4,
+      note: undefined,
+      armed: { trigger: order.trigger ?? lv.entry, expiresAt: order.expiresAt ?? 0 },
+    });
+    if (useApp.getState().remind) remindOn(`pos_${id}`);
+    useApp.setState({ path: [], undo: [], entryMode: "now", exitMode: "tight", sheetOpen: false });
+  } catch (e) {
+    const err = e as Error & { step?: number };
+    patch(key, { status: "failed", failAt: err.step ?? step, error: err.message, note: undefined });
+  }
+}
+
+/** Cancel a waiting dip entry; the signed transactions are dropped on the server. */
+export async function cancelDip(orderId: string) {
+  try {
+    await api(`/orders/${orderId}/cancel`, { method: "POST" });
+    toast("Cancelled. Nothing was opened.");
+    return true;
+  } catch (e) {
+    toast(`Couldn't cancel: ${(e as Error).message}`, 5000);
+    return false;
   }
 }
 
@@ -214,11 +306,58 @@ export interface LiveReceipt {
   net: number;
   returned: number;
   txSig: string | null;
+  openedAt: number;
   closedAt: number;
   /** Borrow fees the funding vault paid back (USDC, sent separately from Jupiter's close). */
   borrowRefund: number | null;
 }
-export const fetchLivePositions = () => api<{ positions: LivePosition[]; receipts: LiveReceipt[] }>("/positions");
+/* Real price around a closed trade, for its share card. Candle size is the smallest one whose served history
+   (1m: 2h, 5m: 6h, 15m: 24h, 1h: ~11 days, 1d: ~66 days) still reaches back to before the open. */
+const CANDLE_COVER: [number, number][] = [
+  [60, 2],
+  [300, 6],
+  [900, 24],
+  [3600, 280],
+  [86400, 1600],
+];
+/** The real price from open to close (hours from the open) and some history before it; null if it can't be loaded. */
+export async function receiptPrices(r: LiveReceipt): Promise<{ actual: Pt[]; hist: Pt[] } | null> {
+  const dur = Math.max(0.25, (r.closedAt - r.openedAt) / 3600);
+  const from = r.openedAt - dur * 0.6 * 3600;
+  const ageH = (Date.now() / 1000 - from) / 3600;
+  const g = CANDLE_COVER.find(([gs, h]) => ageH <= h && dur * 3600 >= gs * 3)?.[0] ?? CANDLE_COVER.find(([, h]) => ageH <= h)?.[0];
+  if (!g) return null;
+  try {
+    const res = await fetch(`/api/candles/${r.sym}?g=${g}`);
+    if (!res.ok) return null;
+    const { candles } = (await res.json()) as { candles: [number, number, ...number[]][] };
+    const at = (t: number) => (t - r.openedAt) / 3600;
+    // A candle's close is its price at its end (start + g).
+    const pts = candles.map(([t, p]) => ({ t: at(t + g), p }));
+    const hist = pts.filter((q) => q.t >= at(from) && q.t < 0);
+    const actual = [{ t: 0, p: r.entry }, ...pts.filter((q) => q.t > 0 && q.t < dur), { t: dur, p: r.exit }];
+    return { actual, hist: hist.length ? [...hist, { t: 0, p: r.entry }] : [] };
+  } catch {
+    return null;
+  }
+}
+
+/** A live dip entry, signed and waiting for its price. */
+export interface WaitingOrder {
+  id: string;
+  sym: string;
+  dir: "up" | "down";
+  trigger: number;
+  expiresAt: number;
+  collUsd: number;
+  sizeUsd: number;
+  stop: number;
+  target: number;
+  mark: number | null;
+  error: string | null;
+}
+export const fetchLivePositions = () =>
+  api<{ positions: LivePosition[]; receipts: LiveReceipt[]; waiting?: WaitingOrder[] }>("/positions");
 
 /* ---------- closes of live trades: record of reads and the close reminder ---------- */
 const loadIds = (k: string): string[] => {

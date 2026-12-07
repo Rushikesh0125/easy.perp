@@ -7,9 +7,6 @@ import type { TradeView } from "../lib/view";
 import { actions, type Read, streakDays } from "../store";
 import { Icon, Ti } from "./Icons";
 
-const NO_DIP_TIP =
-  "Live trades enter at the current price. Jupiter can't hold an order until the price dips, so use a wider exit instead.";
-
 type Scale = { lo: number; hi: number };
 
 export function Ladder(p: { c: Trade; m: Market; V: TradeView; draw: boolean; live: boolean; phone: boolean }) {
@@ -81,7 +78,7 @@ export function Ladder(p: { c: Trade; m: Market; V: TradeView; draw: boolean; li
   const bandLbl = [bandTop + 12, bandBot - 4].find((ly) => !near(ly));
   // The dip line only gets its own row when it has room; otherwise the same choice is a chip under the ladder.
   const dipRow = dipP != null && Math.abs(y(dipP) - y(c.stop)) >= 26 && Math.abs(y(dipP) - y(E)) >= 26;
-  const dipTip = p.live ? NO_DIP_TIP : V.tipFixDip || (dipP != null ? `Wait for ${fx(dipP)}, then enter.` : "");
+  const dipTip = V.tipFixDip || (dipP != null ? `Wait for ${fx(dipP)}, then enter.` : "");
 
   return (
     <div className={`lad ${frozen ? "dragging" : ""}`}>
@@ -100,7 +97,6 @@ export function Ladder(p: { c: Trade; m: Market; V: TradeView; draw: boolean; li
             type="button"
             className="lr dipr"
             style={{ top: y(dipP) }}
-            disabled={p.live}
             onClick={() => actions.setEntry("dip")}
             data-tip={dipTip}
           >
@@ -221,7 +217,7 @@ export function Ladder(p: { c: Trade; m: Market; V: TradeView; draw: boolean; li
           </button>
         )}
         {dipP != null && !dipRow && (
-          <button type="button" className="chip sm" disabled={p.live} onClick={() => actions.setEntry("dip")} data-tip={dipTip}>
+          <button type="button" className="chip sm" onClick={() => actions.setEntry("dip")} data-tip={dipTip}>
             Wait for the dip ({fx(dipP)})
           </button>
         )}

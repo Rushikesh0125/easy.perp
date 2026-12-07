@@ -114,7 +114,10 @@ export interface Order {
   fillPrice?: number;
   /** Live (Jupiter mainnet) order fields. */
   live?: boolean;
-  liveLevels?: { price: number; stop: number; target: number; liq: number };
+  /** The drawn levels moved to the live price (k = live price / chart price; entry is the dip for dip entries). */
+  liveLevels?: { price: number; k: number; entry: number; stop: number; target: number; liq: number };
+  /** A live dip entry that is signed and waiting for its price (sent by our server when the price gets there). */
+  armed?: { trigger: number; expiresAt: number };
   orderId?: string;
   positionId?: string;
   note?: string;
@@ -401,7 +404,6 @@ export function tradeInput(s: State = get()): TradeInput {
     stopPrice: s.stopPrice,
     targets: s.targets,
     size: s.size,
-    noDip: s.venueMode === "live",
   };
 }
 export const scn = (s: State = get()) => SCENARIOS[s.prac.i]!;
@@ -632,6 +634,17 @@ export const actions = {
     const max = Math.max(VENUE.minCollateral, Math.floor(bal(s)));
     set({ size: clamp(Math.round(v), VENUE.minCollateral, max) });
   },
+  /** Size by the most you'd lose at the planned exit (USD): the trade is sized from it again. */
+  setBudget(v: number) {
+    set({ budget: clamp(Math.round(v), 1, Math.max(1, Math.floor(bal(get())))), size: null });
+  },
+  /** Leverage keeps the trade's exposure: a picked collateral is rescaled, so win and loss stay the same. */
+  setLev(lev: number) {
+    const s = get();
+    if (s.size == null || s.lev === lev) return set({ lev });
+    const max = Math.max(VENUE.minCollateral, Math.floor(bal(s)));
+    set({ lev, size: clamp(Math.round((s.size * s.lev) / lev), VENUE.minCollateral, max) });
+  },
   setRemind(on: boolean) {
     store.set("remind", on ? "on" : "off");
     set({ remind: on });
@@ -670,7 +683,7 @@ async function startLiveOrder(c: Trade, s: State) {
     const px = (await livePrices())[s.mkt];
     if (!px) return toast("No live price right now. Try again in a moment.");
     const o: Order = { status: "confirm", c, sym: s.mkt, path: s.path.slice(), key: newKey(), step: 0, live: true };
-    set({ order: { ...o, liveLevels: scaleToLive(o, px) } });
+    set({ order: { ...o, liveLevels: scaleToLive(o, px, MARKETS[s.mkt]!.price) } });
   } catch (e) {
     toast(`Couldn't reach the server: ${(e as Error).message}`);
   }

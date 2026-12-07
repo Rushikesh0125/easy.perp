@@ -1,7 +1,8 @@
 /* Trade coach panel: what the drawn line asks of the market, then the same trade set up other ways,
    compared on the same numbers. "Use this" applies one change; undo brings the previous setup back. */
 import { type LineNote, money, type OptionStats, TAG_LABEL, type TradeOption } from "@easyperp/core";
-import type { CoachText } from "../lib/coach";
+import { useState } from "react";
+import { useCoach } from "../lib/coach";
 import { actions } from "../store";
 import { Icon, Ti } from "./Icons";
 
@@ -129,7 +130,18 @@ function OptionCard({ o, base, scale, take }: { o: TradeOption; base: OptionStat
   );
 }
 
-export function Coach({ notes, options, ai }: { notes: LineNote[]; options: TradeOption[]; ai: CoachText | null }) {
+export function Coach({
+  notes,
+  options,
+  payload,
+}: {
+  notes: LineNote[];
+  options: TradeOption[];
+  payload: Record<string, unknown> | null;
+}) {
+  // Claude's wording is only asked for once the comparison is opened; until then the rule text shows.
+  const [asked, setAsked] = useState(false);
+  const ai = useCoach(asked ? payload : null);
   const aiOn = ai?.source === "ai";
   const shown = aiOn && ai.notes.length >= 2 ? ai.notes : notes;
   if (!options.length) return null;
@@ -174,7 +186,7 @@ export function Coach({ notes, options, ai }: { notes: LineNote[]; options: Trad
         </div>
       )}
       {others > 0 && (
-        <details className="coach-more">
+        <details className="coach-more" onToggle={(e) => e.currentTarget.open && setAsked(true)}>
           <summary>
             <span className="cm-t">
               <b>{best ? `Compare ${others + 1} setups` : `See ${others} other setup${others > 1 ? "s" : ""}`}</b>

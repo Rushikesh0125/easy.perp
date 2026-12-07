@@ -4,6 +4,8 @@ import { AUTH_MODE, useAuth } from "./auth/store";
 import { Metrics } from "./components/Bits";
 import { Chart } from "./components/Chart";
 import { Icon, Ti } from "./components/Icons";
+import { ReadRecord } from "./components/Ladder";
+import { crowd } from "./lib/crowd";
 import { loadVault, useVault, vaultTerms } from "./lib/live";
 import { shareCard } from "./lib/share";
 import { account, actions, ORDER_STEPS, retryOrder, runOrder, spanFor, useApp, VENUE } from "./store";
@@ -250,11 +252,18 @@ function OrderModal() {
     m = MARKETS[o.sym]!;
   const usd = (v: number) => `$${px(v, m.dp)}`;
   const close = () => actions.set({ order: null });
+  const remind = useApp((s) => s.remind);
+  const reads = useApp((s) => s.reads);
+  const days = useApp((s) => s.days);
+  const openN = useApp((s) => (s.venueMode === "live" ? s.liveOpen : s.positions.filter((q) => q.state === "open").length));
   const vault = useVault((s) => s.info);
   useEffect(() => {
     if (o.live) loadVault();
   }, [o.live]);
   const terms = o.live ? vaultTerms(vault, c.E) : null;
+  const liveDip = !!o.live && c.entryMode === "dip";
+  const until = (sec: number) =>
+    new Date(sec * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
   const steps = (
     <ol className="steps" aria-live="polite">
       {ORDER_STEPS.map((n, i) => {
@@ -302,7 +311,9 @@ function OrderModal() {
     o.status === "confirm"
       ? "Confirm trade"
       : o.status === "done"
-        ? "Order filled"
+        ? o.armed
+          ? "Waiting for the dip"
+          : "Order filled"
         : o.status === "failed"
           ? "Order failed"
           : "Opening trade";
@@ -323,7 +334,11 @@ function OrderModal() {
               {c.g > 0 ? "Long" : "Short"} {o.sym}
             </span>
             <span>Entry</span>
-            <span>{c.entryMode === "dip" ? `At ${usd(c.entry)} (we wait)` : `Market ~${usd(c.entry)}`}</span>
+            <span>
+              {c.entryMode === "dip"
+                ? `At ${usd(o.liveLevels?.entry ?? c.entry)} (we wait)`
+                : `Market ~${usd(o.liveLevels?.price ?? c.entry)}`}
+            </span>
             {o.live && o.liveLevels ? (
               <>
                 <span>Live price</span>
@@ -331,7 +346,7 @@ function OrderModal() {
                 <span>Planned exit</span>
                 <span>{usd(o.liveLevels.stop)}</span>
                 <span>{c.targets.length > 1 ? "Targets" : "Target"}</span>
-                <span>{c.targets.map((t) => usd((t.p * o.liveLevels!.price) / c.entry)).join(" · ")}</span>
+                <span>{c.targets.map((t) => usd(t.p * o.liveLevels!.k)).join(" · ")}</span>
               </>
             ) : (
               <>
@@ -380,12 +395,21 @@ function OrderModal() {
             </span>
           </div>
           <p className="fine tl m0">
-            {o.live
+            {liveDip
+              ? `Real funds. You sign the entry and its exit and target now; we send the entry when ${o.sym} reaches ${usd(o.liveLevels?.entry ?? c.entry)}, until your line ends, even with the app closed. Cancel any time in Positions. The first dip order also needs a one-time wallet setup (about 0.003 SOL, which stays yours).`
+              : o.live
               ? "Real funds. Your drawing is kept in percent and placed at the live price. You'll approve two wallet requests: the trade, then its exit and target."
               : `Planned exits may fill at a different price. The ${VENUE.carryLabel.toLowerCase()} fee can change.`}
           </p>
+          <label className="toggle remind">
+            <input type="checkbox" checked={remind} onChange={(e) => actions.setRemind(e.target.checked)} />
+            <span className="sw2" aria-hidden="true" />
+            <span>Tell me when it closes, so I can see if my read was right</span>
+          </label>
           <button type="button" className="btn pri" onClick={runOrder}>
-            {o.live
+            {liveDip
+              ? `Sign and wait for ${usd(o.liveLevels?.entry ?? c.entry)} · ${money(c.coll, 0)} USDC`
+              : o.live
               ? `Confirm live trade · ${money(c.coll, 0)} USDC${terms ? ` + ${money(terms.fee, 2)} fee` : ""}`
               : "Confirm demo trade"}
           </button>
@@ -418,12 +442,40 @@ function OrderModal() {
           </div>
         </>
       )}
-      {o.status === "done" && (
+      {o.status === "done" && o.armed && (
+        <>
+          <p className="m0 fw6" role="status">
+            Signed. We'll enter {c.g > 0 ? "long" : "short"} {o.sym} at {usd(o.armed.trigger)} when the price gets there.
+          </p>
+          <p className="muted m0">
+            It waits until {until(o.armed.expiresAt)}, even with the app closed. Its exit and target go on chain right after it
+            fills. Nothing is taken from your wallet until then, and you can cancel it in Positions.
+          </p>
+          <div className="row">
+            <button type="button" className="btn pri f1" onClick={() => actions.set({ order: null, tab: "positions" })}>
+              See it in Positions
+            </button>
+            <button type="button" className="btn" onClick={close}>
+              Draw another
+            </button>
+          </div>
+        </>
+      )}
+      {o.status === "done" && !o.armed && (
         <>
           {steps}
           <p className="m0 fw6">
             {c.g > 0 ? "Long" : "Short"} {o.sym} is open{o.live ? " on Jupiter" : ` at ${usd(o.fillPrice ?? c.entry)}`}.
           </p>
+          <ReadRecord reads={reads} days={days} sym={o.sym} open={Math.max(0, openN - 1)} />
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => crowd.postTrade(c, o.sym)}
+            data-tip="Share this drawing in Crowd so others can take it. Only the shape is shared, not your size."
+          >
+            <Icon n="crowd" /> Share the drawing in Crowd
+          </button>
           <div className="row">
             <button type="button" className="btn pri f1" onClick={() => actions.set({ order: null, tab: "positions" })}>
               View position

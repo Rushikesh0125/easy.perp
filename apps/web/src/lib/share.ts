@@ -60,7 +60,13 @@ export function drawCard(d: CardData, scale = 1): HTMLCanvasElement {
   g.font = "800 44px Archivo, system-ui, sans-serif";
   g.fillText(d.title, 56, 160);
   g.fillStyle = d.good ? C.gain : C.loss;
-  g.font = "800 92px Archivo, system-ui, sans-serif";
+  // Shrink the result to fit left of the chart.
+  let fs = 92;
+  g.font = `800 ${fs}px Archivo, system-ui, sans-serif`;
+  while (fs > 44 && g.measureText(d.result).width > 480) {
+    fs -= 4;
+    g.font = `800 ${fs}px Archivo, system-ui, sans-serif`;
+  }
   g.fillText(d.result, 56, 262);
   g.fillStyle = C.tx2;
   g.font = "500 22px 'IBM Plex Mono', ui-monospace, monospace";
@@ -123,10 +129,14 @@ export function drawCard(d: CardData, scale = 1): HTMLCanvasElement {
     line(d.actual ?? [], d.good ? C.gain : C.loss, 4.5);
     // legend
     g.font = "500 17px 'IBM Plex Mono', ui-monospace, monospace";
-    g.fillStyle = C.ink;
-    g.fillText("- - drawn", bx + 24, by + bh + 34);
+    let lx = bx + 24;
+    if (d.path.length > 1) {
+      g.fillStyle = C.ink;
+      g.fillText("- - drawn", lx, by + bh + 34);
+      lx += 146;
+    }
     g.fillStyle = d.good ? C.gain : C.loss;
-    g.fillText("── real price", bx + 170, by + bh + 34);
+    g.fillText("── real price", lx, by + bh + 34);
   }
 
   g.fillStyle = C.tx3;

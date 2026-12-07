@@ -6,19 +6,23 @@ import { Chart } from "../components/Chart";
 import { Icon, Ti } from "../components/Icons";
 import {
   type CoverageView,
+  cancelDip,
   closeLive,
   fetchLivePositions,
   type LivePosition,
   type LiveReceipt,
   livePath,
   protect,
+  receiptPrices,
+  type WaitingOrder,
 } from "../lib/live";
+import { crowd } from "../lib/crowd";
 import { shareCard } from "../lib/share";
 import { mapVars } from "../lib/view";
 import { actions, useApp } from "../store";
 
 export function LivePositions() {
-  const [data, setData] = useState<{ positions: LivePosition[]; receipts: LiveReceipt[] } | null>(null);
+  const [data, setData] = useState<Awaited<ReturnType<typeof fetchLivePositions>> | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -63,6 +67,13 @@ export function LivePositions() {
           </button>
         </div>
       )}
+      {!!data?.waiting?.length && (
+        <div className="cards">
+          {data.waiting.map((w) => (
+            <WaitingCard key={w.id} w={w} busy={busy === w.id} onCancel={() => act(w.id, cancelDip)} />
+          ))}
+        </div>
+      )}
       {!data ? (
         <Skeleton rows={2} size="l" label="Loading positions" />
       ) : data.positions.length ? (
@@ -79,7 +90,7 @@ export function LivePositions() {
         </div>
       ) : (
         <div className="blank">
-          <b>No open live trades</b>
+          <b>{data.waiting?.length ? "Nothing open yet" : "No open live trades"}</b>
           <span className="muted">Draw a trade on the chart to open one.</span>
           <button type="button" className="btn pri auto" onClick={() => actions.setTab("trade")}>
             <Icon n="pen" /> Draw a trade
@@ -118,6 +129,56 @@ export function LivePositions() {
         <p className="muted m0">Closed trades show a receipt here.</p>
       )}
     </div>
+  );
+}
+
+/** A dip entry waiting for its price: signed, held by our watcher, cancellable until it fires. */
+function WaitingCard({ w, busy, onCancel }: { w: WaitingOrder; busy: boolean; onCancel: () => void }) {
+  const dp = MARKETS[w.sym]?.dp ?? 2;
+  const usd = (v: number) => `$${px(v, dp)}`;
+  const away = w.mark ? Math.abs(w.mark - w.trigger) / w.mark : null;
+  const until = new Date(w.expiresAt * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  return (
+    <article className="panel pcard">
+      <div className="pc-h">
+        <span className="pill">
+          {w.dir === "up" ? "Long" : "Short"} {w.sym}
+        </span>
+        <span className="chipi" tabIndex={0} data-tip={`Exposure ${money(w.sizeUsd, 0)}, collateral ${money(w.collUsd)}.`}>
+          {(w.sizeUsd / w.collUsd).toFixed(1)}× · {money(w.sizeUsd, 0)}
+          <Ti />
+        </span>
+        <span className="state exit ml-auto">
+          <i />
+          <span>Waiting for the dip</span>
+        </span>
+      </div>
+      <div className="pc-b">
+        <p className="m0">
+          Enters at <b>{usd(w.trigger)}</b>
+          {w.mark != null && away != null && (
+            <span className="muted">
+              {" "}
+              · now {usd(w.mark)}, {(away * 100).toFixed(1)}% away
+            </span>
+          )}
+        </p>
+        <p className="muted fs-s m0">
+          Waits until {until}. Then exit {usd(w.stop)} and target {usd(w.target)} go on chain. Nothing leaves your wallet
+          before it enters.
+        </p>
+        {w.error && (
+          <p className="cflag m0">
+            <Icon n="warn" /> Last try: {w.error}
+          </p>
+        )}
+        <div className="row jend">
+          <ConfirmButton className="btn sm" disabled={busy} confirm="Cancel this order" onConfirm={onCancel}>
+            {busy ? "Cancelling…" : "Cancel"}
+          </ConfirmButton>
+        </div>
+      </div>
+    </article>
   );
 }
 
@@ -197,6 +258,14 @@ function LiveCard({
           s={px(p.stop, dp)}
         />
         <div className="row jend">
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => crowd.postLive(p)}
+            data-tip="Share this trade's line in Crowd so others can take it, starting from today's price. Only the shape is shared, not your size."
+          >
+            <Icon n="crowd" /> Post to Crowd
+          </button>
           <ConfirmButton
             className="btn sm"
             disabled={p.state !== "open" || busy}
@@ -336,20 +405,23 @@ function LiveReceiptView({ r }: { r: LiveReceipt }) {
       <button
         type="button"
         className="btn sm auto as-start"
-        onClick={() =>
+        onClick={async () => {
+          const prices = await receiptPrices(r);
+          const drawn = livePath(r.positionId, r.entry);
           shareCard({
             title: `${r.dir === "up" ? "Long" : "Short"} ${r.sym}`,
             result: `${sgn(r.net)} · ${r.collUsd ? `${r.net >= 0 ? "+" : "−"}${Math.abs((r.net / r.collUsd) * 100).toFixed(1)}%` : ""}`,
             good: r.net >= 0,
             sub: `Live on Jupiter Perps · $${px(r.entry, 2)} → $${px(r.exit, 2)}`,
             who: "easy.perp trader",
-            path: [{ t: 0, p: r.entry }],
-            actual: [
+            path: drawn?.length ? drawn : [{ t: 0, p: r.entry }],
+            actual: prices?.actual ?? [
               { t: 0, p: r.entry },
-              { t: 1, p: r.exit },
+              { t: Math.max(0.25, (r.closedAt - r.openedAt) / 3600), p: r.exit },
             ],
-          })
-        }
+            hist: prices?.hist,
+          });
+        }}
       >
         <Icon n="arrow" /> Share
       </button>

@@ -2,11 +2,12 @@
    Real ideas and the live leaderboard come from the API (/api/social/*). A seeded, simulated crowd fills the feed and
    the demo board so the demo always works, and stands in entirely when the API can't be reached.
    Ideas are stored as a shape relative to the price when posted, so anyone can take one at today's price. */
-import { calc, checkIdeaShape, isTrade, MARKETS, MIN_RANKED_TRADES, type Pt, weekOf } from "@easyperp/core";
+import { calc, checkIdeaShape, isTrade, MARKETS, MIN_RANKED_TRADES, type Pt, type Trade, weekOf } from "@easyperp/core";
 import { create } from "zustand";
 import { AUTH_MODE, useAuth } from "../auth/store";
 import { account, actions, type Span, spanFor, toast, tradeInput, useApp } from "../store";
 import { api } from "./api";
+import { livePath } from "./live";
 import { award } from "./xp";
 
 export { weekOf };
@@ -427,20 +428,55 @@ export const crowd = {
     if (!s.user) return account.signIn();
     const c = calc(tradeInput(s));
     if (!isTrade(c)) return;
-    const P = MARKETS[s.mkt]!.price;
+    await crowd.postTrade(c, s.mkt);
+  },
+  /** Share a trade's drawn line (for example the one just opened, after the chart was cleared). */
+  async postTrade(c: Trade, sym: string) {
+    if (!useApp.getState().user) return account.signIn();
+    const P = MARKETS[sym]!.price;
     const raw = c.path.filter((q) => q.t >= 0).map((q) => ({ t: q.t, r: q.p / P }));
     if (raw.length && raw[0]!.t > 0) raw.unshift({ t: 0, r: 1 });
+    await postShape(sym, c.dir, raw, P);
+  },
+  /** Share an open live trade as an idea, starting now: what's left of its drawn line (if drawn in this browser),
+      otherwise a straight line from the current price to its target by the end of the drawing or in 4 hours. */
+  async postLive(p: { id: string; sym: string; dir: "up" | "down"; entry: number; target: number; openedAt: number; mark: number | null }) {
+    if (!useApp.getState().user) return account.signIn();
+    const P = p.mark ?? MARKETS[p.sym]!.price;
+    const el = (Date.now() / 1000 - p.openedAt) / 3600;
+    const drawn = livePath(p.id, p.entry);
+    const rest = (drawn ?? []).filter((q) => q.t > el + 0.01);
+    let raw: { t: number; r: number }[];
+    if (rest.length >= 2) {
+      // The rest of the line, moved to start at today's price (the idea is a shape from now).
+      const k = P / rest[0]!.p;
+      raw = [{ t: 0, r: 1 }, ...rest.map((q) => ({ t: q.t - el, r: (q.p * k) / P }))];
+    } else {
+      const h = Math.min(24, Math.max(1, (drawn?.[drawn.length - 1]?.t ?? 0) - el, 4));
+      raw = [
+        { t: 0, r: 1 },
+        { t: h, r: p.target / P },
+      ];
+    }
+    raw = raw.filter((q) => q.t <= 24);
+    await postShape(p.sym, p.dir, raw, P);
+  },
+};
+
+/** Post a shape (time in hours from now, price as a ratio of `P`) as an idea, or to the demo Crowd when offline. */
+async function postShape(sym: string, dir: "up" | "down", raw: { t: number; r: number }[], P: number) {
+  {
     // Keep at most ~60 points (always the last), then run the server's own check so errors show here.
     const step = Math.ceil(raw.length / 60);
     const thin = raw.filter((_q, k) => k % step === 0 || k === raw.length - 1);
-    const chk = checkIdeaShape(thin, c.dir);
+    const chk = checkIdeaShape(thin, dir);
     if (!chk.ok) return toast(`Can't post this drawing: ${chk.error}.`);
     const shape = chk.shape;
     if (canWrite()) {
       try {
-        const r = await api<{ idea: IdeaOut }>("/social/ideas", { method: "POST", json: { sym: s.mkt, dir: c.dir, shape } });
+        const r = await api<{ idea: IdeaOut }>("/social/ideas", { method: "POST", json: { sym, dir, shape } });
         set((st) => ({ remote: [fromServer(r.idea), ...(st.remote ?? [])], online: true }));
-        toast(`Posted your ${s.mkt} idea to Crowd as @${r.idea.handle}`, 3500);
+        toast(`Posted your ${sym} idea to Crowd as @${r.idea.handle}`, 3500);
         award({ k: "post" });
       } catch (e) {
         toast(`Couldn't post: ${(e as Error).message}`);
@@ -448,9 +484,9 @@ export const crowd = {
       return;
     }
     const id = `I${get().seq}`;
-    const mine: Idea = { id, who: -1, sym: s.mkt, dir: c.dir, postedAt: Date.now(), shape, p0: P, tails: 0 };
+    const mine: Idea = { id, who: -1, sym, dir, postedAt: Date.now(), shape, p0: P, tails: 0 };
     set((st) => ({ ideas: [mine, ...st.ideas], seq: st.seq + 1 }));
-    toast(`Posted your ${s.mkt} idea to the demo Crowd`, 3000);
+    toast(`Posted your ${sym} idea to the demo Crowd`, 3000);
     award({ k: "post" });
     // Simulated crowd: a couple of traders take it.
     const g = seeded(Date.now() % 100_000);
@@ -462,8 +498,8 @@ export const crowd = {
         award({ k: "taken" });
       }, ms);
     }
-  },
-};
+  }
+}
 
 /* ---------- simulated activity: clock, new ideas, tails ---------- */
 setInterval(() => {

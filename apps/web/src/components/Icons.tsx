@@ -4,6 +4,9 @@ const PATHS = {
   undo: '<path d="M8 5L4 9l4 4"/><path d="M4 9h11a5 5 0 010 10h-4"/>',
   clear: '<path d="M6 6l12 12M18 6L6 18"/>',
   chev: '<path d="M6 9l6 6 6-6"/>',
+  bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/>',
+  sliders:
+    '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   warn: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.1"/>',
   trade: '<path d="M3 17l5-5 4 3 8-9"/><path d="M15 6h5v5"/>',
   pos: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
