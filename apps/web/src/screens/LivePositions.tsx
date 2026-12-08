@@ -1,9 +1,11 @@
-/* Positions in live mode: real Jupiter positions tracked by the server, with a live mark price. */
-import { JUPITER, MARKETS, money, type Pt, px, sgn } from "@easyperp/core";
+/* Positions in live mode, for every venue: Jupiter positions tracked by the server and Phoenix positions read from
+   the Phoenix account, shown the same way. Each card's venue tag says where it is. */
+import { MARKETS, money, type Pt, px, sgn, venueById } from "@easyperp/core";
 import { useCallback, useEffect, useState } from "react";
-import { ConfirmButton, Metrics, PriceMap, Skeleton } from "../components/Bits";
+import { ConfirmButton, Metrics, PriceMap, Skeleton, VenueTag } from "../components/Bits";
 import { Chart } from "../components/Chart";
 import { Icon, Ti } from "../components/Icons";
+import { crowd } from "../lib/crowd";
 import {
   type CoverageView,
   cancelDip,
@@ -16,24 +18,30 @@ import {
   receiptPrices,
   type WaitingOrder,
 } from "../lib/live";
-import { crowd } from "../lib/crowd";
+import { cancelPhoenix, closePhoenix, fetchPhoenix, type PhxAccountView, phoenixAsLive, refreshPhoenix } from "../lib/phoenix";
 import { shareCard } from "../lib/share";
 import { mapVars } from "../lib/view";
 import { actions, useApp } from "../store";
 
 export function LivePositions() {
-  const [data, setData] = useState<Awaited<ReturnType<typeof fetchLivePositions>> | null>(null);
+  const [jup, setJup] = useState<Awaited<ReturnType<typeof fetchLivePositions>> | null>(null);
+  const [phx, setPhx] = useState<PhxAccountView | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const onPhoenix = useApp((s) => s.venueId === "phoenix");
   const load = useCallback(() => {
-    fetchLivePositions()
-      .then((d) => {
-        setData(d);
-        setErr(null);
-      })
-      .catch((e) => setErr((e as Error).message));
-  }, []);
+    // Jupiter from our server; Phoenix from the Phoenix account. When Phoenix is the trading venue, refreshPhoenix
+    // also keeps the header balance and close detection current. A failure on one venue doesn't hide the other.
+    const errs: string[] = [];
+    const fail = (venue: string) => (e: unknown) => {
+      errs.push(`${venue}: ${(e as Error).message.replace(/\.$/, "")}`);
+    };
+    Promise.all([
+      fetchLivePositions().then(setJup, fail("Jupiter")),
+      (onPhoenix ? refreshPhoenix() : fetchPhoenix()).then(setPhx, fail("Phoenix")),
+    ]).then(() => setErr(errs.length ? errs.join("; ") : null));
+  }, [onPhoenix]);
   useEffect(() => {
     load();
     const t = setInterval(load, 4000);
@@ -45,6 +53,15 @@ export function LivePositions() {
     setBusy(null);
     load();
   };
+  const phxLive = phx ? phoenixAsLive(phx) : { positions: [], waiting: [] };
+  const data =
+    jup || phx
+      ? {
+          positions: [...(jup?.positions ?? []), ...phxLive.positions],
+          waiting: [...(jup?.waiting ?? []), ...phxLive.waiting],
+          receipts: jup?.receipts ?? [],
+        }
+      : null;
 
   return (
     <div className="page">
@@ -53,15 +70,15 @@ export function LivePositions() {
         <span
           className="chipi"
           tabIndex={0}
-          data-tip="Real positions on Jupiter Perps (Solana mainnet). Prices update every few seconds."
+          data-tip="Real positions on Solana mainnet, on every venue you trade on. Each card's tag says where it is. Prices update every few seconds."
         >
-          Live · Jupiter
+          Live
           <Ti />
         </span>
       </div>
       {err && (
         <div className="row" role="alert">
-          <span className="muted">Couldn't load positions: {err.replace(/\.$/, "")}. It retries every few seconds.</span>
+          <span className="muted">Couldn't load positions ({err}). It retries every few seconds.</span>
           <button type="button" className="btn sm" onClick={load}>
             Try now
           </button>
@@ -70,7 +87,12 @@ export function LivePositions() {
       {!!data?.waiting?.length && (
         <div className="cards">
           {data.waiting.map((w) => (
-            <WaitingCard key={w.id} w={w} busy={busy === w.id} onCancel={() => act(w.id, cancelDip)} />
+            <WaitingCard
+              key={w.id}
+              w={w}
+              busy={busy === w.id}
+              onCancel={() => act(w.id, w.venue === "phoenix" ? () => cancelPhoenix(w.sym) : cancelDip)}
+            />
           ))}
         </div>
       )}
@@ -84,7 +106,7 @@ export function LivePositions() {
               p={p}
               busy={busy === p.id}
               onProtect={() => act(p.id, protect)}
-              onClose={() => act(p.id, closeLive)}
+              onClose={() => act(p.id, p.venue === "phoenix" ? () => closePhoenix(p.sym) : closeLive)}
             />
           ))}
         </div>
@@ -113,6 +135,7 @@ export function LivePositions() {
                 <span className="pill">
                   {r.dir === "up" ? "Long" : "Short"} {r.sym}
                 </span>
+                <VenueTag v="jupiter" />
                 <span className="muted fs-s">
                   {{ manual: "You closed it", target: "Target reached", exit: "Planned exit", liq: "Forced close" }[r.reason] ??
                     r.reason}{" "}
@@ -138,14 +161,21 @@ function WaitingCard({ w, busy, onCancel }: { w: WaitingOrder; busy: boolean; on
   const usd = (v: number) => `$${px(v, dp)}`;
   const away = w.mark ? Math.abs(w.mark - w.trigger) / w.mark : null;
   const until = new Date(w.expiresAt * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  const lv = (v: number | null) => (v != null ? usd(v) : "—");
   return (
     <article className="panel pcard">
       <div className="pc-h">
         <span className="pill">
           {w.dir === "up" ? "Long" : "Short"} {w.sym}
         </span>
-        <span className="chipi" tabIndex={0} data-tip={`Exposure ${money(w.sizeUsd, 0)}, collateral ${money(w.collUsd)}.`}>
-          {(w.sizeUsd / w.collUsd).toFixed(1)}× · {money(w.sizeUsd, 0)}
+        <VenueTag v={w.venue ?? "jupiter"} />
+        <span
+          className="chipi"
+          tabIndex={0}
+          data-tip={`Exposure ${money(w.sizeUsd, 0)}${w.collUsd != null ? `, collateral ${money(w.collUsd)}` : ""}.`}
+        >
+          {w.collUsd != null ? `${(w.sizeUsd / w.collUsd).toFixed(1)}× · ` : ""}
+          {money(w.sizeUsd, 0)}
           <Ti />
         </span>
         <span className="state exit ml-auto">
@@ -164,8 +194,9 @@ function WaitingCard({ w, busy, onCancel }: { w: WaitingOrder; busy: boolean; on
           )}
         </p>
         <p className="muted fs-s m0">
-          Waits until {until}. Then exit {usd(w.stop)} and target {usd(w.target)} go on chain. Nothing leaves your wallet
-          before it enters.
+          {w.venue === "phoenix"
+            ? `Rests on Phoenix's book until it fills or you cancel it. Exit ${lv(w.stop)} and target ${lv(w.target)} are attached and start when it fills. Its collateral waits in your Phoenix balance.`
+            : `Waits until ${until}. Then exit ${lv(w.stop)} and target ${lv(w.target)} go on chain. Nothing leaves your wallet before it enters.`}
         </p>
         {w.error && (
           <p className="cflag m0">
@@ -196,7 +227,9 @@ function LiveCard({
   const dp = MARKETS[p.sym]?.dp ?? 2;
   const g = p.dir === "up" ? 1 : -1;
   const mark = p.mark ?? p.entry;
-  const net = (p.sizeUsd * g * (mark - p.entry)) / p.entry - p.sizeUsd * (JUPITER.feeOpen + JUPITER.feeClose);
+  const V = venueById(p.venue ?? "jupiter");
+  const phx = V.id === "phoenix";
+  const net = (p.sizeUsd * g * (mark - p.entry)) / p.entry - p.sizeUsd * (V.feeOpen + V.feeClose) + (p.funding ?? 0);
   const usd = (v: number) => `$${px(v, dp)}`;
   return (
     <article className="panel pcard" style={mapVars([p.liq, p.stop, p.entry, p.target], mark) as React.CSSProperties}>
@@ -204,8 +237,14 @@ function LiveCard({
         <span className="pill">
           {p.dir === "up" ? "Long" : "Short"} {p.sym}
         </span>
-        <span className="chipi" tabIndex={0} data-tip={`Exposure ${money(p.sizeUsd, 0)}, collateral ${money(p.collUsd)}.`}>
-          {(p.sizeUsd / p.collUsd).toFixed(1)}× · {money(p.sizeUsd, 0)}
+        <VenueTag v={p.venue ?? "jupiter"} />
+        <span
+          className="chipi"
+          tabIndex={0}
+          data-tip={`Exposure ${money(p.sizeUsd, 0)}${p.collUsd != null ? `, collateral ${money(p.collUsd)}` : ""}.${phx ? " Phoenix backs it with your whole Phoenix balance (cross margin)." : ""}`}
+        >
+          {p.collUsd != null ? `${(p.sizeUsd / p.collUsd).toFixed(1)}× · ` : ""}
+          {money(p.sizeUsd, 0)}
           <Ti />
         </span>
         <span className={`state ${p.state === "exit" ? "exit" : "live"} ml-auto`}>
@@ -216,12 +255,21 @@ function LiveCard({
       <div className="pc-b">
         {!p.protected && p.state === "open" && (
           <div className="cflag jsb w100">
-            <span>
-              <Icon n="warn" /> Exit and target are not on chain yet
-            </span>
-            <button type="button" className="btn sm" onClick={onProtect} disabled={busy}>
-              {busy ? "Approving…" : "Set them"}
-            </button>
+            {phx ? (
+              // Phoenix attaches exit and target when the trade opens; there is no separate step to add them.
+              <span>
+                <Icon n="warn" /> No exit or target on Phoenix. Close it here when you're done.
+              </span>
+            ) : (
+              <>
+                <span>
+                  <Icon n="warn" /> Exit and target are not on chain yet
+                </span>
+                <button type="button" className="btn sm" onClick={onProtect} disabled={busy}>
+                  {busy ? "Approving…" : "Set them"}
+                </button>
+              </>
+            )}
           </div>
         )}
         {p.needs === "close" && p.state === "open" && (
@@ -237,26 +285,36 @@ function LiveCard({
         <LiveChart p={p} mark={mark} />
         {p.coverage && <CoverageLine c={p.coverage} />}
         <Metrics
-          commit={money(p.collUsd, 0)}
+          commit={p.collUsd != null ? money(p.collUsd, 0) : usd(p.entry)}
           gain={sgn(net, 2)}
           loss={usd(mark)}
-          labels={["Committed", "Net now", "Price now"]}
+          labels={[p.collUsd != null ? "Committed" : "Entry", "Net now", "Price now"]}
           cls={["", net >= 0 ? "g" : "l", ""]}
           tips={{
-            commit: "USDC collateral held by Jupiter for this position.",
-            target: "Estimate if you closed now: price result minus open and close fees. Borrow fees so far are not included.",
+            commit:
+              p.collUsd == null
+                ? `Average entry price on ${V.label}.`
+                : phx
+                  ? "Collateral this trade was sized for. Phoenix holds it in your Phoenix balance, which backs all your Phoenix trades."
+                  : "USDC collateral held by Jupiter for this position.",
+            target: phx
+              ? "Estimate if you closed now: price result minus Phoenix's taker fees both ways, plus funding so far."
+              : "Estimate if you closed now: price result minus open and close fees. Borrow fees so far are not included.",
             exit: "Live mark price.",
           }}
         />
-        <PriceMap
-          now
-          tip={`Now ${usd(mark)}. Entry ${usd(p.entry)}. Planned exit ${usd(p.stop)}. Target ${usd(p.target)}. Forced close about ${usd(p.liq)}.`}
-          entryKind="Entry"
-          e={px(p.entry, dp)}
-          t={px(p.target, dp)}
-          f={px(p.liq, dp)}
-          s={px(p.stop, dp)}
-        />
+        {p.funding != null && <p className="muted fs-s m0">Funding so far {sgn(p.funding, 2)}.</p>}
+        {(p.protected || !phx) && (
+          <PriceMap
+            now
+            tip={`Now ${usd(mark)}. Entry ${usd(p.entry)}. Planned exit ${usd(p.stop)}. Target ${usd(p.target)}. Forced close about ${usd(p.liq)}.`}
+            entryKind="Entry"
+            e={px(p.entry, dp)}
+            t={px(p.target, dp)}
+            f={px(p.liq, dp)}
+            s={px(p.stop, dp)}
+          />
+        )}
         <div className="row jend">
           <button
             type="button"
@@ -281,8 +339,14 @@ function LiveCard({
 }
 
 /** The trade on a small chart: real price before and since the open, your drawn line (when it was drawn in this
-    browser) and the exit, target and forced-close levels. Time 0 is the open. */
-function LiveChart({ p, mark }: { p: LivePosition; mark: number }) {
+    browser) and the exit, target and forced-close levels. Time 0 is the open. Also used by Phoenix positions. */
+export function LiveChart({
+  p,
+  mark,
+}: {
+  p: Pick<LivePosition, "id" | "sym" | "dir" | "entry" | "stop" | "target" | "liq" | "openedAt">;
+  mark: number;
+}) {
   useApp((s) => s.mktVer); // redraw on every price tick
   const m = MARKETS[p.sym];
   if (!m) return null;

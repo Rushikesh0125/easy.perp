@@ -206,36 +206,6 @@ function QuickPick() {
           ))}
         </div>
       </div>
-      <div className="rng">
-        <div className="rh">
-          <label
-            htmlFor="qconf"
-            tabIndex={0}
-            data-tip="Your confidence scales how much of your budget is used, from half to all of it. Market conditions can still lower the size."
-          >
-            Your confidence
-            <Ti />
-          </label>
-          <span className="val">{s.conf}%</span>
-        </div>
-        <input
-          id="qconf"
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={s.conf}
-          style={{ "--p": `${s.conf}%` } as React.CSSProperties}
-          onChange={(e) => actions.set({ conf: +e.target.value })}
-        />
-        <div className="ticks">
-          <span>Unsure</span>
-          <span>
-            Uses {money(s.budget * (0.5 + (0.5 * s.conf) / 100), 0)} of {money(s.budget, 0)}
-          </span>
-          <span>Sure</span>
-        </div>
-      </div>
       <button type="button" className="btn pri" onClick={() => actions.set({ input: "updown", quick: false })}>
         Use quick pick
       </button>
@@ -260,7 +230,8 @@ function OrderModal() {
   useEffect(() => {
     if (o.live) loadVault();
   }, [o.live]);
-  const terms = o.live ? vaultTerms(vault, c.E) : null;
+  // The funding vault covers Jupiter's borrow fee; it doesn't apply to Phoenix trades.
+  const terms = o.live && VENUE.id === "jupiter" ? vaultTerms(vault, c.E) : null;
   const liveDip = !!o.live && c.entryMode === "dip";
   const until = (sec: number) =>
     new Date(sec * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
@@ -398,8 +369,8 @@ function OrderModal() {
             {liveDip
               ? `Real funds. You sign the entry and its exit and target now; we send the entry when ${o.sym} reaches ${usd(o.liveLevels?.entry ?? c.entry)}, until your line ends, even with the app closed. Cancel any time in Positions. The first dip order also needs a one-time wallet setup (about 0.003 SOL, which stays yours).`
               : o.live
-              ? "Real funds. Your drawing is kept in percent and placed at the live price. You'll approve two wallet requests: the trade, then its exit and target."
-              : `Planned exits may fill at a different price. The ${VENUE.carryLabel.toLowerCase()} fee can change.`}
+                ? "Real funds. Your drawing is kept in percent and placed at the live price. You'll approve two wallet requests: the trade, then its exit and target."
+                : `Planned exits may fill at a different price. The ${VENUE.carryLabel.toLowerCase()} fee can change.`}
           </p>
           <label className="toggle remind">
             <input type="checkbox" checked={remind} onChange={(e) => actions.setRemind(e.target.checked)} />
@@ -410,8 +381,8 @@ function OrderModal() {
             {liveDip
               ? `Sign and wait for ${usd(o.liveLevels?.entry ?? c.entry)} · ${money(c.coll, 0)} USDC`
               : o.live
-              ? `Confirm live trade · ${money(c.coll, 0)} USDC${terms ? ` + ${money(terms.fee, 2)} fee` : ""}`
-              : "Confirm demo trade"}
+                ? `Confirm live trade · ${money(c.coll, 0)} USDC${terms ? ` + ${money(terms.fee, 2)} fee` : ""}`
+                : "Confirm demo trade"}
           </button>
         </>
       )}
@@ -421,7 +392,6 @@ function OrderModal() {
           <button type="button" className="btn pri" disabled>
             Working… please wait
           </button>
-          <p className="fine">You can't submit twice. This order has ID {o.key}.</p>
         </>
       )}
       {o.status === "failed" && (
@@ -445,11 +415,14 @@ function OrderModal() {
       {o.status === "done" && o.armed && (
         <>
           <p className="m0 fw6" role="status">
-            Signed. We'll enter {c.g > 0 ? "long" : "short"} {o.sym} at {usd(o.armed.trigger)} when the price gets there.
+            {VENUE.id === "phoenix"
+              ? `On Phoenix's book: it enters ${c.g > 0 ? "long" : "short"} ${o.sym} at ${usd(o.armed.trigger)} if the price gets there.`
+              : `Signed. We'll enter ${c.g > 0 ? "long" : "short"} ${o.sym} at ${usd(o.armed.trigger)} when the price gets there.`}
           </p>
           <p className="muted m0">
-            It waits until {until(o.armed.expiresAt)}, even with the app closed. Its exit and target go on chain right after it
-            fills. Nothing is taken from your wallet until then, and you can cancel it in Positions.
+            {VENUE.id === "phoenix"
+              ? "It waits on Phoenix's book until it fills or you cancel it in Positions, even with the app closed. Its exit and target are attached and start when it fills. Its collateral stays in your Phoenix account meanwhile."
+              : `It waits until ${until(o.armed.expiresAt)}, even with the app closed. Its exit and target go on chain right after it fills. Nothing is taken from your wallet until then, and you can cancel it in Positions.`}
           </p>
           <div className="row">
             <button type="button" className="btn pri f1" onClick={() => actions.set({ order: null, tab: "positions" })}>
@@ -465,7 +438,7 @@ function OrderModal() {
         <>
           {steps}
           <p className="m0 fw6">
-            {c.g > 0 ? "Long" : "Short"} {o.sym} is open{o.live ? " on Jupiter" : ` at ${usd(o.fillPrice ?? c.entry)}`}.
+            {c.g > 0 ? "Long" : "Short"} {o.sym} is open{o.live ? ` on ${VENUE.label}` : ` at ${usd(o.fillPrice ?? c.entry)}`}.
           </p>
           <ReadRecord reads={reads} days={days} sym={o.sym} open={Math.max(0, openN - 1)} />
           <button
@@ -687,12 +660,12 @@ function Onboarding() {
       </>,
     ],
     [
-      "Choose a risk budget",
+      "Choose a trade amount",
       <>
-        <p className="m0">The most you plan to lose on one trade if its exit triggers.</p>
+        <p className="m0">What each trade puts in. The exit you set on the chart decides what it can lose.</p>
         <div className="choice">
-          {[10, 25, 50, 100].map((v) => (
-            <button type="button" key={v} className={s.budget === v ? "on" : ""} onClick={() => actions.set({ budget: v })}>
+          {[25, 50, 100, 250].map((v) => (
+            <button type="button" key={v} className={s.size === v ? "on" : ""} onClick={() => actions.set({ size: v })}>
               ${v}
             </button>
           ))}

@@ -1,14 +1,16 @@
-import { money } from "@easyperp/core";
+import { money, VENUES, type VenueId } from "@easyperp/core";
+import { useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { AUTH_MODE, useAuth } from "../auth/store";
 import { ConfirmButton } from "../components/Bits";
 import { Icon, Ti } from "../components/Icons";
 import { WalletPanel } from "../components/WalletPanel";
+import { withdrawPhoenix } from "../lib/phoenix";
 import { account, actions, toast, useApp, VENUE } from "../store";
 
 /** Theme and the settings the next drawing starts from. */
 function Settings() {
-  const { mode, budget, lev } = useApp(useShallow((s) => ({ mode: s.mode, budget: s.budget, lev: s.lev })));
+  const { mode, size, lev } = useApp(useShallow((s) => ({ mode: s.mode, size: s.size, lev: s.lev })));
   return (
     <section className="panel">
       <h2>Settings</h2>
@@ -29,19 +31,16 @@ function Settings() {
         </div>
       </div>
       <div className="setrow">
-        <span
-          tabIndex={0}
-          data-tip="The most a trade plans to lose if its exit triggers, fees included. Each new trade is sized from it."
-        >
-          Risk budget
+        <span tabIndex={0} data-tip="What each new trade puts in. Its loss follows from the exit you set on the chart.">
+          Trade amount
           <Ti />
         </span>
         <div className="step">
-          <button type="button" onClick={() => actions.nudgeBudget(-1)} aria-label="Lower risk budget">
+          <button type="button" onClick={() => actions.nudgeSize(-1)} aria-label="Smaller trade amount">
             −
           </button>
-          <b>{money(budget, 0)}</b>
-          <button type="button" onClick={() => actions.nudgeBudget(1)} aria-label="Raise risk budget">
+          <b>{money(size, 0)}</b>
+          <button type="button" onClick={() => actions.nudgeSize(1)} aria-label="Bigger trade amount">
             +
           </button>
         </div>
@@ -171,7 +170,9 @@ export function Account() {
             <i />
             <span>Trading</span>
           </div>
-          {s.venueMode === "live" ? (
+          {s.venueMode === "live" && s.venueId === "phoenix" ? (
+            <PhoenixBalance free={s.phxFree} />
+          ) : s.venueMode === "live" ? (
             <p className="muted m0 fs-s">
               Live trades are paid straight from your wallet's USDC and pay back into it. There is nothing to move.
             </p>
@@ -183,7 +184,7 @@ export function Account() {
               <span
                 className="chipi"
                 tabIndex={0}
-                data-tip="Trades use demo funds until live trading on Jupiter is switched on. Your real wallet balance is not touched."
+                data-tip={`Trades use demo funds until live trading on ${VENUE.label} is switched on. Your real wallet balance is not touched.`}
               >
                 Demo until live
                 <Ti />
@@ -204,17 +205,36 @@ export function Account() {
         <section className="panel">
           <h2>Trading defaults</h2>
           <div className="step">
-            <span className="lbl">Risk budget</span>
-            <button type="button" onClick={() => actions.nudgeBudget(-1)} aria-label="Lower risk budget">
+            <span className="lbl">Trade amount</span>
+            <button type="button" onClick={() => actions.nudgeSize(-1)} aria-label="Smaller trade amount">
               −
             </button>
-            <b aria-live="polite">{money(s.budget, 0)}</b>
-            <button type="button" onClick={() => actions.nudgeBudget(1)} aria-label="Raise risk budget">
+            <b aria-live="polite">{money(s.size, 0)}</b>
+            <button type="button" onClick={() => actions.nudgeSize(1)} aria-label="Bigger trade amount">
               +
             </button>
           </div>
-          <label className="lbl" htmlFor="venue">
+          <label className="lbl" htmlFor="venue-id">
             Execution venue
+          </label>
+          <select
+            className="select"
+            id="venue-id"
+            value={s.venueId}
+            onChange={(e) => {
+              const v = e.target.value as VenueId;
+              actions.setVenueId(v);
+              toast(`Trades now go to ${VENUES.find((x) => x.id === v)?.label}`);
+            }}
+          >
+            {VENUES.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.label} · {v.id === "phoenix" ? "order book, up to 25-40×" : "pool, oracle price"}
+              </option>
+            ))}
+          </select>
+          <label className="lbl" htmlFor="venue">
+            Mode
           </label>
           <select
             className="select"
@@ -226,9 +246,9 @@ export function Account() {
               toast(m === "live" ? "Live trading on: trades use real USDC from your wallet" : "Back to demo trading");
             }}
           >
-            <option value="sim">{VENUE.label} · demo</option>
+            <option value="sim">Demo</option>
             <option value="live" disabled={!canLive}>
-              {VENUE.label} · live (real funds){canLive ? "" : " · sign in with Google first"}
+              Live (real funds){canLive ? "" : " · sign in with Google first"}
             </option>
           </select>
           <span className="lbl">Settlement chain</span>
@@ -257,5 +277,43 @@ export function Account() {
         </section>
       </div>
     </div>
+  );
+}
+
+/** Phoenix live mode: USDC sitting in the Phoenix account. Trades top it up from the wallet as needed; closes pay
+ *  into it, so this is where the user brings money back to the wallet. */
+function PhoenixBalance({ free }: { free: number | null }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <div className="setrow">
+        <span
+          tabIndex={0}
+          data-tip="USDC in your Phoenix account that no open trade needs. New trades use it first, then move only the rest from your wallet."
+        >
+          In Phoenix, free
+          <Ti />
+        </span>
+        <b>{free == null ? "—" : money(free)}</b>
+      </div>
+      <p className="muted m0 fs-s">
+        Trades move USDC from your wallet into Phoenix as they need it. Closed trades pay into Phoenix; withdraw to bring it back
+        to your wallet.
+      </p>
+      <div className="row">
+        <ConfirmButton
+          className="btn sm"
+          disabled={busy || !free || free < 0.01}
+          confirm={`Withdraw ${money(free ?? 0)} to your wallet`}
+          onConfirm={async () => {
+            setBusy(true);
+            await withdrawPhoenix();
+            setBusy(false);
+          }}
+        >
+          {busy ? "Withdrawing…" : "Withdraw to wallet"}
+        </ConfirmButton>
+      </div>
+    </>
   );
 }

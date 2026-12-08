@@ -3,70 +3,49 @@
 import { type Market, money, px, type Trade } from "@easyperp/core";
 import { type ReactNode, useState } from "react";
 import type { TradeView } from "../lib/view";
-import { actions, bal, useApp, VENUE } from "../store";
+import { actions, bal, maxColl, useApp, VENUE } from "../store";
 import { Icon, type IconName } from "./Icons";
 
-const LOSS_STEPS = [5, 10, 15, 20, 25, 35, 50, 75, 100, 150, 200, 300, 500, 750, 1000];
-
-/** Size by amount (collateral) or by the most you'd lose at the exit, with the win and loss it gives right under it. */
+/** Size by amount (collateral). The loss follows from the exit set on the chart, shown right under it. */
 export function SizeBox({ c, m, V }: { c: Trade; m: Market; V: TradeView }) {
-  const size = useApp((s) => s.size);
-  const budget = useApp((s) => s.budget);
   const balance = useApp((s) => bal(s));
+  const most = useApp((s) => maxColl(s));
   const [draft, setDraft] = useState<string | null>(null);
-  const byLoss = size == null;
-  const val = byLoss ? budget : Math.round(c.coll);
+  const val = Math.round(c.coll);
   const commit = () => {
     if (draft == null) return;
     const n = Number.parseFloat(draft.replace(/[^0-9.]/g, ""));
     setDraft(null);
-    if (n > 0) (byLoss ? actions.setBudget : actions.setSize)(n);
+    if (n > 0) actions.setSize(n);
   };
-  const step = (d: 1 | -1) => {
-    if (!byLoss) return actions.nudgeSize(d);
-    const next = d > 0 ? LOSS_STEPS.find((x) => x > budget) : [...LOSS_STEPS].reverse().find((x) => x < budget);
-    if (next != null) actions.setBudget(next);
-  };
-  const maxAmt = Math.max(VENUE.minCollateral, Math.floor(balance));
-  const chips: { label: string; on: boolean; pick: () => void }[] = byLoss
-    ? [10, 25, 50, 100]
-        .filter((v) => v <= balance)
-        .map((v) => ({ label: `$${v}`, on: budget === v, pick: () => actions.setBudget(v) }))
-    : [
-        ...[50, 100, 250, 500]
-          .filter((v) => v < maxAmt)
-          .map((v) => ({ label: `$${v}`, on: Math.round(c.coll) === v, pick: () => actions.setSize(v) })),
-        { label: "Max", on: Math.round(c.coll) >= maxAmt, pick: () => actions.setSize(maxAmt) },
-      ];
+  const maxAmt = Math.max(VENUE.minCollateral, Math.floor(most));
+  const chips: { label: string; on: boolean; pick: () => void }[] = [
+    ...[50, 100, 250, 500]
+      .filter((v) => v < maxAmt)
+      .map((v) => ({ label: `$${v}`, on: Math.round(c.coll) === v, pick: () => actions.setSize(v) })),
+    { label: "Max", on: Math.round(c.coll) >= maxAmt, pick: () => actions.setSize(maxAmt) },
+  ];
   const pct = (p: number) => ((Math.abs(p - c.entry) / c.entry) * 100).toFixed(1);
-  const capNote = c.cap === "bal" ? " · limited by your balance" : c.cap === "vol" ? " · largest size here" : "";
-  const sub = byLoss
-    ? `Puts in ${money(c.coll, 0)} at ${c.lev}×${capNote}`
-    : `Controls ${money(c.E, 0)} of ${m.sym} at ${c.lev}×${capNote}`;
+  const capNote =
+    c.cap === "bal"
+      ? most < balance
+        ? ` · ${money(most, 0)} per-trade limit for now`
+        : " · limited by your balance"
+      : c.cap === "vol"
+        ? " · largest size here"
+        : "";
+  const sub = `Controls ${money(c.E, 0)} of ${m.sym} at ${c.lev}×${capNote}`;
   return (
     <section className="szbox" aria-label="Trade size">
       <div className="szb-top">
-        <div className="szb-mode" role="group" aria-label="Size by">
-          <button type="button" aria-pressed={!byLoss} onClick={() => byLoss && actions.setSize(c.coll)}>
-            Amount
-          </button>
-          <button
-            type="button"
-            aria-pressed={byLoss}
-            onClick={() => !byLoss && actions.setBudget(Math.max(1, Math.round(c.loss)))}
-            data-tip="Pick the most you'd lose if your exit triggers, fees included. The size follows from it."
-          >
-            Max loss
-          </button>
-        </div>
         <span className="szb-bal">Balance {money(balance, 0)}</span>
       </div>
       <div className="szb-val">
-        <button type="button" className="szb-step" onClick={() => step(-1)} aria-label={byLoss ? "Lower max loss" : "Smaller trade"}>
+        <button type="button" className="szb-step" onClick={() => actions.nudgeSize(-1)} aria-label="Smaller trade">
           −
         </button>
         <div className="szb-num">
-          <label htmlFor="szb-in">{byLoss ? "Lose at most" : "Put in"}</label>
+          <label htmlFor="szb-in">Put in</label>
           <input
             id="szb-in"
             inputMode="decimal"
@@ -88,7 +67,7 @@ export function SizeBox({ c, m, V }: { c: Trade; m: Market; V: TradeView }) {
           />
           <small>{sub}</small>
         </div>
-        <button type="button" className="szb-step" onClick={() => step(1)} aria-label={byLoss ? "Raise max loss" : "Bigger trade"}>
+        <button type="button" className="szb-step" onClick={() => actions.nudgeSize(1)} aria-label="Bigger trade">
           +
         </button>
       </div>

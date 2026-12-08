@@ -12,7 +12,7 @@ import { Earn } from "./screens/Earn";
 import { Positions } from "./screens/Positions";
 import { Practice } from "./screens/Practice";
 import { Trade } from "./screens/Trade";
-import { account, actions, type Product, type Tab, useApp } from "./store";
+import { account, actions, type Product, type Tab, useApp, VENUE } from "./store";
 
 /** One set of sections for both products; Account sits behind the person icon in the top bar. */
 const NAV: [Tab, string, IconName][] = [
@@ -69,7 +69,7 @@ function TopBar() {
           <span
             className="demo live"
             tabIndex={0}
-            data-tip="Live trading: orders go to Jupiter Perps on Solana mainnet with real USDC."
+            data-tip={`Live trading: orders go to ${VENUE.label} on Solana mainnet with real USDC.`}
           >
             Live
           </span>
@@ -79,8 +79,8 @@ function TopBar() {
             tabIndex={0}
             data-tip={
               s.priceSource === "live"
-                ? "Prices are live. Trades, balances and fills are simulated with Jupiter Perps fees. No real funds move."
-                : "Prices, balances and fills are simulated with Jupiter Perps fees. No real funds move."
+                ? `Prices are live. Trades, balances and fills are simulated with ${VENUE.label} fees. No real funds move.`
+                : `Prices, balances and fills are simulated with ${VENUE.label} fees. No real funds move.`
             }
           >
             Demo
@@ -183,13 +183,17 @@ function useHashTab() {
  *  opened with the reminder on announces its result. */
 function useLiveCloses() {
   const live = useApp((s) => s.venueMode === "live" && !!s.user);
+  const venueId = useApp((s) => s.venueId);
   useEffect(() => {
     if (!live) return;
-    const tick = () => void checkLiveCloses().catch(() => {});
+    const tick = () =>
+      void (
+        useApp.getState().venueId === "phoenix" ? import("./lib/phoenix").then((m) => m.refreshPhoenix()) : checkLiveCloses()
+      ).catch(() => {});
     tick();
     const id = setInterval(tick, 20_000);
     return () => clearInterval(id);
-  }, [live]);
+  }, [live, venueId]);
 }
 
 /** In live mode the wallet's USDC is the trading balance: keep it fresh (trades spend it, closes pay into it). */

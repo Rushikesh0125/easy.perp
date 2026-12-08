@@ -29,7 +29,13 @@ export function mapVars(pts: [number, number, number, number], nowP?: number): R
   const f = Math.min(Math.max(pts[0], cLo - gap), cHi + gap);
   const lo = Math.min(cLo, f),
     hi = Math.max(cHi, f);
-  const pos = (p: number) => `${(((Math.min(Math.max(p, lo), hi) - lo) / (hi - lo || 1)) * 100).toFixed(1)}%`;
+  // The map reads left to right from forced close to target. A short's target is below its entry, so its axis is
+  // flipped: otherwise the target and forced-close labels would sit at the wrong ends and spill out of the card.
+  const flip = pts[3] < pts[2];
+  const pos = (p: number) => {
+    const x = ((Math.min(Math.max(p, lo), hi) - lo) / (hi - lo || 1)) * 100;
+    return `${(flip ? 100 - x : x).toFixed(1)}%`;
+  };
   const o: Record<string, string> = { "--xf": pos(pts[0]), "--xs": pos(pts[1]), "--xe": pos(pts[2]), "--xt": pos(pts[3]) };
   if (nowP != null) o["--xn"] = pos(nowP);
   return o;
@@ -46,7 +52,8 @@ export function tradeView(c: Trade, m: Market, inp: TradeInput, signedIn: boolea
     : inp.mode === "updown"
       ? `Your confidence (${inp.conf}%) puts ${money(c.risk, 0)} of your ${money(inp.budget, 0)} budget at risk. `
       : "";
-  if (!c.sized) why += `Sized so closing at your planned exit loses about ${money(c.loss)} of your ${money(c.budget, 0)} risk budget, fees included.`;
+  if (!c.sized)
+    why += `Sized so closing at your planned exit loses about ${money(c.loss)} of your ${money(c.budget, 0)} risk budget, fees included.`;
   if (c.exitMode === "wide" && !c.sized) why += " The wider exit means a smaller position.";
   if (c.cap === "vol") why += ` Capped at ${money(m.cap, 0)}: bigger orders would move the price.`;
   if (c.cap === "bal") why += " Limited by your trading balance.";

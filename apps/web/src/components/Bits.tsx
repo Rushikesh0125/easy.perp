@@ -1,5 +1,5 @@
 /* Shared visual-first building blocks: metric tiles, reward:risk bar, price map, signals. */
-import type { Signal } from "@easyperp/core";
+import { type Signal, type VenueId, venueById } from "@easyperp/core";
 import { useEffect, useRef, useState } from "react";
 import { Icon, Ti } from "./Icons";
 
@@ -55,6 +55,16 @@ export function ConfirmButton(p: {
       <button type="button" className="btn sm" onClick={() => setArmed(false)}>
         Cancel
       </button>
+    </span>
+  );
+}
+
+/** Which venue a position is on. The one place the venue is named on a position: card headers and receipts. */
+export function VenueTag({ v }: { v: VenueId }) {
+  const V = venueById(v);
+  return (
+    <span className={`vtag ${v}`} tabIndex={0} data-tip={`On ${V.label}, Solana mainnet.`}>
+      {V.label.replace(/ Perps$/, "")}
     </span>
   );
 }

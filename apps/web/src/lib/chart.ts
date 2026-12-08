@@ -126,11 +126,11 @@ function smoothD(P: number[][]) {
 }
 const lineD = (P: number[][]) => (P.length ? `M${P.map((p) => `${f1(p[0]!)},${f1(p[1]!)}`).join(" L")}` : "");
 
-function tag(x: number, y: number, txt: string, cls: string, anchor: "start" | "middle" | "end" = "start") {
+function tag(x: number, y: number, txt: string, cls: string, anchor: "start" | "middle" | "end" = "start", grab?: string) {
   const w = txt.length * 7.2 + 14,
     h = 19;
   const rx = anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x;
-  return `<g class="tag ${cls}"><rect x="${f1(rx)}" y="${f1(y - h / 2)}" width="${f1(w)}" height="${h}"/><text x="${f1(rx + 7)}" y="${f1(y + 3.8)}">${txt}</text></g>`;
+  return `<g class="tag ${cls}"${grab ? ` data-grab="${grab}"` : ""}><rect x="${f1(rx)}" y="${f1(y - h / 2)}" width="${f1(w)}" height="${h}"/><text x="${f1(rx + 7)}" y="${f1(y + 3.8)}">${txt}</text></g>`;
 }
 function niceStep(span: number) {
   const raw = span / 5,
@@ -282,7 +282,9 @@ export function renderChart(
     s += `<text class="c-invite" style="font-size:${fs}px" x="${tx}" y="${ty}" text-anchor="middle">${t1}</text>`;
     if (room >= 110) s += `<text class="c-invite2" x="${tx}" y="${ty + 20}" text-anchor="middle">drag from Now →</text>`;
   }
-  const rtags: [number, string, string][] = [];
+  // [y, text, class, data-grab]: an exit or target tag doubles as a handle for dragging its line.
+  const rtags: [number, string, string, string?][] = [];
+  const grip = o.dragLevels && !small ? "↕ " : "";
   const conflictOn = !!(c && c.conflict && o.mode === "draw" && !drafting);
   if (c && o.levels) {
     const ex = c.entryMode === "dip" && c.dip ? x(c.dip.t) : nx;
@@ -296,9 +298,17 @@ export function renderChart(
     }
     for (const [i, t] of tgts.entries()) {
       s += `<line class="c-target" x1="${nx}" x2="${x1}" y1="${y(t.p)}" y2="${y(t.p)}"/>`;
-      rtags.push([y(t.p), `${tgts.length > 1 ? `Target ${i + 1}` : "Target"} ${px(t.p, dp)}`, "target"]);
+      rtags.push([
+        y(t.p),
+        `${grip}${tgts.length > 1 ? `Target ${i + 1}` : "Target"} ${px(t.p, dp)}`,
+        "target",
+        grip ? `t${i}` : undefined,
+      ]);
     }
-    rtags.push([y(c.entry), `Entry ${px(c.entry, dp)}`, "entry"], [y(c.stop), `Exit ${px(c.stop, dp)}`, "stop"]);
+    rtags.push(
+      [y(c.entry), `Entry ${px(c.entry, dp)}`, "entry"],
+      [y(c.stop), `${grip}Exit ${px(c.stop, dp)}`, "stop", grip ? "exit" : undefined],
+    );
     if (conflictOn && c.dip) {
       const xa = x(Math.max(0, c.conflict!.a - 0.12)),
         xb = x(c.conflict!.b + 0.12),
@@ -361,7 +371,7 @@ export function renderChart(
     for (let i = rtags.length - 2; i >= 0; i--) if (rtags[i + 1]![0] - rtags[i]![0] < gap) rtags[i]![0] = rtags[i + 1]![0] - gap;
   }
   // Long tags (e.g. an off-chart forced close) slide left rather than run past the edge.
-  for (const [ty, tx, cl] of rtags) s += tag(Math.min(x1 + 4, W - (tx.length * 7.2 + 14) - 2), ty, tx, cl);
+  for (const [ty, tx, cl, gr] of rtags) s += tag(Math.min(x1 + 4, W - (tx.length * 7.2 + 14) - 2), ty, tx, cl, "start", gr);
   if (ui.readout) {
     const rx = x(ui.readout.t),
       ry = y(ui.readout.p);

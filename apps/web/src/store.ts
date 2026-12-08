@@ -11,7 +11,7 @@ import {
   IND_KINDS,
   type IndKind,
   isTrade,
-  JUPITER,
+  LIVE_MAX_COLLATERAL,
   MARKETS,
   makeActual,
   money,
@@ -26,12 +26,20 @@ import {
   type Trade,
   type TradeInput,
   typicalMove,
+  type VenueId,
+  type VenueParams,
+  venueById,
 } from "@easyperp/core";
 import { create } from "zustand";
 import { AUTH_MODE, useAuth } from "./auth/store";
 import { clamp, setEnd } from "./lib/chart";
 
-export const VENUE = JUPITER;
+/** The venue the user picked in Account (Phoenix by default). */
+export const venue = (s: { venueId: VenueId } = get()) => venueById(s.venueId);
+/** A live view of the picked venue: reading VENUE.x always gives the current venue's value. */
+export const VENUE: VenueParams = new Proxy({} as VenueParams, {
+  get: (_t, k) => venue()[k as keyof VenueParams],
+});
 export const GUEST_BAL = 500;
 export const ORDER_STEPS = ["Moving funds", "Submitting order", "Waiting to fill", "Position open"] as const;
 
@@ -51,6 +59,7 @@ export const SPAN_PAST: Record<Span, number> = { 4: 16, 16: 64, 64: 256, 384: 15
 export const SPAN_G: Record<Span, number> = { 4: 900, 16: 3600, 64: 3600, 384: 86400 };
 /** Quick-pick trade lengths (hours). */
 export const HORIZONS = [0.25, 1, 4, 24] as const;
+export const HORIZON_LABEL: Record<(typeof HORIZONS)[number], string> = { 0.25: "15m", 1: "1h", 4: "4h", 24: "1d" };
 /** The smallest chart view a trade of `h` hours fits in. */
 export const spanFor = (h: number): Span => SPANS.find((x) => x >= h - 1e-6) ?? SPANS[SPANS.length - 1]!;
 export type Device = "auto" | "phone" | "phone360";
@@ -173,8 +182,8 @@ export interface State {
   wallet: { addr: string; usdc: number };
   trading: number;
   budget: number;
-  /** Collateral the user chose with the Trade size stepper (USD), or null to size from the risk budget. */
-  size: number | null;
+  /** Collateral the trade puts in (USD). The loss follows from it and the exit the user sets on the chart. */
+  size: number;
   lev: number;
   timed: boolean;
   mkt: string;
@@ -209,8 +218,12 @@ export interface State {
   onbFund: number;
   pendingTrade: boolean;
   failNext: boolean;
-  /** sim = demo engine; live = real orders on Jupiter Perps (needs Privy sign-in). */
+  /** sim = demo engine; live = real orders on the picked venue (needs Privy sign-in). */
   venueMode: "sim" | "live";
+  /** Where trades go: Phoenix Perps (order book) or Jupiter Perps (pool). Demo trades use its fees and limits. */
+  venueId: VenueId;
+  /** Phoenix live mode: USDC already in the Phoenix account and free to back a new trade; null until loaded. */
+  phxFree: number | null;
   /** USDC in the signed-in wallet (live mode trades from it), mirrored from the auth store; null until loaded. */
   walletUsdc: number | null;
   /** Bumped on every live price tick so screens re-render. */
@@ -308,7 +321,7 @@ export const useApp = create<State>(() => ({
   wallet: { addr: "7xKp9wQe…R2mf3fQa", usdc: 0 },
   trading: 0,
   budget: 50,
-  size: null,
+  size: 100,
   lev: 5,
   timed: false,
   mkt: "SOL",
@@ -340,6 +353,8 @@ export const useApp = create<State>(() => ({
   failNext: false,
   // Remembered, so a reload doesn't silently drop a signed-in user back to demo trades.
   venueMode: AUTH_MODE === "privy" && store.get("venue") === "live" ? "live" : "sim",
+  venueId: venueById(store.get("venueId")).id as VenueId,
+  phxFree: null,
   walletUsdc: null,
   mktVer: 0,
   priceSource: "loading",
@@ -385,12 +400,14 @@ export const bal = (s: State = get()) =>
   !s.user
     ? GUEST_BAL
     : s.venueMode === "live"
-      ? (s.walletUsdc ?? 0)
+      ? (s.walletUsdc ?? 0) + (s.venueId === "phoenix" ? (s.phxFree ?? 0) : 0)
       : s.trading + (s.order && s.order.status === "running" ? s.order.c.coll : 0);
+/** Most collateral one trade may use: the balance, and in live mode also the per-order limit. */
+export const maxColl = (s: State = get()) => (s.user && s.venueMode === "live" ? Math.min(bal(s), LIVE_MAX_COLLATERAL) : bal(s));
 export function tradeInput(s: State = get()): TradeInput {
   return {
     m: mkt(s),
-    venue: VENUE,
+    venue: venue(s),
     mode: s.input,
     path: s.path,
     dir: s.dir,
@@ -400,7 +417,7 @@ export function tradeInput(s: State = get()): TradeInput {
     entryMode: s.entryMode,
     exitMode: s.exitMode,
     lev: s.lev,
-    balance: bal(s),
+    balance: maxColl(s),
     stopPrice: s.stopPrice,
     targets: s.targets,
     size: s.size,
@@ -411,7 +428,7 @@ export function pracInput(s: State = get()): TradeInput {
   const p = s.prac;
   return {
     m: scn(s),
-    venue: VENUE,
+    venue: venue(s),
     mode: "draw",
     path: p.path,
     budget: 50,
@@ -473,6 +490,11 @@ export const actions = {
     store.set("venue", venueMode);
     set({ venueMode });
   },
+  /** Pick the execution venue (the leverage choices, 3-10x, fit every venue). */
+  setVenueId(id: VenueId) {
+    store.set("venueId", id);
+    set({ venueId: id, phxFree: null });
+  },
   toggleMode() {
     actions.setMode(get().mode === "dark" ? "light" : "dark");
   },
@@ -484,7 +506,8 @@ export const actions = {
     set((s) => ({ undo: [...s.undo, snap(s)] }));
   },
   commitPath(path: Pt[], fresh: boolean) {
-    set(fresh ? { path, ...FRESH } : { path });
+    // A fresh stroke always means drawing, even if quick pick was on.
+    set(fresh ? { path, input: "draw", ...FRESH } : { path });
   },
   undo() {
     const s = get();
@@ -602,44 +625,39 @@ export const actions = {
     set(keep || !s.path.length ? { span } : { span, undo: [...s.undo, snap(s)], path: [], sheetOpen: false, ...FRESH });
     if (!keep && s.path.length) toast("Range changed, so the drawing was cleared. Undo brings it back.");
   },
-  nudgeBudget(d: number) {
-    const bs = [10, 25, 50, 75, 100, 150, 200];
-    const i = bs.indexOf(get().budget);
-    set({ budget: bs[clamp((i < 0 ? 2 : i) + d, 0, bs.length - 1)]!, size: null });
-  },
   /** Steps the trade's collateral up or down through round amounts, starting from what the trade uses now. */
   nudgeSize(d: 1 | -1) {
     const s = get();
     const c = calc(tradeInput(s));
-    const cur = isTrade(c) ? c.coll : (s.size ?? VENUE.minCollateral);
+    const cur = isTrade(c) ? c.coll : s.size;
     if (d > 0 && isTrade(c) && c.cap === "vol")
       return toast(`${money(c.coll, 0)} at ${c.lev}× is the largest ${s.mkt} trade here: bigger orders would move the price.`);
-    const max = Math.max(VENUE.minCollateral, Math.floor(bal(s)));
+    const max = Math.max(VENUE.minCollateral, Math.floor(maxColl(s)));
     const steps = [...new Set([10, 20, 25, 50, 75, 100, 150, 200, 250, 500, 750, 1000, 1500, 2000, 2500, 5000, 10000, max])]
       .filter((x) => x >= VENUE.minCollateral && x <= max)
       .sort((a, b) => a - b);
     const next = d > 0 ? steps.find((x) => x > cur + 0.5) : [...steps].reverse().find((x) => x < cur - 0.5);
     if (next == null)
       return toast(
-        d > 0 ? `That's your whole balance (${money(bal(s), 0)}).` : `${money(VENUE.minCollateral, 0)} is the smallest trade.`,
+        d > 0
+          ? maxColl(s) < bal(s)
+            ? `${money(LIVE_MAX_COLLATERAL, 0)} is the most one live trade can use for now.`
+            : `That's your whole balance (${money(bal(s), 0)}).`
+          : `${money(VENUE.minCollateral, 0)} is the smallest trade.`,
       );
     set({ size: next });
   },
   /** Collateral picked on the size slider (USD), kept within the venue minimum and the balance. */
   setSize(v: number) {
     const s = get();
-    const max = Math.max(VENUE.minCollateral, Math.floor(bal(s)));
+    const max = Math.max(VENUE.minCollateral, Math.floor(maxColl(s)));
     set({ size: clamp(Math.round(v), VENUE.minCollateral, max) });
-  },
-  /** Size by the most you'd lose at the planned exit (USD): the trade is sized from it again. */
-  setBudget(v: number) {
-    set({ budget: clamp(Math.round(v), 1, Math.max(1, Math.floor(bal(get())))), size: null });
   },
   /** Leverage keeps the trade's exposure: a picked collateral is rescaled, so win and loss stay the same. */
   setLev(lev: number) {
     const s = get();
-    if (s.size == null || s.lev === lev) return set({ lev });
-    const max = Math.max(VENUE.minCollateral, Math.floor(bal(s)));
+    if (s.lev === lev) return set({ lev });
+    const max = Math.max(VENUE.minCollateral, Math.floor(maxColl(s)));
     set({ lev, size: clamp(Math.round((s.size * s.lev) / lev), VENUE.minCollateral, max) });
   },
   setRemind(on: boolean) {
@@ -665,16 +683,18 @@ export function startOrder() {
   if (!isTrade(c)) return;
   if (!s.user) return set({ onb: 0, pendingTrade: true });
   if (c.belowMin)
-    return toast(`Collateral must be at least ${money(VENUE.minCollateral, 0)} on ${VENUE.label}. Raise the risk budget.`);
+    return toast(`Collateral must be at least ${money(VENUE.minCollateral, 0)} on ${VENUE.label}. Raise the amount.`);
   if (s.venueMode === "live") return startLiveOrder(c, s);
-  if (c.coll > s.trading) return toast("Not enough trading balance. Lower the risk budget or move funds in Account.");
+  if (c.coll > s.trading) return toast("Not enough trading balance. Lower the amount or move funds in Account.");
   set({ order: { status: "confirm", c, sym: s.mkt, path: s.path.slice(), key: newKey(), step: 0 } });
 }
 
 async function startLiveOrder(c: Trade, s: State) {
   const bal = useAuth.getState().balances;
-  if (bal && bal.usdc < c.coll)
-    return toast(`Your wallet has ${money(bal.usdc)} USDC; this trade needs ${money(c.coll)}. Deposit in Account.`);
+  // On Phoenix, USDC already in the Phoenix account counts too; only the rest moves from the wallet.
+  const have = (bal?.usdc ?? 0) + (s.venueId === "phoenix" ? (s.phxFree ?? 0) : 0);
+  if (bal && have < c.coll)
+    return toast(`You have ${money(have)} USDC to trade with; this trade needs ${money(c.coll)}. Deposit in Account.`);
   try {
     const { livePrices, scaleToLive } = await import("./lib/live");
     const px = (await livePrices())[s.mkt];
@@ -698,7 +718,8 @@ export function runOrder() {
   if (!o || o.status === "running" || o.status === "done") return; // duplicate guard
   if (o.live) {
     set({ order: { ...o, status: "running", step: 0 } });
-    import("./lib/live").then((m) => m.runLive({ ...o, status: "running" }));
+    if (get().venueId === "phoenix") import("./lib/phoenix").then((m) => m.runPhoenix({ ...o, status: "running" }));
+    else import("./lib/live").then((m) => m.runLive({ ...o, status: "running" }));
     return;
   }
   const willFail = get().failNext;

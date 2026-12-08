@@ -4,7 +4,7 @@
 import { clock, type Market, type Signal, type Trade, typicalMove } from "@easyperp/core";
 import { useRef, useState } from "react";
 import type { TradeView } from "../lib/view";
-import { actions, type Read, streakDays } from "../store";
+import { actions, type Read, streakDays, VENUE } from "../store";
 import { Icon, Ti } from "./Icons";
 
 type Scale = { lo: number; hi: number };
@@ -336,8 +336,10 @@ export function CostTime(p: { c: Trade; V: TradeView; timed: boolean }) {
       </button>
       {open && (
         <p className="ct-why">
-          {V.tipCosts} Jupiter charges the borrow fee every hour the trade is open, on both longs and shorts. There is no funding
-          rate.
+          {V.tipCosts}{" "}
+          {VENUE.carryKind === "borrow"
+            ? `${VENUE.label} charges the borrow fee every hour the trade is open, on both longs and shorts. There is no funding rate.`
+            : `${VENUE.label} settles funding every hour between longs and shorts: when it is positive longs pay and shorts receive.`}
         </p>
       )}
       <div className="ct-clock" aria-label={`From now to ${clock(c.tEnd)}`}>

@@ -5,6 +5,7 @@ import {
   IND_NAME,
   isTrade,
   lineNotes,
+  onVenue,
   projectIndicator,
   tradeOptions,
   typicalMove,
@@ -16,23 +17,27 @@ import { Coach } from "../components/Coach";
 import { Icon, Ti } from "../components/Icons";
 import { IndCard, IndPicker } from "../components/Indicator";
 import { CostTime, RiskMeter, SignalDots } from "../components/Ladder";
-import { PanelRow, type RowId, SizeBox } from "../components/TradePanel";
 import { Tour } from "../components/Tour";
+import { PanelRow, type RowId, SizeBox } from "../components/TradePanel";
 import { useExplain } from "../lib/explain";
 import { useIndicator } from "../lib/indicator";
 import { tradeView } from "../lib/view";
 import {
   actions,
   bal,
+  HORIZON_LABEL,
+  HORIZONS,
   mkt,
   SPAN_CANDLE,
   SPAN_LABEL,
   SPAN_PAST,
   SPANS,
+  spanFor,
   startOrder,
   toast,
   tradeInput,
   useApp,
+  VENUE,
 } from "../store";
 
 /** A target needs this many times the usual move before it counts as a problem to fix. */
@@ -78,7 +83,7 @@ export function Trade({ phone }: { phone: boolean }) {
         s.dir,
         s.horizon,
         s.conf,
-        s.budget,
+        s.size,
         s.entryMode,
         s.exitMode,
         s.lev,
@@ -98,6 +103,7 @@ export function Trade({ phone }: { phone: boolean }) {
         horizon: s.horizon,
         conf: s.conf,
         budget: s.budget,
+        size: s.size,
         entryMode: s.entryMode,
         exitMode: s.exitMode,
         lev: s.lev,
@@ -254,8 +260,41 @@ export function Trade({ phone }: { phone: boolean }) {
         </div>
         {!draw && (
           <div className="quickbar">
-            <Icon n="trade" />
-            <span className="qtxt">Quick pick is on. Drawing gives you a more precise trade.</span>
+            <span className="qtxt">Quick pick</span>
+            <div className="seg" role="group" aria-label="Direction">
+              {(["up", "down"] as const).map((d) => (
+                <button
+                  type="button"
+                  key={d}
+                  className={s.dir === d ? "on" : ""}
+                  aria-pressed={s.dir === d}
+                  onClick={() => actions.set({ dir: d })}
+                >
+                  {d === "up" ? "▲ Up" : "▼ Down"}
+                </button>
+              ))}
+            </div>
+            <div className="seg" role="group" aria-label="Over the next">
+              {HORIZONS.map((h) => (
+                <button
+                  type="button"
+                  key={h}
+                  className={s.horizon === h ? "on" : ""}
+                  aria-pressed={s.horizon === h}
+                  onClick={() => actions.set({ horizon: h, span: spanFor(h) })}
+                >
+                  {HORIZON_LABEL[h]}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn sm qconf"
+              onClick={() => actions.set({ quick: true })}
+              data-tip="Change how sure you are. It scales how much of your max loss is used."
+            >
+              {s.conf}% sure
+            </button>
             <button type="button" className="btn sm on" onClick={() => actions.set({ input: "draw", tool: "draw" })}>
               <Icon n="pen" /> Draw instead
             </button>
@@ -284,9 +323,13 @@ export function Trade({ phone }: { phone: boolean }) {
             ind,
           }}
           draw={{
-            can: () => useApp.getState().input === "draw",
+            // Drawing over a quick pick replaces it with the drawn trade.
+            can: () => true,
             tool: s.tool,
-            get: () => useApp.getState().path,
+            get: () => {
+              const st = useApp.getState();
+              return st.input === "draw" ? st.path : [];
+            },
             before: actions.pushUndo,
             set: actions.commitPath,
             level: { before: actions.pushUndo, set: actions.setLevel },
@@ -299,12 +342,7 @@ export function Trade({ phone }: { phone: boolean }) {
                   <Ti />
                 </b>
                 <div className="acts">
-                  <button
-                    type="button"
-                    className="chip"
-                    onClick={() => actions.setEntry("dip")}
-                    data-tip={V.tipFixDip}
-                  >
+                  <button type="button" className="chip" onClick={() => actions.setEntry("dip")} data-tip={V.tipFixDip}>
                     Wait for dip
                   </button>
                   <button type="button" className="chip" onClick={actions.setExitWide} data-tip={V.tipFixWide}>
@@ -449,11 +487,15 @@ export function Trade({ phone }: { phone: boolean }) {
               <div>
                 <dt
                   tabIndex={0}
-                  data-tip="Jupiter charges this every hour a trade is open, on the position size, for longs and shorts."
+                  data-tip={
+                    VENUE.carryKind === "borrow"
+                      ? `${VENUE.label} charges this every hour a trade is open, on the position size, for longs and shorts.`
+                      : `${VENUE.label} settles this every hour: longs pay shorts when it is positive.`
+                  }
                 >
-                  Borrow fee
+                  {VENUE.carryLabel} {VENUE.carryKind === "borrow" ? "fee" : "rate"}
                 </dt>
-                <dd>{(m.carry * 100).toFixed(4)}%/h</dd>
+                <dd>{(onVenue(VENUE, m).carry * 100).toFixed(4)}%/h</dd>
               </div>
             </dl>
           </div>
@@ -489,12 +531,7 @@ export function Trade({ phone }: { phone: boolean }) {
                   <div className="pfix">
                     <p>{V.tipConflict}</p>
                     <div className="acts">
-                      <button
-                        type="button"
-                        className="chip"
-                        onClick={() => actions.setEntry("dip")}
-                        data-tip={V.tipFixDip}
-                      >
+                      <button type="button" className="chip" onClick={() => actions.setEntry("dip")} data-tip={V.tipFixDip}>
                         Wait for the dip
                       </button>
                       <button type="button" className="chip" onClick={actions.setExitWide} data-tip={V.tipFixWide}>
@@ -507,12 +544,6 @@ export function Trade({ phone }: { phone: boolean }) {
                   <p className="pwarn">
                     <Icon n="warn" size={14} /> The forced close would happen before this exit. Move the exit closer or lower the
                     leverage.
-                  </p>
-                )}
-                {stretch > STRETCH && (
-                  <p className="pwarn">
-                    <Icon n="warn" size={14} /> Reaching {V.target} needs about {stretch.toFixed(1)}× the usual {V.timeS} move.
-                    Allow more time or bring the target closer.
                   </p>
                 )}
                 <Coach notes={notes} options={options} payload={payload} />

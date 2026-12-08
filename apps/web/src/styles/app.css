@@ -593,13 +593,21 @@ button[data-tip] {
   background: var(--s2);
   font-size: var(--t-s);
 }
-.quickbar .btn {
-  margin-left: auto;
+.quickbar {
+  flex-wrap: wrap;
 }
-.quickbar > svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
+.quickbar .qtxt {
+  font: 600 var(--t-xs) var(--fm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.quickbar .seg button {
+  min-height: 30px;
+  min-width: 0;
+  padding: 0 9px;
+}
+.quickbar .btn:last-child {
+  margin-left: auto;
 }
 
 /* rail / preview */
@@ -2175,15 +2183,6 @@ details.adj[open] > summary::after {
   .quickbar {
     margin: 8px 12px 0;
   }
-  .quickbar .qtxt {
-    display: none;
-  }
-  .quickbar::before {
-    content: "Quick pick on";
-    font: 600 var(--t-xs) var(--fm);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
   .chartbox {
     border-top: 0;
   }
@@ -2381,6 +2380,12 @@ details.adj[open] > summary::after {
 }
 .app[data-tool="draw"] .c-grab {
   cursor: ns-resize;
+}
+.tag[data-grab] {
+  cursor: ns-resize;
+}
+.tag[data-grab]:hover rect {
+  filter: brightness(1.25);
 }
 
 /* Exit and targets controls in the trade preview */
@@ -5772,4 +5777,36 @@ details.adj[open] > summary::after {
   .rail:not(.open) .szb-chips button {
     min-height: 32px;
   }
+}
+
+/* Venue tag on position cards and receipts (the one place a position names its venue). */
+.vtag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border: var(--bw) solid var(--bd);
+  border-radius: 4px;
+  font: 500 var(--t-2xs) var(--fm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tx2);
+  white-space: nowrap;
+}
+.vtag::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.vtag.phoenix::before {
+  background: #f08a4b;
+}
+.vtag.jupiter::before {
+  background: #9be0b4;
+}
+/* A receipt row with a venue tag gets a column for it. */
+.rrow:has(> .vtag) {
+  grid-template-columns: auto auto 1fr auto auto;
 }

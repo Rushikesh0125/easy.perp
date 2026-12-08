@@ -440,7 +440,15 @@ export const crowd = {
   },
   /** Share an open live trade as an idea, starting now: what's left of its drawn line (if drawn in this browser),
       otherwise a straight line from the current price to its target by the end of the drawing or in 4 hours. */
-  async postLive(p: { id: string; sym: string; dir: "up" | "down"; entry: number; target: number; openedAt: number; mark: number | null }) {
+  async postLive(p: {
+    id: string;
+    sym: string;
+    dir: "up" | "down";
+    entry: number;
+    target: number;
+    openedAt: number;
+    mark: number | null;
+  }) {
     if (!useApp.getState().user) return account.signIn();
     const P = p.mark ?? MARKETS[p.sym]!.price;
     const el = (Date.now() / 1000 - p.openedAt) / 3600;

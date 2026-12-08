@@ -1,6 +1,6 @@
 /* Live trading on Jupiter Perps: the API builds each transaction, the embedded wallet signs it, the API relays it.
    Order progress comes from the server (OrderWatch Durable Object). */
-import type { Pt } from "@easyperp/core";
+import type { Pt, VenueId } from "@easyperp/core";
 import { getBase64Decoder, getBase64Encoder } from "@solana/kit";
 import { create } from "zustand";
 import { useAuth } from "../auth/store";
@@ -63,7 +63,7 @@ export function scaleToLive(o: Order, live: number, chartNow: number) {
 /* The drawn line of a live trade, kept in this browser (the server only stores the levels). Saved as a share of
    the price it was drawn at, so it is placed on the real entry price when shown. Key: the position id. */
 const pathKey = (positionId: string) => `ep.lpath.${positionId}`;
-function saveLivePath(positionId: string, o: Order) {
+export function saveLivePath(positionId: string, o: Order) {
   if (!o.path.length) return;
   try {
     localStorage.setItem(pathKey(positionId), JSON.stringify(o.path.map((q) => ({ t: q.t, r: q.p / o.c.entry }))));
@@ -269,11 +269,14 @@ export async function closeLive(positionId: string) {
 
 export interface LivePosition {
   id: string;
+  /** Where it is held (default Jupiter: the server's /positions only returns Jupiter positions). */
+  venue?: VenueId;
   sym: string;
   dir: "up" | "down";
   entry: number;
   sizeUsd: number;
-  collUsd: number;
+  /** Collateral the trade was sized for. Null for a Phoenix trade placed outside this browser (cross margin). */
+  collUsd: number | null;
   stop: number;
   target: number;
   liq: number;
@@ -289,6 +292,8 @@ export interface LivePosition {
   nextExitSlippage: number;
   /** Funding vault coverage of the first 24h of borrow fees, or null if this trade had none. */
   coverage: CoverageView | null;
+  /** Phoenix: funding settled so far (positive: received). */
+  funding?: number;
 }
 export interface LiveReceipt {
   id: string;
@@ -325,7 +330,8 @@ export async function receiptPrices(r: LiveReceipt): Promise<{ actual: Pt[]; his
   const dur = Math.max(0.25, (r.closedAt - r.openedAt) / 3600);
   const from = r.openedAt - dur * 0.6 * 3600;
   const ageH = (Date.now() / 1000 - from) / 3600;
-  const g = CANDLE_COVER.find(([gs, h]) => ageH <= h && dur * 3600 >= gs * 3)?.[0] ?? CANDLE_COVER.find(([, h]) => ageH <= h)?.[0];
+  const g =
+    CANDLE_COVER.find(([gs, h]) => ageH <= h && dur * 3600 >= gs * 3)?.[0] ?? CANDLE_COVER.find(([, h]) => ageH <= h)?.[0];
   if (!g) return null;
   try {
     const res = await fetch(`/api/candles/${r.sym}?g=${g}`);
@@ -345,14 +351,17 @@ export async function receiptPrices(r: LiveReceipt): Promise<{ actual: Pt[]; his
 /** A live dip entry, signed and waiting for its price. */
 export interface WaitingOrder {
   id: string;
+  /** Where it waits (default Jupiter: our watcher holds it; Phoenix: it rests on Phoenix's book). */
+  venue?: VenueId;
   sym: string;
   dir: "up" | "down";
   trigger: number;
+  /** Unix seconds; 0 = no time limit (Phoenix dip orders rest until filled or cancelled). */
   expiresAt: number;
-  collUsd: number;
+  collUsd: number | null;
   sizeUsd: number;
-  stop: number;
-  target: number;
+  stop: number | null;
+  target: number | null;
   mark: number | null;
   error: string | null;
 }
