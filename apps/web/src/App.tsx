@@ -5,6 +5,7 @@ import { Icon, type IconName } from "./components/Icons";
 import { TipLayer } from "./components/Tips";
 import { refreshBalances } from "./lib/api";
 import { checkLiveCloses } from "./lib/live";
+import { watchStatus } from "./lib/status";
 import { Overlays } from "./Overlays";
 import { Account } from "./screens/Account";
 import { Crowd } from "./screens/Crowd";
@@ -207,10 +208,20 @@ function useLiveBalances() {
   }, [live]);
 }
 
+/** While live trading on Jupiter, keep the market status fresh (paused, busy, room for a trade). */
+function useMarketStatus() {
+  const on = useApp((s) => s.venueMode === "live" && s.venueId === "jupiter");
+  useEffect(() => {
+    watchStatus(on);
+    return () => watchStatus(false);
+  }, [on]);
+}
+
 export function App() {
   useHashTab();
   useLiveBalances();
   useLiveCloses();
+  useMarketStatus();
   const appRef = useRef<HTMLDivElement>(null);
   const phone = useIsPhone(appRef);
   const { mode, device, tab, tool } = useApp(useShallow((s) => ({ mode: s.mode, device: s.device, tab: s.tab, tool: s.tool })));

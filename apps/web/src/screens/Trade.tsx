@@ -21,6 +21,7 @@ import { Tour } from "../components/Tour";
 import { PanelRow, type RowId, SizeBox } from "../components/TradePanel";
 import { useExplain } from "../lib/explain";
 import { useIndicator } from "../lib/indicator";
+import { useMarketNotice } from "../lib/status";
 import { tradeView } from "../lib/view";
 import {
   actions,
@@ -70,6 +71,8 @@ export function Trade({ phone }: { phone: boolean }) {
   const T = ready ? c : null;
   const flat = !!c && !ready;
   const V = ready ? tradeView(c, m, inp, !!s.user) : null;
+  // Paused market or no room for this size: the panel says why, and the confirm button waits.
+  const notice = useMarketNotice(m.sym, T?.dir ?? "up", T?.E ?? 0);
   // AI wording for the signals (rule-based until it arrives, or if AI is off).
   const r2 = (v: number) => Math.round(v * 100) / 100;
   // The price the trade was set up at. It only moves when the trade changes or the market drifts more than 1%,
@@ -679,7 +682,12 @@ export function Trade({ phone }: { phone: boolean }) {
                 <b>{V.collShort}</b> in + about <b>{V.costs}</b> in fees and borrow
               </p>
             )}
-            <button type="button" className="btn pri" onClick={startOrder} disabled={!!s.user && V.belowMin}>
+            <button
+              type="button"
+              className="btn pri"
+              onClick={startOrder}
+              disabled={!!s.user && (V.belowMin || notice?.tone === "stop")}
+            >
               {s.venueMode === "live" ? V.cta.replace("demo trade", "live trade") : V.cta}
             </button>
           </div>

@@ -62,6 +62,21 @@ export async function messageHashOfWire(b64: string) {
   return sha256hex(new Uint8Array(tx.messageBytes));
 }
 
+/** Jupiter errors that mean its price feed is behind (StaleOraclePrice 6003, StalePullOraclePrice 6046, and the
+ *  price-difference checks 6049/6055). Logged as hex custom error codes. */
+const FEED_ERRORS = ["0x1773", "0x179e", "0x17a1", "0x17a7"];
+
+/** What a refused simulation means for the user, in plain words. Nothing was sent in every case. */
+export function simFailureMessage(logs: readonly string[] | null | undefined): string {
+  const all = (logs ?? []).join(" ");
+  if (/insufficient lamports/i.test(all))
+    return "Your wallet needs a little SOL (about 0.002) to set this up. Add some and try again. Nothing was sent.";
+  if (/insufficient funds/i.test(all)) return "There isn't enough USDC in your wallet for this. Nothing was sent.";
+  if (FEED_ERRORS.some((c) => all.includes(`custom program error: ${c}`)))
+    return "Prices are catching up right now, so nothing was sent. Try again in a minute.";
+  return "This couldn't go through right now, so nothing was sent. Check your balance and try again.";
+}
+
 export type Relay =
   | { ok: true; signature: string }
   | { ok: false; status: 400 | 409 | 422 | 429; error: string; logs?: readonly string[] };
@@ -79,8 +94,8 @@ export async function relay(env: Env, userId: string, wallet: string, b64: strin
     return { ok: false, status: 400, error: "transaction must be a base64 Solana transaction" };
   }
   if (!expectHash || (await sha256hex(new Uint8Array(tx.messageBytes))) !== expectHash)
-    return { ok: false, status: 409, error: "this transaction doesn't match the one we prepared; start again" };
-  if (!tx.signatures[wallet as Address]) return { ok: false, status: 422, error: "your wallet hasn't signed this transaction" };
+    return { ok: false, status: 409, error: "This order changed since we prepared it. Please start again; nothing was sent." };
+  if (!tx.signatures[wallet as Address]) return { ok: false, status: 422, error: "Please approve it in your wallet first." };
   let out = tx;
   let slot: string | null = null;
   const s = await sponsorSigner(env);
@@ -111,9 +126,7 @@ export async function relay(env: Env, userId: string, wallet: string, b64: strin
       return {
         ok: false,
         status: 422,
-        error: sim.value.logs?.some((l) => l.includes("insufficient lamports"))
-          ? "your wallet needs a little SOL (about 0.002) for account rent; add some and try again"
-          : "the network rejected this transaction in simulation",
+        error: simFailureMessage(sim.value.logs),
         logs: sim.value.logs?.slice(-8),
       };
     }
@@ -148,8 +161,8 @@ export async function checkForLater(
     return { ok: false, status: 400, error: "transaction must be a base64 Solana transaction" };
   }
   if (!expectHash || (await sha256hex(new Uint8Array(tx.messageBytes))) !== expectHash)
-    return { ok: false, status: 409, error: "this transaction doesn't match the one we prepared; start again" };
-  if (!tx.signatures[wallet as Address]) return { ok: false, status: 422, error: "your wallet hasn't signed this transaction" };
+    return { ok: false, status: 409, error: "This order changed since we prepared it. Please start again; nothing was sent." };
+  if (!tx.signatures[wallet as Address]) return { ok: false, status: 422, error: "Please approve it in your wallet first." };
   const s = await sponsorSigner(env);
   if (s) {
     const verdict = checkSponsorPolicy(wire, s.address, address(wallet));
@@ -163,7 +176,7 @@ export async function checkForLater(
   return {
     ok: false,
     status: 422,
-    error: "this order would fail on the network right now (check your USDC balance)",
+    error: simFailureMessage(sim.value.logs),
     logs: sim.value.logs?.slice(-8),
   };
 }

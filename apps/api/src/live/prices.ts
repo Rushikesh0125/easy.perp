@@ -17,7 +17,7 @@ const DISPLAY_REUSE_MS = 1500;
 
 export class PriceUnavailable extends Error {
   constructor() {
-    super("live prices are unavailable right now; try again in a moment");
+    super("We can't get a live price right now, so nothing was sent. Try again in a moment.");
   }
 }
 

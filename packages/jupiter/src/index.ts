@@ -8,3 +8,4 @@ export * from "./trade";
 export * from "./tx";
 export * from "./events";
 export * from "./nonce";
+export * from "./health";

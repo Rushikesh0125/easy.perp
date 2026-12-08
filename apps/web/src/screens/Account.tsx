@@ -229,7 +229,7 @@ export function Account() {
           >
             {VENUES.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.label} · {v.id === "phoenix" ? "order book, up to 25-40×" : "pool, oracle price"}
+                {v.label} · {v.id === "phoenix" ? "order book, up to 25-40×" : "shared pool, market price"}
               </option>
             ))}
           </select>

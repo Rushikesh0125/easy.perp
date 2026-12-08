@@ -253,7 +253,7 @@ function OrderModal() {
               : `${money(c.coll)} to margin`);
         if (o.live && i === o.step && cls === "now" && o.note) note = o.note;
         if (i === 2 && c.entryMode === "dip" && cls === "now") note = `Waiting for ${usd(c.entry)}`;
-        if (i === 2 && c.entryMode === "now" && cls === "now") note = "Keeper fills it";
+        if (i === 2 && c.entryMode === "now" && cls === "now" && !o.note) note = "Opening your position";
         return (
           <li key={n} className={cls}>
             <span className="dot">{cls === "done" ? "✓" : cls === "fail" ? "!" : i + 1}</span>
@@ -289,7 +289,7 @@ function OrderModal() {
           ? "Order failed"
           : "Opening trade";
   return (
-    <Modal title={title} id="oh" onClose={o.status === "running" ? undefined : close}>
+    <Modal title={title} id="oh" onClose={o.status === "running" && !o.slow ? undefined : close}>
       {o.status === "confirm" && (
         <>
           <Metrics
@@ -386,12 +386,29 @@ function OrderModal() {
           </button>
         </>
       )}
-      {o.status === "running" && (
+      {o.status === "running" && !o.slow && (
         <>
           {steps}
           <button type="button" className="btn pri" disabled>
             Working… please wait
           </button>
+        </>
+      )}
+      {o.status === "running" && o.slow && (
+        <>
+          {steps}
+          <p className="m0 fw6" role="status">
+            This is taking longer than usual. The market is busy.
+          </p>
+          <p className="muted m0">
+            Your money is safe: the trade either opens or the {money(c.coll)} goes back to your wallet on its own. You can close
+            this window; Positions keeps following it.
+          </p>
+          <div className="row">
+            <button type="button" className="btn pri f1" onClick={() => actions.set({ order: null, tab: "positions" })}>
+              Follow it in Positions
+            </button>
+          </div>
         </>
       )}
       {o.status === "failed" && (
@@ -400,7 +417,7 @@ function OrderModal() {
           <p className="m0 fw6" role="alert">
             {o.live
               ? (o.error ?? "The order didn't go through.")
-              : `The order didn't fill: the price moved past your slippage limit. Your ${money(c.coll)} is back in your trading balance.`}
+              : `The price moved before your order could fill, so it didn't open. Your ${money(c.coll)} is back in your trading balance.`}
           </p>
           <div className="row">
             <button type="button" className="btn pri f1" onClick={retryOrder}>

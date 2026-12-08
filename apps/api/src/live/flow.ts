@@ -17,8 +17,18 @@ export interface OrderRow {
   base_size: number | null;
 }
 
-export const TIMEOUTS = { confirmSec: 90, fillSec: 120 };
-export const RECHECK = { fast: 2000, position: 15000 };
+/** confirmSec: the open must land by then. fillSec: after that the fill counts as slow (we keep watching; the money
+ *  either becomes a position or goes back to the wallet). giveUpSec: stop watching an order that never resolved. */
+export const TIMEOUTS = { confirmSec: 90, fillSec: 120, giveUpSec: 24 * 3600 };
+export const RECHECK = { fast: 2000, slow: 10_000, verySlow: 60_000, position: 15000 };
+
+export const ORDER_MESSAGES = {
+  failed: "The order didn't go through, so nothing was opened. Your money is still in your wallet.",
+  expired: "The order didn't reach the network in time, so nothing was opened. Your money is still in your wallet.",
+  priceMoved: "The price moved before your order could fill, so it didn't open. Your money is back in your wallet.",
+  unresolved:
+    "We couldn't confirm this order. If it opened, it shows in Positions; if it didn't, the money goes back to your wallet on its own.",
+};
 
 export type OrderStep =
   | { state: "submitted" | "waiting"; recheckMs: number }
@@ -29,30 +39,24 @@ export async function stepOrder(o: OrderRow, chain: ChainView, nowSec: number): 
   const age = nowSec - (o.submitted_at ?? nowSec);
   if (o.state === "submitted") {
     const st = await chain.sigStatus(o.tx_sig!);
-    if (st === "err") return { state: "failed", error: "The transaction failed on chain. Nothing was opened.", recheckMs: null };
+    if (st === "err") return { state: "failed", error: ORDER_MESSAGES.failed, recheckMs: null };
     if (st === "pending")
       return age > TIMEOUTS.confirmSec
-        ? { state: "failed", error: "The transaction expired before it landed. Nothing was opened.", recheckMs: null }
+        ? { state: "failed", error: ORDER_MESSAGES.expired, recheckMs: null }
         : { state: "submitted", recheckMs: RECHECK.fast };
   }
-  // confirmed: wait for the keeper to execute the request
-  if (await chain.requestPending(o.request_pda!))
-    return age > TIMEOUTS.fillSec
-      ? {
-          state: "failed",
-          error: "Jupiter's keeper hasn't filled the order yet. It may still be cancelled and refunded.",
-          recheckMs: null,
-        }
-      : { state: "waiting", recheckMs: RECHECK.fast };
+  // Confirmed: wait for Jupiter to fill the request. It can take longer when the market is busy; giving up early would
+  // leave a position we don't track if it fills later, so keep watching (less often) until it fills or is refunded.
+  if (await chain.requestPending(o.request_pda!)) {
+    if (age > TIMEOUTS.giveUpSec) return { state: "failed", error: ORDER_MESSAGES.unresolved, recheckMs: null };
+    const recheckMs = age <= TIMEOUTS.fillSec ? RECHECK.fast : age <= 15 * 60 ? RECHECK.slow : RECHECK.verySlow;
+    return { state: "waiting", recheckMs };
+  }
   const pos = await chain.position(o.position_pda!);
   const base = o.base_size ?? 0;
   if (pos && pos.size > base + 0.5)
     return { state: "filled", fill: { entry: pos.entry, size: pos.size - base, coll: pos.coll }, recheckMs: null };
-  return {
-    state: "failed",
-    error: "The price moved past your limit, so the order didn't fill. Your USDC was returned.",
-    recheckMs: null,
-  };
+  return { state: "failed", error: ORDER_MESSAGES.priceMoved, recheckMs: null };
 }
 
 export interface PositionRow {
@@ -92,7 +96,7 @@ export async function stepPosition(p: PositionRow, chain: ChainView, nowSec: num
         closed: null,
         needs: "close",
         recheckMs: RECHECK.position,
-        reopen: `The price moved too fast and the close didn't fill. Your position is still open. Close again: this time it accepts up to ${Math.round(next * 100)}% from the current price.`,
+        reopen: `The price moved too fast and your close didn't go through. Your position is still open. Tap Close again: this time it allows a price move of up to ${Math.round(next * 100)}%.`,
       };
     }
   }

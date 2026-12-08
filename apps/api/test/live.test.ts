@@ -79,11 +79,18 @@ describe("stepOrder", () => {
   it("fails if the transaction never lands", async () =>
     expect(await stepOrder(order(), fakeChain({ sig: "pending" }), 1000 + TIMEOUTS.confirmSec + 1)).toMatchObject({ state: "failed" }));
   it("fails if the transaction errored", async () =>
-    expect(await stepOrder(order(), fakeChain({ sig: "err" }), 1010)).toMatchObject({ state: "failed", error: expect.stringContaining("failed on chain") }));
+    expect(await stepOrder(order(), fakeChain({ sig: "err" }), 1010)).toMatchObject({ state: "failed", error: expect.stringContaining("still in your wallet") }));
   it("waits for the keeper while the request exists", async () =>
     expect(await stepOrder(order(), fakeChain({ pending: true }), 1010)).toEqual({ state: "waiting", recheckMs: RECHECK.fast }));
-  it("gives up on the keeper after the timeout", async () =>
-    expect(await stepOrder(order({ state: "waiting" }), fakeChain({ pending: true }), 1000 + TIMEOUTS.fillSec + 1)).toMatchObject({ state: "failed" }));
+  it("keeps watching a slow fill instead of failing (it may still fill)", async () => {
+    const at = (s: number) => stepOrder(order({ state: "waiting" }), fakeChain({ pending: true }), 1000 + s);
+    expect(await at(TIMEOUTS.fillSec + 1)).toEqual({ state: "waiting", recheckMs: RECHECK.slow });
+    expect(await at(20 * 60)).toEqual({ state: "waiting", recheckMs: RECHECK.verySlow });
+  });
+  it("stops watching an order that never resolved after a day", async () =>
+    expect(await stepOrder(order({ state: "waiting" }), fakeChain({ pending: true }), 1000 + TIMEOUTS.giveUpSec + 1)).toMatchObject({
+      state: "failed", error: expect.stringContaining("Positions"),
+    }));
   it("fills when the request is gone and the position grew", async () =>
     expect(await stepOrder(order(), fakeChain({ pos: { size: 100, entry: 72.1, coll: 20, pnl: 0 } }), 1010)).toEqual({
       state: "filled", fill: { entry: 72.1, size: 100, coll: 20 }, recheckMs: null,
@@ -94,7 +101,7 @@ describe("stepOrder", () => {
     }));
   it("reports a refunded order when the request closed without a fill", async () =>
     expect(await stepOrder(order({ base_size: 50 }), fakeChain({ pos: { size: 50, entry: 72, coll: 20, pnl: 0 } }), 1010)).toMatchObject({
-      state: "failed", error: expect.stringContaining("returned"),
+      state: "failed", error: expect.stringContaining("back in your wallet"),
     }));
 });
 

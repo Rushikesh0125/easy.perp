@@ -7,6 +7,7 @@ import { daily } from "./daily";
 import { earn, vaultStats } from "./earn";
 import type { Env } from "./env";
 import { getPrices, rpcOf } from "./live/chain";
+import { marketStatus } from "./live/health";
 import { phoenix } from "./live/phoenix";
 import { live } from "./live/routes";
 import { cachedCandles, GRANULARITY_HOURS, PRODUCTS } from "./market/feed";
@@ -21,13 +22,13 @@ const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" as Address;
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVars }>().basePath("/api");
 
-// Return JSON errors. Upstream RPC failures (e.g. the public RPC refusing Worker traffic) become 502s with a hint.
+// Return JSON errors in plain words. Details go to the logs, never to the screen.
 app.onError((err, c) => {
   const msg = String((err as Error)?.message ?? err);
   console.error(err);
-  if (/HTTP error \((403|429)\)/.test(msg))
-    return c.json({ error: "the Solana RPC refused the request; set RPC_URL to a private endpoint" }, 502);
-  return c.json({ error: "server error", detail: msg.slice(0, 200) }, 500);
+  if (/HTTP error \((403|429|5\d\d)\)|fetch failed|network/i.test(msg))
+    return c.json({ error: "We're having trouble reaching the network. Your money is safe. Try again in a moment." }, 502);
+  return c.json({ error: "Something went wrong on our side. Your money is safe. Try again in a moment." }, 500);
 });
 
 app.get("/health", (c) =>
@@ -59,6 +60,17 @@ app.get("/vault/stats", async (c) =>
     }),
   ),
 );
+
+/** Can each market take a new trade right now (paused, busy, room per direction)? Polled by the trade panel. */
+app.get("/status", async (c) => {
+  const prices = await getPrices(c.env).catch(() => null);
+  if (!prices) return c.json({ prices: false, markets: null });
+  const markets = await marketStatus(c.env, prices).catch((e) => {
+    console.error("market status", e);
+    return null;
+  });
+  return c.json({ prices: true, markets }, 200, { "cache-control": "public, max-age=5" });
+});
 
 /** Live mark prices for SOL, ETH and BTC (Jupiter price API). */
 app.get("/prices", async (c) => c.json({ prices: await getPrices(c.env) }));

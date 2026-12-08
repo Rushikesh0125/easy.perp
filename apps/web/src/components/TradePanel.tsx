@@ -2,6 +2,7 @@
    rows under it (setup ideas, analysis, leverage and risk), one open at a time. */
 import { type Market, money, px, type Trade } from "@easyperp/core";
 import { type ReactNode, useState } from "react";
+import { useMarketNotice } from "../lib/status";
 import type { TradeView } from "../lib/view";
 import { actions, bal, maxColl, useApp, VENUE } from "../store";
 import { Icon, type IconName } from "./Icons";
@@ -11,6 +12,7 @@ export function SizeBox({ c, m, V }: { c: Trade; m: Market; V: TradeView }) {
   const balance = useApp((s) => bal(s));
   const most = useApp((s) => maxColl(s));
   const [draft, setDraft] = useState<string | null>(null);
+  const notice = useMarketNotice(m.sym, c.dir, c.E);
   const val = Math.round(c.coll);
   const commit = () => {
     if (draft == null) return;
@@ -83,6 +85,11 @@ export function SizeBox({ c, m, V }: { c: Trade; m: Market; V: TradeView }) {
       {V.belowMin && (
         <p className="szb-warn" role="status">
           <Icon n="warn" size={14} /> Under the {money(VENUE.minCollateral, 0)} minimum. Raise the size.
+        </p>
+      )}
+      {!V.belowMin && notice && (
+        <p className={`szb-warn ${notice.tone}`} role={notice.tone === "stop" ? "alert" : "status"}>
+          <Icon n="warn" size={14} /> {notice.text}
         </p>
       )}
       <div className="szb-out">
