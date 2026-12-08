@@ -36,6 +36,8 @@ export interface VenueParams {
   mmr: number;
   minCollateral: number;
   maxLev: number;
+  /** Per-market values that replace the market's own (carry rate, depth) or the venue-wide ones (leverage, margin). */
+  bySym?: Record<string, { carry?: number; cap?: number; maxLev?: number; mmr?: number }>;
 }
 
 export interface TradeInput {

@@ -25,8 +25,9 @@ export function makeActual(entryPrice: number, path: Pt[], seed: number, follow 
 }
 
 /** Hourly carry rate the trader pays (negative = receives) for a side. */
-export function carryRate(m: { carry: number }, g: 1 | -1, V: VenueParams) {
-  return V.carryKind === "borrow" ? m.carry : m.carry * g;
+export function carryRate(m: { sym?: string; carry: number }, g: 1 | -1, V: VenueParams) {
+  const c = (m.sym ? V.bySym?.[m.sym]?.carry : undefined) ?? m.carry;
+  return V.carryKind === "borrow" ? c : c * g;
 }
 
 export type ExitReason = "exit" | "target" | "manual" | "time" | "liq";

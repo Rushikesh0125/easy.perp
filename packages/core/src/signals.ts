@@ -1,5 +1,6 @@
 import { fmtDur, money } from "./format";
 import type { Market, Trade, VenueParams } from "./types";
+import { onVenue } from "./venue";
 
 export interface Signal {
   /** g supports the drawn trade, r challenges it. */
@@ -18,6 +19,7 @@ export function signals(c: Trade, m: Market, V: VenueParams): Signal[] {
   const costs = c.fees + Math.max(0, c.carry);
   const costR = c.gross > 0 ? costs / c.gross : 1;
   const pool = V.carryKind === "borrow";
+  const cap = onVenue(V, m).cap;
   const crowd: Signal = pool
     ? {
         t: "r",
@@ -38,13 +40,13 @@ export function signals(c: Trade, m: Market, V: VenueParams): Signal[] {
         t: "g",
         l: 3,
         h: "Pool has room",
-        tip: `The pool can take about ${money(m.cap, 0)} on this side with small price impact (simulated).`,
+        tip: `The pool can take about ${money(cap, 0)} on this side with small price impact (simulated).`,
       }
     : {
         t: "g",
         l: 3,
         h: "Book fills this size",
-        tip: `About ${money(m.cap, 0)} can fill within 0.15% right now (simulated book).`,
+        tip: `About ${money(cap, 0)} can fill within 0.15% on ${V.label}'s book (estimate).`,
       };
   return [
     {

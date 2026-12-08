@@ -21,8 +21,12 @@ import {
   type TradeInput,
 } from "../src";
 
-/* The prototype's model.js, loaded as-is, is the reference for the legacy venue. */
-const protoSrc = readFileSync(fileURLToPath(new URL("../../../prototype/model.js", import.meta.url)), "utf8");
+/* The prototype's model.js is the reference for the legacy venue, with one deliberate change: "At the dip" now
+   enters at the drawn low itself, where the prototype entered 0.4% before it (2026-12-08). */
+const PROTO_DIP_ENTRY = "const entry=entryMode==='dip'?dip.p*(1+g*.004):now;";
+const protoRaw = readFileSync(fileURLToPath(new URL("../../../prototype/model.js", import.meta.url)), "utf8");
+if (!protoRaw.includes(PROTO_DIP_ENTRY)) throw new Error("prototype dip entry changed; update PROTO_DIP_ENTRY");
+const protoSrc = protoRaw.replace(PROTO_DIP_ENTRY, "const entry=entryMode==='dip'?dip.p:now;");
 const win: Record<string, any> = {};
 runInNewContext(protoSrc, { window: win, Math });
 const EP = win.EP;
@@ -93,6 +97,18 @@ describe("dip conflict", () => {
     expect(dip.conflict).toBeNull();
     expect(wide.conflict).toBeNull();
     expect(wide.E).toBeLessThan(tight.E);
+  });
+  it('"At the dip" enters at the drawn low exactly (the drawn high, for a short)', () => {
+    const long = T(calc(inp, { entryMode: "dip" }));
+    expect(long.entryMode).toBe("dip");
+    expect(long.entry).toBe(long.dip!.p);
+    expect(long.entry).toBe(Math.min(...inp.path!.slice(0, -1).map((q) => q.p)));
+    // Mirror the line around the price for a short: dip becomes a bounce, entry its high.
+    const P = inp.m.price;
+    const short = T(calc({ ...inp, path: inp.path!.map((q) => ({ t: q.t, p: 2 * P - q.p })) }, { entryMode: "dip" }));
+    expect(short.entryMode).toBe("dip");
+    expect(short.entry).toBe(short.dip!.p);
+    expect(short.entry).toBe(Math.max(...short.path.slice(0, -1).map((q) => q.p)));
   });
   it("a flat drawing is rejected", () => {
     const P = MARKETS.SOL!.price;

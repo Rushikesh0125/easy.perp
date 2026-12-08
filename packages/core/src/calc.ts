@@ -1,4 +1,5 @@
 import type { CalcResult, Overrides, Pt, Trade, TradeInput } from "./types";
+import { onVenue } from "./venue";
 
 /** Minimum move (fraction of price) for a drawing to count as a trade. */
 export const MIN_MOVE = 0.002;
@@ -15,7 +16,6 @@ export function horizonDistances(vol4h: number, hours: number) {
     dipMin: Math.max(0.0025, Math.min(DIP_MIN, 0.36 * typ)),
     tight: Math.max(0.003, 0.8 * typ),
     wideBuffer: Math.max(0.002, Math.min(0.009, 0.4 * typ)),
-    dipEntry: Math.max(0.0015, Math.min(0.004, 0.2 * typ)),
   };
 }
 
@@ -63,7 +63,8 @@ export function calc(inp: TradeInput, ov: Overrides = {}): CalcResult {
   const entryMode = dip && em === "dip" && !inp.noDip ? "dip" : "now";
   const exitMode = dip && xm === "wide" && entryMode === "now" ? "wide" : "tight";
   const hd = horizonDistances(m.vol4h, tEnd);
-  const entry = entryMode === "dip" ? dip!.p * (1 + g * hd.dipEntry) : now;
+  // "At the dip" enters at the low of the drawn line (the high, for a short), exactly where it was drawn.
+  const entry = entryMode === "dip" ? dip!.p : now;
   const feeIn = entryMode === "dip" ? V.feeOpenLimit : V.feeOpen;
   // Exit distance scales with time: a 15-minute call gets a closer exit than a 1-day call.
   let stop = exitMode === "wide" ? dip!.p * (1 - g * hd.wideBuffer) : entry * (1 - g * hd.tight);
@@ -90,13 +91,14 @@ export function calc(inp: TradeInput, ov: Overrides = {}): CalcResult {
   }
   const risk = inp.mode === "updown" ? budget * (0.5 + (0.5 * (inp.conf ?? 70)) / 100) : budget;
   // Hourly carry as a cost fraction: borrow is always paid; funding is paid by longs when positive.
-  const carryRate = V.carryKind === "borrow" ? m.carry : m.carry * g;
+  const mv = onVenue(V, m);
+  const carryRate = V.carryKind === "borrow" ? mv.carry : mv.carry * g;
   const denom = stopDist + feeIn + V.feeClose + V.impact + Math.max(0, carryRate) * tEnd;
   const sized = !!inp.size && inp.size > 0;
   let E = sized ? inp.size! * lev : risk / denom;
   let cap: Trade["cap"] = null;
-  if (E > m.cap) {
-    E = m.cap;
+  if (E > mv.cap) {
+    E = mv.cap;
     cap = "vol";
   }
   const bal = inp.balance ?? Number.POSITIVE_INFINITY;
@@ -119,7 +121,7 @@ export function calc(inp: TradeInput, ov: Overrides = {}): CalcResult {
   const net = gross - fees - carry;
   const loss = E * stopDist + fees + Math.max(0, carry);
   const flat = -(fees + carry);
-  const liq = entry * (1 - g * (1 / lev - V.mmr));
+  const liq = entry * (1 - g * (1 / lev - mv.mmr));
   const exitPastForced = g * (stop - liq) <= 0;
   return {
     dir,

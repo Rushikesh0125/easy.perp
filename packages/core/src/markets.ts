@@ -15,7 +15,7 @@ const DEFS: Def[] = [
     dp: 2,
     carry: 0.0000151,
     vol4h: 0.031,
-    cap: 2000,
+    cap: 250_000,
     chg: 1.2,
     anchors: [
       [-12, 1.028],
@@ -37,7 +37,7 @@ const DEFS: Def[] = [
     dp: 2,
     carry: 0.0000128,
     vol4h: 0.024,
-    cap: 3000,
+    cap: 250_000,
     chg: 0.6,
     anchors: [
       [-12, 0.986],
@@ -57,7 +57,7 @@ const DEFS: Def[] = [
     dp: 0,
     carry: 0.0000146,
     vol4h: 0.017,
-    cap: 5000,
+    cap: 500_000,
     chg: -0.4,
     anchors: [
       [-12, 1.011],
