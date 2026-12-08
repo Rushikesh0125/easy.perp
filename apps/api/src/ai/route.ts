@@ -65,6 +65,8 @@ async function tradeFrom(env: Env, b: Body | null): Promise<{ m: Market; inp: Tr
     horizon: Number(b.horizon) || 4,
     conf: Number(b.conf) || 70,
     budget: Math.min(1000, Math.max(1, Number(b.budget) || 50)),
+    // Collateral the user put in: the trade is sized from it, and the loss from their exit.
+    size: typeof b.size === "number" && Number.isFinite(b.size) && b.size > 0 ? Math.min(b.size, 1e6) : undefined,
     entryMode: b.entryMode === "dip" ? "dip" : "now",
     exitMode: b.exitMode === "wide" ? "wide" : "tight",
     lev,

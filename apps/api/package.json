@@ -18,12 +18,16 @@
     "db:migrate:fork": "wrangler d1 migrations apply easyperp --local --persist-to .wrangler/fork",
     "fork:keeper": "tsx scripts/fork-keeper.ts",
     "fork:vault": "tsx scripts/fork-vault.ts",
-    "fork:fund": "tsx scripts/fork-keeper.ts fund"
+    "fork:fund": "tsx scripts/fork-keeper.ts fund",
+    "fork:phoenix": "tsx scripts/fork-phoenix.ts",
+    "fork:phoenix-sync": "tsx scripts/fork-phoenix-sync.ts watch",
+    "e2e:phoenix": "tsx scripts/e2e-phoenix.ts 8791 .e2e/auth.json"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.11.0",
     "@easyperp/core": "workspace:*",
     "@easyperp/jupiter": "workspace:*",
+    "@easyperp/phoenix": "workspace:*",
     "@easyperp/vault": "workspace:*",
     "@solana/kit": "^8.6.0",
     "hono": "^4.13.19",

@@ -7,6 +7,7 @@ import { daily } from "./daily";
 import { earn, vaultStats } from "./earn";
 import type { Env } from "./env";
 import { getPrices, rpcOf } from "./live/chain";
+import { phoenix } from "./live/phoenix";
 import { live } from "./live/routes";
 import { cachedCandles, GRANULARITY_HOURS, PRODUCTS } from "./market/feed";
 import { socialAuthed, socialPublic } from "./social";
@@ -160,6 +161,7 @@ authed.get("/balances", async (c) => {
 // through relay() in live/chain.ts (exact message-hash match, sponsor policy, atomic budget).
 
 authed.route("/", live);
+authed.route("/", phoenix);
 authed.route("/", earn);
 app.route("/", authed);
 

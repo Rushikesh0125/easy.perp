@@ -1,10 +1,10 @@
 /* Server-side checks on a live order before we build anything. Pure, so it is unit-tested. */
-import { JUPITER } from "@easyperp/core";
+import { JUPITER, LIVE_MAX_COLLATERAL, onVenue, type VenueParams } from "@easyperp/core";
 
 export const LIVE_LIMITS = {
   minCollateral: JUPITER.minCollateral,
   /** Hackathon safety cap on collateral per order (USD). */
-  maxCollateral: 1000,
+  maxCollateral: LIVE_MAX_COLLATERAL,
   minLev: 1.1,
   maxLev: 100,
   maxTimedExitH: 384,
@@ -47,7 +47,8 @@ export type Valid =
 
 const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
 
-export function validateOrder(b: Partial<OrderBody>, price: number): Valid {
+/** `V` sets the venue's minimum collateral, leverage and margin (Jupiter unless given). */
+export function validateOrder(b: Partial<OrderBody>, price: number, V: VenueParams = JUPITER): Valid {
   if (!b.idemKey || !/^EP-[A-Z0-9]{4,16}$/.test(b.idemKey)) return { ok: false, error: "idempotency key required (EP-XXXXXX)" };
   if (!b.sym || !["SOL", "ETH", "BTC"].includes(b.sym)) return { ok: false, error: "unknown market" };
   if (b.dir !== "up" && b.dir !== "down") return { ok: false, error: "direction must be up or down" };
@@ -73,18 +74,21 @@ export function validateOrder(b: Partial<OrderBody>, price: number): Valid {
     dip = { entry: e!, waitSec: Math.round(w) };
   }
   const ref = dip?.entry ?? price;
-  if (coll < LIVE_LIMITS.minCollateral) return { ok: false, error: `collateral must be at least $${LIVE_LIMITS.minCollateral}` };
+  const mv = onVenue(V, { sym: b.sym, carry: 0, cap: 0 });
+  const minColl = V.id === JUPITER.id ? LIVE_LIMITS.minCollateral : V.minCollateral;
+  const maxLev = Math.min(LIVE_LIMITS.maxLev, mv.maxLev);
+  if (coll < minColl) return { ok: false, error: `collateral must be at least $${minColl}` };
   if (coll > LIVE_LIMITS.maxCollateral)
     return { ok: false, error: `collateral is capped at $${LIVE_LIMITS.maxCollateral} for now` };
   const lev = size / coll;
-  if (lev < LIVE_LIMITS.minLev || lev > LIVE_LIMITS.maxLev)
-    return { ok: false, error: `leverage must be between ${LIVE_LIMITS.minLev}× and ${LIVE_LIMITS.maxLev}×` };
+  if (lev < LIVE_LIMITS.minLev || lev > maxLev)
+    return { ok: false, error: `leverage must be between ${LIVE_LIMITS.minLev}× and ${maxLev}× on ${V.label}` };
   // Jupiter rejects triggers on the wrong side of the price at entry (TriggerPriceSlippage).
   if (long ? !(stop < ref * 0.999) : !(stop > ref * 1.001))
     return { ok: false, error: "the price is already past your planned exit; redraw or widen it" };
   if (long ? !(target > ref * 1.001) : !(target < ref * 0.999))
     return { ok: false, error: "the price is already past your target; redraw" };
-  const liq = ref * (1 - (long ? 1 : -1) * (1 / lev - JUPITER.mmr));
+  const liq = ref * (1 - (long ? 1 : -1) * (1 / lev - mv.mmr));
   if (long ? stop <= liq : stop >= liq) return { ok: false, error: "your exit is beyond the forced-close price; lower leverage" };
   const th = b.timedExitH ?? null;
   if (th !== null && (!num(th) || th <= 0 || th > LIVE_LIMITS.maxTimedExitH))
@@ -101,6 +105,17 @@ export function validateOrder(b: Partial<OrderBody>, price: number): Valid {
     return { ok: false, error: "the position is too small to split across these targets" };
   return {
     ok: true,
-    order: { idemKey: b.idemKey, sym: b.sym, dir: b.dir, collUsd: coll, sizeUsd: size, stop, target, timedExitH: th, targets, dip },
+    order: {
+      idemKey: b.idemKey,
+      sym: b.sym,
+      dir: b.dir,
+      collUsd: coll,
+      sizeUsd: size,
+      stop,
+      target,
+      timedExitH: th,
+      targets,
+      dip,
+    },
   };
 }

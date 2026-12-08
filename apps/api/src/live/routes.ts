@@ -181,7 +181,9 @@ live.post("/nonces", async (c) => {
   const missing = (Object.keys(n) as NonceRole[]).filter((k) => !n[k].value);
   if (!missing.length) return c.json({ ready: true, transaction: null });
   const tx = await toWire(rpc, await nonceSetupInstructions(rpc, owner, missing), await feePayerFor(c.env, owner), 50_000);
-  await c.env.DB.prepare("UPDATE users SET nonce_hash = ? WHERE privy_id = ?").bind(await messageHashOfWire(tx), userId).run();
+  await c.env.DB.prepare("UPDATE users SET nonce_hash = ? WHERE privy_id = ?")
+    .bind(await messageHashOfWire(tx), userId)
+    .run();
   return c.json({ ready: false, transaction: tx });
 });
 
@@ -289,7 +291,9 @@ live.get("/positions", async (c) => {
       .bind(userId)
       .all<Record<string, any>>(),
     getPrices(c.env).catch(() => null),
-    c.env.DB.prepare("SELECT * FROM orders WHERE user_id = ? AND state = 'confirm' AND armed_at IS NOT NULL ORDER BY armed_at DESC")
+    c.env.DB.prepare(
+      "SELECT * FROM orders WHERE user_id = ? AND state = 'confirm' AND armed_at IS NOT NULL ORDER BY armed_at DESC",
+    )
       .bind(userId)
       .all<Record<string, any>>(),
   ]);

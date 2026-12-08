@@ -2,6 +2,7 @@
    this policy. The main risk is a crafted transaction that spends the fee payer's SOL, so the fee payer must not
    appear in any instruction, only allowlisted programs may run, and compute price is capped. */
 import { PERPS_PROGRAM } from "@easyperp/jupiter";
+import { EMBER_PROGRAM, PHOENIX_PROGRAM } from "@easyperp/phoenix";
 import { VAULT_PROGRAM } from "@easyperp/vault";
 import {
   type Address,
@@ -19,7 +20,8 @@ export const ATA = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL" as Address;
 export const POLICY = {
   // The funding vault: its trader-side instructions (collect_fee, checkpoint_jup) never take the sponsor as an
   // account (checked below), and the trader pays the fee receipt's rent.
-  programs: new Set<string>([COMPUTE_BUDGET, SYSTEM, TOKEN, ATA, PERPS_PROGRAM, VAULT_PROGRAM]),
+  // Phoenix and Ember (its USDC wrapper): every instruction we build for them signs as the user only.
+  programs: new Set<string>([COMPUTE_BUDGET, SYSTEM, TOKEN, ATA, PERPS_PROGRAM, VAULT_PROGRAM, PHOENIX_PROGRAM, EMBER_PROGRAM]),
   maxCuPrice: 500_000n, // micro-lamports per CU (≈0.0003 SOL priority fee at 600k CU)
   maxCuLimit: 1_000_000, // exit + up to 4 targets ≈ 500k CU, with headroom
   maxInstructions: 12,

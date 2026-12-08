@@ -103,6 +103,11 @@ export async function relay(env: Env, userId: string, wallet: string, b64: strin
     const sim = await rpc.simulateTransaction(b, { encoding: "base64", sigVerify: true }).send();
     if (sim.value.err) {
       if (slot) await releaseSponsorSlot(env, slot);
+      console.error(
+        "relay: simulation rejected",
+        JSON.stringify(sim.value.err, (_k, v) => (typeof v === "bigint" ? String(v) : v)),
+        sim.value.logs?.slice(-8),
+      );
       return {
         ok: false,
         status: 422,

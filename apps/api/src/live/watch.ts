@@ -66,12 +66,12 @@ export class OrderWatch extends DurableObject<Env> {
         w.kind === "dip"
           ? await this.tickDip(w.id)
           : w.kind === "order"
-          ? await this.tickOrder(w.id)
-          : w.kind === "position"
-            ? await this.tickPosition(w.id)
-            : w.kind === "coverage"
-              ? await this.tickCoverage(w.id)
-              : await this.tickRefund(w.requestKey, w.at);
+            ? await this.tickOrder(w.id)
+            : w.kind === "position"
+              ? await this.tickPosition(w.id)
+              : w.kind === "coverage"
+                ? await this.tickCoverage(w.id)
+                : await this.tickRefund(w.requestKey, w.at);
       if (next) await this.ctx.storage.setAlarm(Date.now() + next);
     } catch (e) {
       console.error("watch tick failed", w, e);
@@ -85,7 +85,11 @@ export class OrderWatch extends DurableObject<Env> {
     if (!o || o.state !== "confirm" || !o.armed_at || !o.armed_tx) return null; // cancelled, or already sent
     const nowSec = Math.floor(Date.now() / 1000);
     const price = (await tradePrices(this.env).catch(() => null))?.[o.market as "SOL"] ?? null;
-    const step = dipStep({ dir: o.dir, trigger: o.trigger_price, expiresAt: o.expires_at, attempts: o.fire_attempts }, price, nowSec);
+    const step = dipStep(
+      { dir: o.dir, trigger: o.trigger_price, expiresAt: o.expires_at, attempts: o.fire_attempts },
+      price,
+      nowSec,
+    );
     if (step.kind === "wait") return step.recheckMs;
     if (step.kind === "expire") {
       await db
@@ -99,7 +103,9 @@ export class OrderWatch extends DurableObject<Env> {
     }
     // Claim the order first, so a cancel that arrives while we send can't report success.
     const claim = await db
-      .prepare("UPDATE orders SET state = 'submitted', updated_at = unixepoch() WHERE id = ? AND state = 'confirm' AND armed_tx IS NOT NULL")
+      .prepare(
+        "UPDATE orders SET state = 'submitted', updated_at = unixepoch() WHERE id = ? AND state = 'confirm' AND armed_tx IS NOT NULL",
+      )
       .bind(id)
       .run();
     if (!claim.meta.changes) return null;
@@ -128,7 +134,9 @@ export class OrderWatch extends DurableObject<Env> {
     // or the bigger position is on chain, follow it like any sent order.
     if (give && (await this.landed(o))) {
       await db
-        .prepare("UPDATE orders SET state = 'waiting', submitted_at = unixepoch(), armed_tx = NULL, updated_at = unixepoch() WHERE id = ?")
+        .prepare(
+          "UPDATE orders SET state = 'waiting', submitted_at = unixepoch(), armed_tx = NULL, updated_at = unixepoch() WHERE id = ?",
+        )
         .bind(id)
         .run();
       await this.ctx.storage.put("watch", { kind: "order", id } satisfies Watch);
@@ -165,8 +173,7 @@ export class OrderWatch extends DurableObject<Env> {
         })
       : null;
     await db.prepare("UPDATE orders SET protect_tx = NULL WHERE id = ?").bind(o.id).run();
-    if (r?.ok)
-      await db.prepare("UPDATE positions SET protect_sig = ?, needs = NULL WHERE id = ?").bind(r.signature, posId).run();
+    if (r?.ok) await db.prepare("UPDATE positions SET protect_sig = ?, needs = NULL WHERE id = ?").bind(r.signature, posId).run();
     else if (r) console.error("signed protect refused", posId, r.error, r.logs);
   }
 

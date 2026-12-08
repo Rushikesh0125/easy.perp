@@ -62,7 +62,8 @@
         "8900",
         "--no-tui",
         "--no-studio",
-        "--no-deploy"
+        "--no-deploy",
+        "--skip-signature-verification"
       ],
       "port": 8899
     },

@@ -1,0 +1,7 @@
+// Spike only: checks that @ellipsis-labs/rise bundles and runs in workerd. Not deployed.
+{
+  "name": "phoenix-spike",
+  "main": "index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"]
+}

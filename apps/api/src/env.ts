@@ -16,6 +16,10 @@ export interface Env {
   PRIVY_APP_SECRET?: string;
   /** Local end-to-end script only: "e2e" skips wallet-ownership checks, and only when PRIVY_APP_ID is "e2e_app". */
   INSECURE_SKIP_WALLET_CHECK?: string;
+  /** Local mainnet fork only: "1" reads Phoenix accounts from the chain and sends Phoenix sign-up straight to the
+   *  RPC (run surfpool with --skip-signature-verification: Phoenix's onboarder doesn't co-sign on a fork).
+   *  Ignored unless RPC_URL is a localhost address. */
+  PHOENIX_FORK?: string;
   /** "1" turns on the funding vault (fees in opens, checkpoints in closes, the crank). The program must be deployed. */
   VAULT_ENABLED?: string;
   /** Max sponsored transactions per user per hour (default 30). */
