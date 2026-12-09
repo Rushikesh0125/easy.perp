@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { coingeckoOn, coingeckoPrices, coingeckoRows, MINTS, POOLS, setCoingecko } from "../src/market/coingecko";
+import {
+  coingeckoFunding,
+  coingeckoOn,
+  coingeckoPrices,
+  coingeckoRows,
+  fundingFromTickers,
+  MINTS,
+  POOLS,
+  setCoingecko,
+} from "../src/market/coingecko";
 
 type Call = { url: string; headers: Record<string, string> };
 const fake = (body: unknown, status = 200) => {
@@ -82,5 +91,43 @@ describe("coingecko", () => {
     });
     expect(await coingeckoPrices(f)).toEqual({ SOL: 61.1, ETH: 1449.5, BTC: 48780.8 });
     expect(calls[0]!.url).toContain("/onchain/simple/networks/solana/token_price/");
+  });
+
+  it("converts funding to a fraction per hour by each exchange's period, largest market per exchange", () => {
+    const t = (exchange_id: string, symbol: string, funding_rate: number | null, open_interest: number, extra = {}) => ({
+      exchange_id,
+      symbol,
+      index_id: "SOL",
+      contract_type: "perpetual",
+      funding_rate,
+      open_interest,
+      expired_at: null,
+      ...extra,
+    });
+    const q = fundingFromTickers("SOL", [
+      t("binance_futures", "SOLUSDT", 0.008, 600e6), // 0.008% per 8h
+      t("binance_futures", "SOLUSDC", -0.02, 50e6), // smaller market on the same exchange: ignored
+      t("hyperliquid", "SOL-USD", 0.00125, 300e6), // 0.00125% per 1h
+      t("bybit", "SOLUSDT", null, 100e6), // no rate: ignored
+      t("okex_swap", "SOL-USDT-250327", 0.01, 90e6, { contract_type: "futures" }), // dated future: ignored
+      t("mxc_futures", "SOL_USDT", 0.01, 900e6), // unknown settlement period: ignored
+      t("bybit", "ETHUSDT", 0.01, 900e6, { index_id: "ETH" }), // other market
+    ]);
+    expect(q.map((x) => x.exchange)).toEqual(["binance_futures", "hyperliquid"]);
+    expect(q[0]!.perH).toBeCloseTo(0.00001, 12); // 0.008% / 8h = 0.001%/h
+    expect(q[1]!.perH).toBeCloseTo(0.0000125, 12);
+    expect(q[0]!.symbol).toBe("SOLUSDT");
+  });
+
+  it("reads all markets' funding from one derivatives call", async () => {
+    setCoingecko("k");
+    const { f, calls } = fake([
+      { exchange_id: "bybit", symbol: "BTCUSDT", index_id: "BTC", contract_type: "perpetual", funding_rate: 0.008, open_interest: 1e9 },
+    ]);
+    const all = await coingeckoFunding(["SOL", "BTC"], f);
+    expect(calls).toHaveLength(1);
+    expect(new URL(calls[0]!.url).pathname).toBe("/api/v3/derivatives");
+    expect(all.SOL).toEqual([]);
+    expect(all.BTC![0]!.perH).toBeCloseTo(0.00001, 12);
   });
 });

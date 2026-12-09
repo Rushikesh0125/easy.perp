@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { DrawTools, Interp } from "../components/Bits";
 import { Chart } from "../components/Chart";
 import { Coach } from "../components/Coach";
+import { FundingCheck } from "../components/FundingCheck";
 import { Icon, Ti } from "../components/Icons";
 import { IndCard, IndPicker } from "../components/Indicator";
 import { CostTime, RiskMeter, SignalDots } from "../components/Ladder";
@@ -512,6 +513,13 @@ export function Trade({ phone }: { phone: boolean }) {
                 <dd>{(onVenue(VENUE, m).carry * 100).toFixed(4)}%/h</dd>
               </div>
             </dl>
+            <FundingCheck
+              sym={m.sym}
+              venueId={VENUE.id}
+              venueLabel={VENUE.label}
+              kind={VENUE.carryKind}
+              staticPerH={onVenue(VENUE, m).carry}
+            />
           </div>
         )}
         {V && T && (
@@ -672,6 +680,14 @@ export function Trade({ phone }: { phone: boolean }) {
                 </p>
                 {!!s.user && <RiskMeter open={openRisk} add={T.loss} balance={bal(s)} />}
                 <CostTime c={T} V={V} timed={s.timed} />
+                <FundingCheck
+                  sym={m.sym}
+                  venueId={VENUE.id}
+                  venueLabel={VENUE.label}
+                  kind={VENUE.carryKind}
+                  staticPerH={onVenue(VENUE, m).carry}
+                  side={T.dir === "up" ? "long" : "short"}
+                />
                 <button
                   type="button"
                   className="toggle"

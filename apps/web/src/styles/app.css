@@ -4586,6 +4586,59 @@ details.adj[open] > summary::after {
   color: var(--loss);
 }
 
+/* ---- Funding check (CoinGecko exchange funding vs the venue) ---- */
+.fcheck {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: var(--r-m);
+  background: var(--s2);
+}
+.fcheck .lbl {
+  font-size: var(--t-xs);
+  color: var(--tx2);
+}
+.fcheck-say {
+  margin: 0;
+  font-size: 13px;
+  color: var(--tx);
+  line-height: 1.4;
+}
+.fcheck-t {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+.fcheck-t > div {
+  padding: 6px 8px;
+  border-radius: var(--r-s);
+  background: var(--s1);
+}
+.fcheck-t > div.here {
+  box-shadow: inset 0 0 0 1px var(--line3);
+}
+.fcheck-t dt {
+  font-size: var(--t-xs);
+  color: var(--tx2);
+}
+.fcheck-t dd {
+  margin: 2px 0 0;
+  font: 600 13px var(--fm);
+  font-variant-numeric: tabular-nums;
+}
+.fcheck .attrib {
+  justify-self: end;
+  font-size: 11px;
+  color: var(--tx3);
+  text-decoration: none;
+}
+.fcheck .attrib:hover,
+.fcheck .attrib:focus-visible {
+  text-decoration: underline;
+}
+
 /* ---- Positions (signed out) and Account ---- */
 .signbar {
   display: flex;

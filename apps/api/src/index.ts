@@ -11,6 +11,7 @@ import { marketStatus } from "./live/health";
 import { phoenix } from "./live/phoenix";
 import { live } from "./live/routes";
 import { configureMarketData } from "./market/config";
+import { funding } from "./market/funding";
 import { cachedCandleSet, GRANULARITY_HOURS, PRODUCTS } from "./market/feed";
 import { socialAuthed, socialPublic } from "./social";
 import { vaultInfo } from "./vault";
@@ -92,6 +93,8 @@ app.get("/candles/:sym", async (c) => {
     "cache-control": "public, max-age=10",
   });
 });
+
+app.route("/", funding);
 
 /** Live price stream (WebSocket) from the MarketFeed Durable Object. */
 app.get("/stream", async (c) => {

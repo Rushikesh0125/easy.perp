@@ -81,3 +81,65 @@ export async function coingeckoPrices(fetcher: typeof fetch = fetch): Promise<Re
   const by = Object.fromEntries(Object.entries(tp).map(([k, v]) => [k.toLowerCase(), Number(v)]));
   return Object.fromEntries(syms.map((s) => [s, by[MINTS[s]!.toLowerCase()] ?? NaN]));
 }
+
+/** Exchanges we compare funding against, with how often each settles. CoinGecko reports funding_rate as percent per
+ *  settlement period but not the period itself, so only exchanges with a known period are used (checked 2026-12-09:
+ *  Binance, Bybit and OKX settle these markets every 8 hours, Hyperliquid every hour). */
+export const FUNDING_EXCHANGES: Record<string, { label: string; periodH: number }> = {
+  binance_futures: { label: "Binance", periodH: 8 },
+  bybit: { label: "Bybit", periodH: 8 },
+  okex_swap: { label: "OKX", periodH: 8 },
+  hyperliquid: { label: "Hyperliquid", periodH: 1 },
+};
+
+export type FundingQuote = {
+  exchange: string;
+  label: string;
+  /** Market symbol on that exchange, e.g. SOLUSDT. */
+  symbol: string;
+  /** Funding per hour as a fraction (positive: longs pay shorts). */
+  perH: number;
+  periodH: number;
+  /** Open interest in USD. */
+  oi: number;
+};
+
+type Ticker = {
+  exchange_id?: string;
+  symbol?: string;
+  index_id?: string;
+  contract_type?: string;
+  funding_rate?: number | null;
+  open_interest?: number | null;
+  expired_at?: unknown;
+};
+
+/** Pure: the largest open perpetual of `sym` on each known exchange, its funding converted to a fraction per hour. */
+export function fundingFromTickers(sym: string, tickers: Ticker[]): FundingQuote[] {
+  const best = new Map<string, FundingQuote>();
+  for (const t of tickers) {
+    const ex = FUNDING_EXCHANGES[t.exchange_id ?? ""];
+    if (!ex || t.index_id !== sym || t.contract_type !== "perpetual" || t.expired_at) continue;
+    const rate = Number(t.funding_rate);
+    const oi = Number(t.open_interest);
+    if (t.funding_rate == null || !Number.isFinite(rate) || !(oi > 0)) continue;
+    const q: FundingQuote = {
+      exchange: t.exchange_id!,
+      label: ex.label,
+      symbol: String(t.symbol),
+      perH: rate / 100 / ex.periodH,
+      periodH: ex.periodH,
+      oi,
+    };
+    const cur = best.get(q.exchange);
+    if (!cur || q.oi > cur.oi) best.set(q.exchange, q);
+  }
+  return [...best.values()].sort((a, b) => b.oi - a.oi);
+}
+
+/** Funding on the big exchanges for each market, from one call to CoinGecko's derivatives tickers. */
+export async function coingeckoFunding(syms: string[], fetcher: typeof fetch = fetch): Promise<Record<string, FundingQuote[]>> {
+  const tickers = await get<Ticker[]>("/derivatives", fetcher);
+  if (!Array.isArray(tickers)) throw new Error("coingecko derivatives: no data");
+  return Object.fromEntries(syms.map((s) => [s, fundingFromTickers(s, tickers)]));
+}
