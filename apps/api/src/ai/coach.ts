@@ -20,7 +20,7 @@ Return:
 - notes: 2 to 4 short observations about the drawn line itself (size of the move vs the typical move, 12h high/low, the 4h trend, a dip that crosses the exit). tone is "support", "challenge" or "neutral". Each at most 120 characters.
 - options: one entry per option id in FACTS, with "take": one sentence, at most 130 characters, on what this setup trades off compared with the current one (room vs size, collateral vs forced close, waiting vs certainty of fill, locking gain vs full gain). For "current", describe its main strength or weakness.
 - summary: one sentence, at most 150 characters, contrasting the two most different options.
-Plain words, no emoji, no jargon without explanation. Do not tell the user what to do and do not give financial advice; describe trade-offs.`;
+Plain words, no emoji, no jargon without explanation. Do not tell the user what to do and do not give financial advice; describe trade-offs. Never write a FACTS key name such as reward_to_risk; say it in plain words, such as reward to risk.`;
 
 const OPTION_IDS: OptionId[] = ["current", "dip", "wide", "room", "lowlev", "half"];
 
