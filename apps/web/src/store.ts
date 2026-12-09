@@ -232,6 +232,8 @@ export interface State {
   mktVer: number;
   /** live = real prices and history; sim = built-in demo market data. */
   priceSource: "sim" | "live" | "loading";
+  /** Who served the chart history (credited under the chart when it is CoinGecko). */
+  chartSource: string | null;
   toast: Toast | null;
   prac: Prac;
   /** Record of reads, newest first. */
@@ -360,6 +362,7 @@ export const useApp = create<State>(() => ({
   walletUsdc: null,
   mktVer: 0,
   priceSource: "loading",
+  chartSource: null,
   toast: null,
   prac: initialPrac(),
   reads: loadReads(),

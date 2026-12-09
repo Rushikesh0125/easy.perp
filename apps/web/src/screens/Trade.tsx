@@ -357,6 +357,17 @@ export function Trade({ phone }: { phone: boolean }) {
           }
         />
         <div className="cfoot">
+          {s.chartSource === "coingecko" && (
+            <a
+              className="attrib"
+              href="https://www.coingecko.com/en/api?utm_source=easyperp&utm_medium=referral"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-tip="Price history from Solana DEX pools, via the CoinGecko API."
+            >
+              Data by CoinGecko
+            </a>
+          )}
           {V && (
             <p className="ps" tabIndex={0} data-tip={V.tipInterp}>
               <Interp v={V.interp} />

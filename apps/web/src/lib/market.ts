@@ -38,6 +38,8 @@ async function load(g: number) {
     SYMS.map((s) => fetch(`/api/candles/${s}?g=${g}`).then((r) => (r.ok ? r.json() : Promise.reject(r.status)))),
   );
   for (const r of res as { sym: string; candles: Candle[] }[]) candles[`${r.sym}:${g}`] = r.candles;
+  const src = (res as { source?: string }[]).find((r) => r.source)?.source ?? null;
+  if (src !== useApp.getState().chartSource) useApp.setState({ chartSource: src });
 }
 /** Make sure the history for the current range is loaded, then redraw. */
 async function ensureSpan(span: Span) {

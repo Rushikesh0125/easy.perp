@@ -22,6 +22,11 @@ SPONSOR_DAILY_LIMIT=2000
 # Leave off until the program is deployed and initialized (see onchain/README.md).
 # VAULT_ENABLED=1
 
+# CoinGecko API (Solana pool candles + onchain token prices). Leave empty to use Coinbase/Kraken/Binance only.
+# COINGECKO_PLAN=demo for a free Demo key; default is the Pro API (e.g. the hackathon Analyst key).
+COINGECKO_API_KEY=
+# COINGECKO_PLAN=pro
+
 # AI explanations. Without a key the app uses rule-based signals.
 ANTHROPIC_API_KEY=
 # AI_MODEL=claude-haiku-5-5

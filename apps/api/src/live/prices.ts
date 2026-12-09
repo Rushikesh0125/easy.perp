@@ -2,9 +2,11 @@
    - getPrices: for display (chart stream, positions list). Falls back to the last good value if every source fails.
    - tradePrices: for anything that builds a transaction or validates an order. It only returns prices fetched within
      TRADE_MAX_AGE_MS, never the stale fallback, so we never set a trade's price limit from an old number.
-   Sources in order: Jupiter's price API (what Jupiter Perps fills against), Coinbase, Binance (USDT ≈ USD, backup).
+   Sources in order: Jupiter's price API (what Jupiter Perps fills against), CoinGecko onchain token prices (when a key
+   is set), Coinbase, Binance (USDT ≈ USD, backup).
    Every source must return a positive, finite price for all three markets or it is skipped. */
 import { fetchMarketPrices } from "@easyperp/jupiter";
+import { coingeckoOn, coingeckoPrices } from "../market/coingecko";
 
 export type Sym = "SOL" | "ETH" | "BTC";
 export type Prices = Record<Sym, number>;
@@ -45,7 +47,11 @@ const binance: Source = async (f) => {
   const by = Object.fromEntries(rows.map((x) => [x.symbol, Number(x.price)]));
   return { SOL: by.SOLUSDT, ETH: by.ETHUSDT, BTC: by.BTCUSDT } as Prices;
 };
-export const SOURCES: Source[] = [jupiter, coinbase, binance];
+const coingecko: Source = async (f) => {
+  if (!coingeckoOn()) throw new Error("coingecko off");
+  return (await coingeckoPrices(f)) as Prices;
+};
+export const SOURCES: Source[] = [jupiter, coingecko, coinbase, binance];
 
 export function createPriceBook(fetcher: typeof fetch = fetch, now: () => number = Date.now, sources: Source[] = SOURCES) {
   let last: { at: number; v: Prices } | null = null;

@@ -5,6 +5,10 @@ export interface Env {
   /** Single MarketFeed Durable Object: live price WebSocket fan-out. */
   MARKET_FEED?: DurableObjectNamespace;
   VENUE: string;
+  /** CoinGecko API key: Solana pool candles and onchain token prices (src/market/coingecko.ts). Off when empty. */
+  COINGECKO_API_KEY?: string;
+  /** "demo" for a free Demo key; anything else (default) uses the Pro API, e.g. an Analyst key. */
+  COINGECKO_PLAN?: string;
   /** Privy app id (public) and the dashboard verification key (PEM, ES256). */
   PRIVY_APP_ID?: string;
   PRIVY_VERIFICATION_KEY?: string;

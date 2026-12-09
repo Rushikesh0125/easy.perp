@@ -1,15 +1,16 @@
 /* Market data for the app.
-   - Candles: Coinbase public candles (no key), cached at the edge for 60s.
+   - Candles: CoinGecko Solana pool OHLCV when a key is set, else Coinbase public candles; cached at the edge.
    - MarketFeed Durable Object: one instance fans out Jupiter mark prices to every connected browser over
      hibernating WebSockets, polling only while someone is connected. */
 
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../env";
 import { getPrices } from "../live/chain";
+import { configureMarketData } from "./config";
 
 const TICK_MS = 2000;
 
-export { cachedCandles, fetchCandleRange, fetchCandles, GRANULARITY_HOURS, PRODUCTS } from "./candles";
+export { cachedCandles, cachedCandleSet, fetchCandleRange, fetchCandles, GRANULARITY_HOURS, PRODUCTS } from "./candles";
 
 export class MarketFeed extends DurableObject<Env> {
   override async fetch(req: Request) {
@@ -25,6 +26,7 @@ export class MarketFeed extends DurableObject<Env> {
   override async alarm() {
     const sockets = this.ctx.getWebSockets();
     if (!sockets.length) return; // nobody listening: stop polling
+    configureMarketData(this.env);
     try {
       const msg = JSON.stringify({ type: "tick", ts: Date.now(), prices: await getPrices(this.env) });
       await this.ctx.storage.put("last", msg);

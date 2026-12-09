@@ -10,7 +10,8 @@ import { getPrices, rpcOf } from "./live/chain";
 import { marketStatus } from "./live/health";
 import { phoenix } from "./live/phoenix";
 import { live } from "./live/routes";
-import { cachedCandles, GRANULARITY_HOURS, PRODUCTS } from "./market/feed";
+import { configureMarketData } from "./market/config";
+import { cachedCandleSet, GRANULARITY_HOURS, PRODUCTS } from "./market/feed";
 import { socialAuthed, socialPublic } from "./social";
 import { vaultInfo } from "./vault";
 import { verifyWalletOwnership } from "./wallet";
@@ -21,6 +22,11 @@ export type { Env };
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" as Address;
 
 const app = new Hono<{ Bindings: Env; Variables: AuthVars }>().basePath("/api");
+
+app.use("*", async (c, next) => {
+  configureMarketData(c.env);
+  await next();
+});
 
 // Return JSON errors in plain words. Details go to the logs, never to the screen.
 app.onError((err, c) => {
@@ -75,13 +81,14 @@ app.get("/status", async (c) => {
 /** Live mark prices for SOL, ETH and BTC (Jupiter price API). */
 app.get("/prices", async (c) => c.json({ prices: await getPrices(c.env) }));
 
-/** Last 24h of 15-minute closes (Coinbase), edge-cached. */
+/** Recent candles (CoinGecko Solana pool OHLCV, else Coinbase), edge-cached. `source` names the provider. */
 app.get("/candles/:sym", async (c) => {
   const sym = c.req.param("sym").toUpperCase();
   if (!PRODUCTS[sym]) return c.json({ error: "unknown market" }, 400);
   const g = Number(c.req.query("g") ?? 900);
   if (!GRANULARITY_HOURS[g]) return c.json({ error: "g must be 60, 300, 900, 3600 or 86400" }, 400);
-  return c.json({ sym, g, source: "coinbase", candles: await cachedCandles(sym, g) }, 200, {
+  const { source, candles } = await cachedCandleSet(sym, g);
+  return c.json({ sym, g, source, candles }, 200, {
     "cache-control": "public, max-age=10",
   });
 });

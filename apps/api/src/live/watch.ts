@@ -18,6 +18,7 @@ import {
 } from "../vault";
 import { chainView, closeEvent, getPrices, relay, tradePrices } from "./chain";
 import { DIP, dipStep, type OrderRow, type PositionRow, stepOrder, stepPosition } from "./flow";
+import { configureMarketData } from "../market/config";
 
 type Watch =
   /** A dip entry waiting for its price: send the wallet-signed entry when the price gets there. */
@@ -59,6 +60,7 @@ export class OrderWatch extends DurableObject<Env> {
   }
 
   override async alarm() {
+    configureMarketData(this.env);
     const w = await this.ctx.storage.get<Watch>("watch");
     if (!w) return;
     try {

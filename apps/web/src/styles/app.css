@@ -485,6 +485,19 @@ button[data-tip] {
   flex-wrap: wrap;
   min-height: 44px;
 }
+.cfoot .attrib {
+  order: 99;
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--tx3);
+  opacity: 0.8;
+  text-decoration: none;
+}
+.cfoot .attrib:hover,
+.cfoot .attrib:focus-visible {
+  opacity: 1;
+  text-decoration: underline;
+}
 .ps {
   display: flex;
   align-items: center;

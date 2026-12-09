@@ -1,5 +1,10 @@
-/* Coinbase public candles (no key), cached at the edge. No Workers-only imports, so tests can load it. */
+/* Price history, cached at the edge. CoinGecko's Solana pool OHLCV first when a key is set (src/market/coingecko.ts),
+   then Coinbase public candles. No Workers-only imports, so tests can load it. */
 import { type Candle, fromCoinbase } from "@easyperp/core";
+import { coingeckoOn, coingeckoRows } from "./coingecko";
+
+export type CandleSource = "coingecko" | "coinbase";
+export type CandleSet = { source: CandleSource; candles: Candle[] };
 
 export const PRODUCTS: Record<string, string> = { SOL: "SOL-USD", ETH: "ETH-USD", BTC: "BTC-USD" };
 
@@ -11,12 +16,24 @@ export async function fetchCandles(sym: string, hours = 24, granularity = 900): 
 
 /** Candles between two times (unix seconds; at most 300 candles per Coinbase request). */
 export async function fetchCandleRange(sym: string, start: number, end: number, granularity = 900): Promise<Candle[]> {
+  return (await fetchCandleSet(sym, start, end, granularity)).candles;
+}
+
+/** Same as fetchCandleRange, and says which source answered (shown in the app as data attribution). */
+export async function fetchCandleSet(sym: string, start: number, end: number, granularity = 900): Promise<CandleSet> {
   const product = PRODUCTS[sym];
   if (!product) throw new Error("unknown market");
+  if (coingeckoOn()) {
+    const rows = await coingeckoRows(sym, start, end, granularity).catch((e) => {
+      console.warn(`candles from coingecko ${sym} ${granularity}: ${(e as Error).message}`);
+      return null;
+    });
+    if (rows?.length) return { source: "coingecko", candles: fromCoinbase(rows) };
+  }
   const url = `https://api.exchange.coinbase.com/products/${product}/candles?granularity=${granularity}&start=${start}&end=${end}`;
   const r = await fetch(url, { headers: { "user-agent": "easyperp/0.1", accept: "application/json" } });
   if (!r.ok) throw new Error(`candles ${r.status}`);
-  return fromCoinbase((await r.json()) as number[][]);
+  return { source: "coinbase", candles: fromCoinbase((await r.json()) as number[][]) };
 }
 
 /** Edge-cached candles. `caches` is undefined outside Workers (tests), so fall through. */
@@ -24,19 +41,24 @@ export async function fetchCandleRange(sym: string, start: number, end: number, 
 export const GRANULARITY_HOURS: Record<number, number> = { 60: 2, 300: 6, 900: 24, 3600: 280, 86400: 1600 };
 
 export async function cachedCandles(sym: string, granularity = 900): Promise<Candle[]> {
+  return (await cachedCandleSet(sym, granularity)).candles;
+}
+
+export async function cachedCandleSet(sym: string, granularity = 900): Promise<CandleSet> {
   const hours = GRANULARITY_HOURS[granularity] ?? 24;
   const g = GRANULARITY_HOURS[granularity] ? granularity : 900;
-  const key = new Request(`https://cache.easyperp/candles/${sym}/${g}`);
+  const key = new Request(`https://cache.easyperp/candleset/${sym}/${g}`);
   const cache = typeof caches !== "undefined" ? (caches as unknown as { default: Cache }).default : null;
   const hit = await cache?.match(key);
-  if (hit) return (await hit.json()) as Candle[];
-  const candles = await fetchCandles(sym, hours, g);
+  if (hit) return (await hit.json()) as CandleSet;
+  const end = Math.floor(Date.now() / 1000);
+  const set = await fetchCandleSet(sym, end - hours * 3600, end, g);
   // Shorter candles go stale sooner.
   await cache?.put(
     key,
-    new Response(JSON.stringify(candles), { headers: { "cache-control": `max-age=${Math.min(60, g / 5)}` } }),
+    new Response(JSON.stringify(set), { headers: { "cache-control": `max-age=${Math.min(60, g / 5)}` } }),
   );
-  return candles;
+  return set;
 }
 
 /** Indicator history per chart view: enough candles to warm up a 50/200 EMA. Key = the view's span (hours to the
