@@ -6,6 +6,7 @@ import { DurableObject } from "cloudflare:workers";
 import { JUPITER } from "@easyperp/core";
 import { FEE_RECEIPT_TTL_SEC } from "@easyperp/vault";
 import type { Env } from "../env";
+import { configureMarketData } from "../market/config";
 import {
   type CrankResult,
   chainNowSec,
@@ -18,7 +19,6 @@ import {
 } from "../vault";
 import { chainView, closeEvent, getPrices, relay, tradePrices } from "./chain";
 import { DIP, dipStep, type OrderRow, type PositionRow, stepOrder, stepPosition } from "./flow";
-import { configureMarketData } from "../market/config";
 
 type Watch =
   /** A dip entry waiting for its price: send the wallet-signed entry when the price gets there. */

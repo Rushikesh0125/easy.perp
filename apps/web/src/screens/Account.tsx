@@ -5,6 +5,7 @@ import { AUTH_MODE, useAuth } from "../auth/store";
 import { ConfirmButton } from "../components/Bits";
 import { Icon, Ti } from "../components/Icons";
 import { WalletPanel } from "../components/WalletPanel";
+import { addTestFunds, useNetwork } from "../lib/network";
 import { withdrawPhoenix } from "../lib/phoenix";
 import { account, actions, toast, useApp, VENUE } from "../store";
 
@@ -70,6 +71,7 @@ function Settings() {
 
 export function Account() {
   const s = useApp();
+  const testNet = useNetwork((n) => n.test);
   const authPhase = useAuth((a) => a.phase);
   const canLive = AUTH_MODE === "privy" && authPhase === "in";
   if (!s.user)
@@ -172,6 +174,20 @@ export function Account() {
           </div>
           {s.venueMode === "live" && s.venueId === "phoenix" ? (
             <PhoenixBalance free={s.phxFree} />
+          ) : s.venueMode === "live" && testNet ? (
+            <div className="row">
+              <button type="button" className="btn sm" onClick={addTestFunds}>
+                + Add test funds
+              </button>
+              <span
+                className="chipi"
+                tabIndex={0}
+                data-tip="Test network: a copy of Solana where trades use test money. Tops your wallet up to $500 test USDC and a little SOL for fees. Nothing here is real."
+              >
+                Test money
+                <Ti />
+              </span>
+            </div>
           ) : s.venueMode === "live" ? (
             <p className="muted m0 fs-s">
               Live trades are paid straight from your wallet's USDC and pay back into it. There is nothing to move.
@@ -227,7 +243,7 @@ export function Account() {
               toast(`Trades now go to ${VENUES.find((x) => x.id === v)?.label}`);
             }}
           >
-            {VENUES.map((v) => (
+            {VENUES.filter((v) => !testNet || v.id === "jupiter").map((v) => (
               <option key={v.id} value={v.id}>
                 {v.label} · {v.id === "phoenix" ? "order book, up to 25-40×" : "shared pool, market price"}
               </option>
@@ -243,12 +259,19 @@ export function Account() {
             onChange={(e) => {
               const m = e.target.value as "sim" | "live";
               actions.setVenue(m);
-              toast(m === "live" ? "Live trading on: trades use real USDC from your wallet" : "Back to demo trading");
+              toast(
+                m === "live"
+                  ? testNet
+                    ? "Test trading on: trades use the test money in your wallet"
+                    : "Live trading on: trades use real USDC from your wallet"
+                  : "Back to demo trading",
+              );
             }}
           >
             <option value="sim">Demo</option>
             <option value="live" disabled={!canLive}>
-              Live (real funds){canLive ? "" : " · sign in with Google first"}
+              {testNet ? "Test network (test money)" : "Live (real funds)"}
+              {canLive ? "" : " · sign in with Google first"}
             </option>
           </select>
           <span className="lbl">Settlement chain</span>

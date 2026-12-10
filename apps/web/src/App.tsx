@@ -5,6 +5,7 @@ import { Icon, type IconName } from "./components/Icons";
 import { TipLayer } from "./components/Tips";
 import { refreshBalances } from "./lib/api";
 import { checkLiveCloses } from "./lib/live";
+import { chainName, useNetwork } from "./lib/network";
 import { watchStatus } from "./lib/status";
 import { Overlays } from "./Overlays";
 import { Account } from "./screens/Account";
@@ -44,6 +45,7 @@ function useIsPhone(ref: React.RefObject<HTMLDivElement | null>) {
 
 function TopBar() {
   const s = useApp();
+  const testNet = useNetwork((n) => n.test);
   const count = useCounts();
   return (
     <header className="top">
@@ -70,9 +72,13 @@ function TopBar() {
           <span
             className="demo live"
             tabIndex={0}
-            data-tip={`Live trading: orders go to ${VENUE.label} on Solana mainnet with real USDC.`}
+            data-tip={
+              testNet
+                ? `Test network: orders go to ${VENUE.label} on a copy of Solana, paid with test money. Nothing here is real.`
+                : `Live trading: orders go to ${VENUE.label} on ${chainName(false)} with real USDC.`
+            }
           >
-            Live
+            {testNet ? "Test" : "Live"}
           </span>
         ) : (
           <span
@@ -94,7 +100,7 @@ function TopBar() {
             onClick={() => actions.setTab("account")}
             data-tip={
               s.venueMode === "live"
-                ? "USDC in your wallet. Live trades are paid from it."
+                ? `${testNet ? "Test USDC" : "USDC"} in your wallet. Live trades are paid from it.`
                 : "Trading balance: money available for demo trades. Your Solana wallet is separate."
             }
           >

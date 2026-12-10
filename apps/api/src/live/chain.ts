@@ -9,6 +9,7 @@ import {
   usd6,
   type Venue,
 } from "@easyperp/jupiter";
+import { USDC_MINT, usdcAta } from "@easyperp/vault";
 import {
   type Address,
   address,
@@ -27,6 +28,26 @@ import type { ChainView } from "./flow";
 import { getPrices as displayPrices, tradePrices as freshPrices } from "./prices";
 
 export const rpcOf = (env: Env) => createSolanaRpc(env.RPC_URL || "https://api.mainnet-beta.solana.com");
+
+/** A wallet's USDC, in dollars. Sums all its USDC accounts where the RPC can list them; otherwise (a mainnet fork,
+ *  whose upstream RPC may refuse the listing) reads the wallet's standard USDC account. */
+export async function walletUsdcOf(env: Env, owner: Address): Promise<number> {
+  const rpc = rpcOf(env);
+  const ata = async () => {
+    const b = await rpc
+      .getTokenAccountBalance(await usdcAta(owner))
+      .send()
+      .catch(() => null); // no USDC account yet
+    return Number(b?.value?.amount ?? 0) / 1e6;
+  };
+  if (env.NETWORK === "fork") return ata();
+  try {
+    const toks = await rpc.getTokenAccountsByOwner(owner, { mint: USDC_MINT }, { encoding: "jsonParsed" }).send();
+    return toks.value.reduce((a, t) => a + Number((t.account.data as any).parsed.info.tokenAmount.uiAmount ?? 0), 0);
+  } catch {
+    return ata();
+  }
+}
 
 let feePayer: { raw: string; signer: Awaited<ReturnType<typeof createKeyPairSignerFromBytes>> } | null = null;
 export async function sponsorSigner(env: Env) {

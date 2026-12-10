@@ -5,6 +5,10 @@ export interface Env {
   /** Single MarketFeed Durable Object: live price WebSocket fan-out. */
   MARKET_FEED?: DurableObjectNamespace;
   VENUE: string;
+  /** "fork": the test network. RPC_URL is a Surfpool fork of mainnet; signed-in wallets get test money (src/fork.ts). */
+  NETWORK?: string;
+  /** Relay to api.exchange.coinbase.com for price history, used when Coinbase refuses the server (src/market/candles.ts). */
+  CANDLES_PROXY?: string;
   /** CoinGecko API key: Solana pool candles and onchain token prices (src/market/coingecko.ts). Off when empty. */
   COINGECKO_API_KEY?: string;
   /** "demo" for a free Demo key; anything else (default) uses the Pro API, e.g. an Analyst key. */

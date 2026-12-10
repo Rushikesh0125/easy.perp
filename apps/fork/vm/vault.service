@@ -1,0 +1,20 @@
+[Unit]
+Description=easy.perp test network vault (installs and sets up the funding vault on each fresh fork)
+After=surfpool.service
+BindsTo=surfpool.service
+PartOf=surfpool.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=fork
+WorkingDirectory=/opt/fork
+Environment=E2E_RPC=http://127.0.0.1:8899 VAULT_KEYS_DIR=/opt/fork/keys VAULT_SO=/opt/fork/funding_vault.so
+ExecStartPre=/opt/fork/wait-fork.sh
+ExecStart=/usr/bin/node --max-old-space-size=160 /opt/fork/vault.mjs
+Restart=on-failure
+RestartSec=15
+TimeoutStartSec=300
+
+[Install]
+WantedBy=surfpool.service

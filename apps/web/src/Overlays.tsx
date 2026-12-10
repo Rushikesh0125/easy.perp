@@ -7,6 +7,7 @@ import { Icon, Ti } from "./components/Icons";
 import { ReadRecord } from "./components/Ladder";
 import { crowd } from "./lib/crowd";
 import { loadVault, useVault, vaultTerms } from "./lib/live";
+import { useNetwork } from "./lib/network";
 import { shareCard } from "./lib/share";
 import { account, actions, ORDER_STEPS, retryOrder, runOrder, spanFor, useApp, VENUE } from "./store";
 
@@ -362,7 +363,7 @@ function OrderModal() {
             )}
             <span>Venue</span>
             <span>
-              {VENUE.label} {o.live ? "(live, mainnet)" : "(simulated)"}
+              {VENUE.label} {o.live ? (useNetwork.getState().test ? "(test network)" : "(live, mainnet)") : "(simulated)"}
             </span>
           </div>
           <p className="fine tl m0">

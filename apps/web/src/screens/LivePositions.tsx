@@ -19,6 +19,7 @@ import {
   receiptPrices,
   type WaitingOrder,
 } from "../lib/live";
+import { useNetwork } from "../lib/network";
 import { cancelPhoenix, closePhoenix, fetchPhoenix, type PhxAccountView, phoenixAsLive, refreshPhoenix } from "../lib/phoenix";
 import { shareCard } from "../lib/share";
 import { mapVars } from "../lib/view";
@@ -71,7 +72,7 @@ export function LivePositions() {
         <span
           className="chipi"
           tabIndex={0}
-          data-tip="Real positions on Solana mainnet, on every venue you trade on. Each card's tag says where it is. Prices update every few seconds."
+          data-tip={`${useNetwork.getState().test ? "Positions on the test network, paid with test money" : "Real positions on Solana mainnet"}, on every venue you trade on. Each card's tag says where it is. Prices update every few seconds.`}
         >
           Live
           <Ti />

@@ -4,17 +4,22 @@
      1. airdrops SOL to the admin and staker
      2. initializes the vault (fee 2 bps, stakers 70%) and the SOL / ETH / BTC markets (cap 30%/yr)
      3. stakes $10,000 from the staker the first time, so trades have coverage to draw on
-   Usage: tsx scripts/fork-vault.ts */
+   Usage: tsx scripts/fork-vault.ts
+   On the test-network VM (apps/fork) it runs bundled after every fork start, with VAULT_KEYS_DIR (admin.json,
+   staker.json) and VAULT_SO (the built program): a fresh fork has no vault, so it installs the program first. */
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CUSTODY } from "@easyperp/jupiter";
 import {
+  address,
   appendTransactionMessageInstructions,
   createKeyPairSignerFromBytes,
   createSolanaRpc,
   createTransactionMessage,
+  getAddressEncoder,
   getBase64EncodedWireTransaction,
+  getProgramDerivedAddress,
   type Instruction,
   type KeyPairSigner,
   lamports,
@@ -38,7 +43,7 @@ import {
   VAULT_PROGRAM,
 } from "@easyperp/vault";
 
-const E2E = join(dirname(fileURLToPath(import.meta.url)), "..", ".e2e");
+const E2E = process.env.VAULT_KEYS_DIR ?? join(dirname(fileURLToPath(import.meta.url)), "..", ".e2e");
 const RPC_URL = process.env.E2E_RPC ?? "http://127.0.0.1:8899";
 if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(RPC_URL)) throw new Error(`refusing to run against ${RPC_URL}: local fork only`);
 const rpc = createSolanaRpc(RPC_URL);
@@ -82,6 +87,20 @@ async function send(ixs: Instruction[], feePayer: KeyPairSigner) {
 const key = (n: string) => createKeyPairSignerFromBytes(Uint8Array.from(JSON.parse(readFileSync(join(E2E, `${n}.json`), "utf8"))));
 const [admin, staker] = await Promise.all([key("admin"), key("staker")]);
 
+/** Puts the built program on the fork as an upgradeable-loader program (program + program data accounts). */
+async function installProgram(so: Buffer) {
+  const LOADER = address("BPFLoaderUpgradeab1e11111111111111111111111");
+  const enc = getAddressEncoder();
+  const [programData] = await getProgramDerivedAddress({ programAddress: LOADER, seeds: [enc.encode(VAULT_PROGRAM)] });
+  // ProgramData: tag 3, deploy slot, no upgrade authority, then the ELF.  Program: tag 2, its program data address.
+  const pd = Buffer.concat([Buffer.from([3, 0, 0, 0]), Buffer.alloc(8), Buffer.from([0]), Buffer.alloc(32), so]);
+  const prog = Buffer.concat([Buffer.from([2, 0, 0, 0]), Buffer.from(enc.encode(programData))]);
+  await cheat("surfnet_setAccount", [programData, { lamports: 5_000_000_000, data: pd.toString("hex"), owner: LOADER, executable: false }]);
+  await cheat("surfnet_setAccount", [VAULT_PROGRAM, { lamports: 1_141_440, data: prog.toString("hex"), owner: LOADER, executable: true }]);
+  console.log(`installed the vault program ${VAULT_PROGRAM}`);
+}
+if (!(await rpc.getAccountInfo(VAULT_PROGRAM).send()).value && process.env.VAULT_SO)
+  await installProgram(readFileSync(process.env.VAULT_SO));
 if (!(await rpc.getAccountInfo(VAULT_PROGRAM).send()).value)
   throw new Error(`vault program ${VAULT_PROGRAM} is not deployed on ${RPC_URL}; deploy it first (onchain/README.md)`);
 

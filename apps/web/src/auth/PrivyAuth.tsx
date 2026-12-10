@@ -1,10 +1,12 @@
 /* Privy, headless: our own sign-in UI calls Google OAuth, then we create the embedded Solana wallet ourselves
    (Privy's createOnLogin does not run for headless logins), register it with our API, and expose signing. */
+
 import { PrivyProvider, useLoginWithOAuth, usePrivy } from "@privy-io/react-auth";
 import { useCreateWallet, useExportWallet, useSignTransaction, useWallets } from "@privy-io/react-auth/solana";
 import { type ReactNode, useEffect, useRef } from "react";
 import { api, refreshBalances } from "../lib/api";
 import { resumeExternal } from "../lib/extWallet";
+import { welcomeTestFunds } from "../lib/network";
 import { useApp } from "../store";
 import { onbFlag, PRIVY_APP_ID, useAuth } from "./store";
 
@@ -102,7 +104,13 @@ function PrivyBridge() {
     if (registered.current === embedded.address) return;
     useAuth.setState({ phase: "register", email, wallet: embedded.address });
     registered.current = embedded.address;
-    api<{ id: string; wallet: string; kind?: "embedded" | "external"; external?: boolean }>("/me", {
+    api<{
+      id: string;
+      wallet: string;
+      kind?: "embedded" | "external";
+      external?: boolean;
+      testFunds?: { funded: boolean; usdc?: number };
+    }>("/me", {
       method: "POST",
       json: { wallet: embedded.address },
     })
@@ -116,6 +124,7 @@ function PrivyBridge() {
         });
         refreshBalances();
         resumeExternal();
+        welcomeTestFunds(me.testFunds);
       })
       .catch((e) => {
         // The API may not be configured yet in local dev; the wallet still works.
