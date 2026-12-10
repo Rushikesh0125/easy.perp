@@ -66,8 +66,8 @@ function FundingTable({
         </span>
       </div>
       <p className="fcheck-say">
-        {sideWord} of $1,000 held for a day {payOrEarn(hereDay)} on {venueLabel}, and {payOrEarn(elseDay)} at the
-        middle of the big exchanges.
+        {sideWord} of $1,000 held for a day {payOrEarn(hereDay)} on {venueLabel}, and {payOrEarn(elseDay)} at the middle of the
+        big exchanges.
       </p>
       <dl className="fcheck-t">
         <div className="here">

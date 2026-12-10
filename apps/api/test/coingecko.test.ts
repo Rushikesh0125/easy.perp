@@ -126,7 +126,9 @@ describe("coingecko", () => {
     ]);
     const all = await coingeckoFunding(["SOL", "BTC"], f);
     expect(calls).toHaveLength(1);
-    expect(new URL(calls[0]!.url).pathname).toBe("/api/v3/derivatives");
+    const u = new URL(calls[0]!.url);
+    expect(u.pathname).toBe("/api/v3/derivatives");
+    expect(u.searchParams.get("per_page")).toBe("250"); // the default page of 100 misses SOL on Hyperliquid
     expect(all.SOL).toEqual([]);
     expect(all.BTC![0]!.perH).toBeCloseTo(0.00001, 12);
   });

@@ -10,7 +10,7 @@ import { configureMarketData } from "./config";
 
 const TICK_MS = 2000;
 
-export { cachedCandles, cachedCandleSet, fetchCandleRange, fetchCandles, GRANULARITY_HOURS, PRODUCTS } from "./candles";
+export { cachedCandleSet, cachedCandles, fetchCandleRange, fetchCandles, GRANULARITY_HOURS, PRODUCTS } from "./candles";
 
 export class MarketFeed extends DurableObject<Env> {
   override async fetch(req: Request) {

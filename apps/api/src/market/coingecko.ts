@@ -137,9 +137,10 @@ export function fundingFromTickers(sym: string, tickers: Ticker[]): FundingQuote
   return [...best.values()].sort((a, b) => b.oi - a.oi);
 }
 
-/** Funding on the big exchanges for each market, from one call to CoinGecko's derivatives tickers. */
+/** Funding on the big exchanges for each market, from one call to CoinGecko's derivatives tickers. The list is paged
+ *  by size, 100 at a time by default, which leaves out smaller ones such as SOL on Hyperliquid: ask for 250. */
 export async function coingeckoFunding(syms: string[], fetcher: typeof fetch = fetch): Promise<Record<string, FundingQuote[]>> {
-  const tickers = await get<Ticker[]>("/derivatives", fetcher);
+  const tickers = await get<Ticker[]>("/derivatives?per_page=250", fetcher);
   if (!Array.isArray(tickers)) throw new Error("coingecko derivatives: no data");
   return Object.fromEntries(syms.map((s) => [s, fundingFromTickers(s, tickers)]));
 }
