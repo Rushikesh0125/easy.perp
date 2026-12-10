@@ -9,7 +9,7 @@ part has a target length and the total is about 2:50, leaving 10 seconds of slac
 
 Before recording:
 - CoinGecko key set (`COINGECKO_API_KEY`) and the app deployed with it, so the chart credit and the funding check show.
-- Signed in on the test network with test USDC, venue set to Phoenix.
+- Signed in on the test network with test USDC, venue set to Jupiter (Phoenix is not on the test network).
 - Check that `/api/candles/SOL` answers `"source":"coingecko"` and `/api/funding/SOL` lists at least three exchanges.
 
 ---
@@ -52,7 +52,7 @@ Before recording:
 > a thousand-dollar long held for a day pays this much here, and this much at the middle of the big exchanges. If
 > holding here costs more, you see it before you trade, not after.
 
-**Point at:** the sentence, the Phoenix row, the "Exchange funding data by CoinGecko" credit.
+**Point at:** the sentence, the Jupiter Perps row, the "Exchange funding data by CoinGecko" credit.
 
 ## 5 · Claude explains, but can’t invent a number (1:55–2:20)
 
@@ -65,11 +65,11 @@ Before recording:
 
 ## 6 · Sign on Solana (2:20–2:45)
 
-**Screen:** tap "Open trade", the wallet signs, the order goes to Phoenix; cut to Positions with the live position.
+**Screen:** tap "Open trade", the wallet signs, the order goes to Jupiter; cut to Positions with the live position.
 
 > I sign with my Solana wallet, made when I signed in with Google. The server built this transaction, simulated it,
-> and will only relay it if the signed message matches exactly what it built. The order goes to Phoenix Perps; Jupiter
-> Perps works the same way. And here’s my position: target, entry, exit and the forced-close price on one bar.
+> and will only relay it if the signed message matches exactly what it built. This one goes to Jupiter Perps; on
+> mainnet the app can also route to Phoenix Perps. And here’s my position: target, entry, exit and the forced-close price on one bar.
 
 ## 7 · Close (2:45–2:55)
 

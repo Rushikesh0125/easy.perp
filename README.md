@@ -4,7 +4,7 @@
 futures position on Solana. The trade is sized from what you are willing to lose, the forced-close price is always on
 screen, every cost is shown in dollars before you sign, and funding is compared with the big exchanges.
 
-- **Live app (test network, test money):** https://easyperp-fork.jadhav-rushikesh-ggl.workers.dev
+- **Live app (test network, test money):** https://easyperp-v2.jadhav-rushikesh-ggl.workers.dev
 - **Demo video (3 min):** [link]
 
 ![Draw-to-trade: a line drawn on the SOL chart becomes a long with a target, an exit, a forced-close price and a $100 stake that wins or loses $13](docs/img/draw-to-trade.png)
