@@ -68,7 +68,7 @@ function TopBar() {
         ))}
       </nav>
       <div className="top-r">
-        {s.venueMode === "live" ? (
+        {s.venueMode === "live" && (
           <span
             className="demo live"
             tabIndex={0}
@@ -79,18 +79,6 @@ function TopBar() {
             }
           >
             {testNet ? "Test" : "Live"}
-          </span>
-        ) : (
-          <span
-            className="demo"
-            tabIndex={0}
-            data-tip={
-              s.priceSource === "live"
-                ? `Prices are live. Trades, balances and fills are simulated with ${VENUE.label} fees. No real funds move.`
-                : `Prices, balances and fills are simulated with ${VENUE.label} fees. No real funds move.`
-            }
-          >
-            Demo
           </span>
         )}
         {s.user ? (
