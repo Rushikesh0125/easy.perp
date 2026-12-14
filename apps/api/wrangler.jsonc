@@ -25,7 +25,42 @@
     { "tag": "v1", "new_sqlite_classes": ["OrderWatch"] },
     { "tag": "v2", "new_sqlite_classes": ["MarketFeed"] }
   ],
-  "vars": { "VENUE": "jupiter" }
+  "vars": { "VENUE": "jupiter" },
+  // The test network for judges and demos: `wrangler deploy --env fork`. Trades go to a Surfpool fork of mainnet
+  // (apps/fork, on a Google Cloud VM) and every sign-in gets $500 of test money (src/fork.ts).
+  // Secrets: as above, with RPC_URL = the fork's https://<ip>.sslip.io/<key> and FEE_PAYER_KEY = apps/fork/.secrets.
+  "env": {
+    "fork": {
+      "name": "easyperp-fork",
+      "account_id": "7d7db815f4a8f55e80adbe86d041a846",
+      "d1_databases": [
+        { "binding": "DB", "database_name": "easyperp-fork", "database_id": "a1929aae-f9f7-4ba3-b669-6e6db6ac6d51", "migrations_dir": "migrations" }
+      ],
+      "durable_objects": {
+        "bindings": [
+          { "name": "ORDER_WATCH", "class_name": "OrderWatch" },
+          { "name": "MARKET_FEED", "class_name": "MarketFeed" }
+        ]
+      },
+      "vars": { "VENUE": "jupiter", "NETWORK": "fork", "VAULT_ENABLED": "1" }
+    },
+    // The same test network with CoinGecko market data on: `wrangler deploy --env v2`. Its own app and database.
+    // Secrets: `node scripts/v2-secrets.mjs`.
+    "v2": {
+      "name": "easyperp-v2",
+      "account_id": "7d7db815f4a8f55e80adbe86d041a846",
+      "d1_databases": [
+        { "binding": "DB", "database_name": "easyperp-longtail", "database_id": "639a8723-dfa1-46fc-9ec1-7ef1467cda07", "migrations_dir": "migrations" }
+      ],
+      "durable_objects": {
+        "bindings": [
+          { "name": "ORDER_WATCH", "class_name": "OrderWatch" },
+          { "name": "MARKET_FEED", "class_name": "MarketFeed" }
+        ]
+      },
+      "vars": { "VENUE": "jupiter", "NETWORK": "fork", "VAULT_ENABLED": "1", "COINGECKO_PLAN": "pro" }
+    }
+  }
   // Optional vars: SOCIAL_HOURLY_LIMIT (default 10), EXTERNAL_WALLETS ("1" to allow outside wallets, default off)
   // Secrets (set with `wrangler secret put`, or locally in .dev.vars):
   //   ANTHROPIC_API_KEY, PRIVY_APP_ID, PRIVY_APP_SECRET, RPC_URL, FEE_PAYER_KEY

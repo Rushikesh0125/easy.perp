@@ -1,0 +1,22 @@
+# HTTPS in front of the fork. Only requests under the secret key path get through; everything else is a 404.
+{$FORK_HOST} {
+	handle /{$FORK_KEY}/stats.json {
+		root * /opt/fork/www
+		uri strip_prefix /{$FORK_KEY}
+		file_server
+	}
+	handle /{$FORK_KEY} {
+		rewrite * /
+		reverse_proxy 127.0.0.1:8899
+	}
+	# Price history for the API: Coinbase rate-limits Cloudflare's shared addresses, not this VM's.
+	handle /{$FORK_KEY}/coinbase/products/* {
+		uri strip_prefix /{$FORK_KEY}/coinbase
+		reverse_proxy https://api.exchange.coinbase.com {
+			header_up Host api.exchange.coinbase.com
+		}
+	}
+	handle {
+		respond 404
+	}
+}

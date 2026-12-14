@@ -33,6 +33,12 @@ describe("facts", () => {
     expect(numbersCheck("A move of 37.4% is likely", allowed).ok).toBe(false);
     expect(numbersCheck("Strong support in the last 12h", allowed).ok).toBe(true);
   });
+  it("reject lines that copy a facts key name", () => {
+    const allowed = allowedNumbers(f);
+    expect(numbersCheck(`A reward_to_risk of ${f.reward_to_risk}.`, allowed)).toEqual({ ok: false, bad: ["reward_to_risk"] });
+    expect(numbersCheck(`A reward to risk of ${f.reward_to_risk}.`, allowed).ok).toBe(true);
+    expect(numbersCheck("Your exit sits inside the drawn dip", allowed).ok).toBe(true);
+  });
 });
 
 describe("validateOutput", () => {

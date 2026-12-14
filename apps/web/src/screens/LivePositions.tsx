@@ -14,10 +14,12 @@ import {
   type LivePosition,
   type LiveReceipt,
   livePath,
+  type OpeningOrder,
   protect,
   receiptPrices,
   type WaitingOrder,
 } from "../lib/live";
+import { useNetwork } from "../lib/network";
 import { cancelPhoenix, closePhoenix, fetchPhoenix, type PhxAccountView, phoenixAsLive, refreshPhoenix } from "../lib/phoenix";
 import { shareCard } from "../lib/share";
 import { mapVars } from "../lib/view";
@@ -70,7 +72,7 @@ export function LivePositions() {
         <span
           className="chipi"
           tabIndex={0}
-          data-tip="Real positions on Solana mainnet, on every venue you trade on. Each card's tag says where it is. Prices update every few seconds."
+          data-tip={`${useNetwork.getState().test ? "Positions on the test network, paid with test money" : "Real positions on Solana mainnet"}, on every venue you trade on. Each card's tag says where it is. Prices update every few seconds.`}
         >
           Live
           <Ti />
@@ -82,6 +84,13 @@ export function LivePositions() {
           <button type="button" className="btn sm" onClick={load}>
             Try now
           </button>
+        </div>
+      )}
+      {!!jup?.opening?.length && (
+        <div className="cards">
+          {jup.opening.map((o) => (
+            <OpeningCard key={o.id} o={o} />
+          ))}
         </div>
       )}
       {!!data?.waiting?.length && (
@@ -112,7 +121,7 @@ export function LivePositions() {
         </div>
       ) : (
         <div className="blank">
-          <b>{data.waiting?.length ? "Nothing open yet" : "No open live trades"}</b>
+          <b>{data.waiting?.length || jup?.opening?.length ? "Nothing open yet" : "No open live trades"}</b>
           <span className="muted">Draw a trade on the chart to open one.</span>
           <button type="button" className="btn pri auto" onClick={() => actions.setTab("trade")}>
             <Icon n="pen" /> Draw a trade
@@ -152,6 +161,34 @@ export function LivePositions() {
         <p className="muted m0">Closed trades show a receipt here.</p>
       )}
     </div>
+  );
+}
+
+/** An order that was sent and is still opening. Nothing to do but wait: it opens, or the money goes back. */
+function OpeningCard({ o }: { o: OpeningOrder }) {
+  return (
+    <article className="panel pcard" aria-live="polite">
+      <div className="pc-h">
+        <span className="pill">
+          {o.dir === "up" ? "Long" : "Short"} {o.sym}
+        </span>
+        <VenueTag v="jupiter" />
+        <span className="chipi">
+          {(o.sizeUsd / o.collUsd).toFixed(1)}× · {money(o.sizeUsd, 0)}
+        </span>
+        <span className="state exit ml-auto">
+          <i />
+          <span>{o.slow ? "Taking longer than usual" : "Opening"}</span>
+        </span>
+      </div>
+      <div className="pc-b">
+        <p className="muted fs-s m0">
+          {o.slow
+            ? `The market is busy, so this is slower than usual. Your money is safe: it either opens or the ${money(o.collUsd)} goes back to your wallet on its own.`
+            : "This usually takes a few seconds."}
+        </p>
+      </div>
+    </article>
   );
 }
 

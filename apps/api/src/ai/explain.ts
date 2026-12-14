@@ -18,7 +18,7 @@ Return 3 to 5 signals and one summary.
 - tip: one sentence, at most 150 characters, explaining the label with one fact.
 - summary: one sentence, at most 140 characters, on why the position is sized as it is or the main risk.
 Cover at least one support and one challenge if the facts allow. Mention the drawn dip conflict when exit_inside_drawn_dip is true.
-Do not give financial advice or tell the user what to do.`;
+Do not give financial advice or tell the user what to do. Never write a FACTS key name such as reward_to_risk; say it in plain words, such as reward to risk.`;
 
 export const OUTPUT_SCHEMA = {
   type: "object",

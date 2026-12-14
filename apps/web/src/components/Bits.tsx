@@ -1,6 +1,8 @@
 /* Shared visual-first building blocks: metric tiles, reward:risk bar, price map, signals. */
+
 import { type Signal, type VenueId, venueById } from "@easyperp/core";
 import { useEffect, useRef, useState } from "react";
+import { chainName, useNetwork } from "../lib/network";
 import { Icon, Ti } from "./Icons";
 
 /** A button that asks once more before a destructive action. The confirm and cancel buttons replace it in place;
@@ -63,7 +65,7 @@ export function ConfirmButton(p: {
 export function VenueTag({ v }: { v: VenueId }) {
   const V = venueById(v);
   return (
-    <span className={`vtag ${v}`} tabIndex={0} data-tip={`On ${V.label}, Solana mainnet.`}>
+    <span className={`vtag ${v}`} tabIndex={0} data-tip={`On ${V.label}, ${chainName(useNetwork.getState().test)}.`}>
       {V.label.replace(/ Perps$/, "")}
     </span>
   );

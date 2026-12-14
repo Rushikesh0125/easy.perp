@@ -19,7 +19,8 @@ import type { AuthVars } from "../auth";
 import type { Env } from "../env";
 import { closeCheckpointInstruction, coverageView, feeInstruction } from "../vault";
 import { checkForLater, feePayerFor, getPrices, getVenue, messageHashOfWire, relay, rpcOf, tradePrices } from "./chain";
-import { exitSlippage } from "./flow";
+import { exitSlippage, TIMEOUTS } from "./flow";
+import { blockOpen } from "./health";
 import { PriceUnavailable } from "./prices";
 import { validateOrder } from "./validate";
 
@@ -53,6 +54,11 @@ const orderOut = (o: Record<string, any>) => ({
   target: o.target,
   txSig: o.tx_sig,
   createdAt: o.created_at,
+  /** Sent, but filling is taking longer than usual. The money is safe either way: it opens or comes back. */
+  slow:
+    (o.state === "submitted" || o.state === "waiting") &&
+    !!o.submitted_at &&
+    Date.now() / 1000 - o.submitted_at > TIMEOUTS.fillSec,
 });
 
 /** Prepare an open: validates, builds the Jupiter request, returns the unsigned transaction. Idempotent per key. */
@@ -71,6 +77,12 @@ live.post("/orders", async (c) => {
   const v = validateOrder(body, prices[body?.sym as "SOL"] ?? 0);
   if (!v.ok) return c.json({ error: v.error }, 422);
   const o = v.order;
+  // Paused price feed or no room in the pool: say so now instead of sending an order that can't fill.
+  // A dip entry is checked again when it fires (Jupiter refunds it if it can't fill then).
+  if (!o.dip) {
+    const blocked = await blockOpen(c.env, prices, o.sym as "SOL", o.dir, o.sizeUsd);
+    if (blocked) return c.json({ error: blocked.error, reason: blocked.reason }, blocked.status);
+  }
   const venue = await getVenue(c.env);
   const rpc = rpcOf(c.env);
   const owner = address(wallet);
@@ -281,7 +293,7 @@ live.get("/orders/:id", async (c) => {
 /** Open positions (with a live mark) and recent receipts. */
 live.get("/positions", async (c) => {
   const userId = c.get("userId");
-  const [pos, rcp, prices, armed] = await Promise.all([
+  const [pos, rcp, prices, armed, opening] = await Promise.all([
     c.env.DB.prepare("SELECT * FROM positions WHERE user_id = ? AND state != 'closed' ORDER BY opened_at DESC")
       .bind(userId)
       .all<Record<string, any>>(),
@@ -296,8 +308,15 @@ live.get("/positions", async (c) => {
     )
       .bind(userId)
       .all<Record<string, any>>(),
+    c.env.DB.prepare(
+      "SELECT * FROM orders WHERE user_id = ? AND kind = 'open' AND state IN ('submitted', 'waiting') ORDER BY submitted_at DESC",
+    )
+      .bind(userId)
+      .all<Record<string, any>>(),
   ]);
   return c.json({
+    /** Sent and still opening (usually seconds; longer when the market is busy). */
+    opening: opening.results.map(orderOut),
     waiting: armed.results.map((o) => ({ ...orderOut(o), mark: prices?.[o.market as "SOL"] ?? null })),
     positions: pos.results.map((p) => ({
       id: p.id,

@@ -1,0 +1,15 @@
+[Unit]
+Description=easy.perp test network (Surfpool mainnet fork)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=fork
+WorkingDirectory=/opt/fork
+EnvironmentFile=-/opt/fork/env
+ExecStart=/opt/fork/surfpool.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

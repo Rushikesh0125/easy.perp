@@ -15,7 +15,15 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CUSTODY, JLP_POOL, PERPS_PROGRAM, POSITION_REQUEST_DISCRIMINATOR } from "@easyperp/jupiter";
+import {
+  CUSTODY,
+  DOVES_AG,
+  DOVES_PROGRAM,
+  getCustodyDecoder,
+  JLP_POOL,
+  PERPS_PROGRAM,
+  POSITION_REQUEST_DISCRIMINATOR,
+} from "@easyperp/jupiter";
 import {
   type Address,
   address,
@@ -80,6 +88,21 @@ async function setAccount(addr: Address, data: Buffer, owner: Address, lamportsN
 }
 async function removeAccount(addr: Address) {
   await cheat("surfnet_setAccount", [addr, { lamports: 0, data: "", owner: "11111111111111111111111111111111" }]);
+}
+/** Jupiter refuses exit / target requests when its price feed is more than 5s old, and nothing updates the feed on
+ *  a fork. Like the fork keeper, keep each feed's publish time on the fork clock (the price stays as forked). */
+let feeds: Address[] = [];
+async function freshFeeds() {
+  if (!feeds.length)
+    for (const sym of ["SOL", "ETH", "BTC", "USDC"] as const)
+      feeds.push(getCustodyDecoder().decode((await raw(CUSTODY[sym]))!.data).dovesAgOracle);
+  const now = BigInt(await chainNow());
+  for (const f of feeds) {
+    const a = await raw(f);
+    if (!a || a.data.length !== DOVES_AG.size) continue;
+    a.data.writeBigInt64LE(now, DOVES_AG.timestampOffset);
+    await setAccount(f, a.data, DOVES_PROGRAM, Number(a.lamports));
+  }
 }
 const solBalance = async (a: Address) => (await rpc.getBalance(a).send()).value;
 async function confirm(sig: string) {
@@ -195,6 +218,8 @@ await confirm(await rpc.requestAirdrop(feePayer.address, lamports(2_000_000_000n
 await confirm(await rpc.requestAirdrop(trader.address, lamports(50_000_000n)).send());
 await cheat("surfnet_setTokenAccount", [trader.address, USDC_MINT, { amount: 100_000_000 }]);
 check("fork is up, trader holds 0.05 SOL and $100 USDC", (await solBalance(trader.address)) === 50_000_000n, `trader ${trader.address.slice(0, 6)}…`);
+await freshFeeds();
+setInterval(() => freshFeeds().catch((e) => console.error("feed refresh failed", e)), 2000).unref();
 
 console.log("\n2. Sign in to the API");
 const { jwk } = JSON.parse(readFileSync(join(E2E, "auth.json"), "utf8"));

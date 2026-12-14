@@ -132,6 +132,8 @@ export interface Order {
   note?: string;
   error?: string;
   protect?: "pending" | "ok" | "failed";
+  /** Live: sent, but filling is taking longer than usual (the window can be closed; Positions follows it). */
+  slow?: boolean;
 }
 
 export interface Prac {
@@ -230,6 +232,8 @@ export interface State {
   mktVer: number;
   /** live = real prices and history; sim = built-in demo market data. */
   priceSource: "sim" | "live" | "loading";
+  /** Who served the chart history (credited under the chart when it is CoinGecko). */
+  chartSource: string | null;
   toast: Toast | null;
   prac: Prac;
   /** Record of reads, newest first. */
@@ -358,6 +362,7 @@ export const useApp = create<State>(() => ({
   walletUsdc: null,
   mktVer: 0,
   priceSource: "loading",
+  chartSource: null,
   toast: null,
   prac: initialPrac(),
   reads: loadReads(),
@@ -682,8 +687,7 @@ export function startOrder() {
   const c = calc(tradeInput(s));
   if (!isTrade(c)) return;
   if (!s.user) return set({ onb: 0, pendingTrade: true });
-  if (c.belowMin)
-    return toast(`Collateral must be at least ${money(VENUE.minCollateral, 0)} on ${VENUE.label}. Raise the amount.`);
+  if (c.belowMin) return toast(`The smallest trade on ${VENUE.label} is ${money(VENUE.minCollateral, 0)}. Raise the amount.`);
   if (s.venueMode === "live") return startLiveOrder(c, s);
   if (c.coll > s.trading) return toast("Not enough trading balance. Lower the amount or move funds in Account.");
   set({ order: { status: "confirm", c, sym: s.mkt, path: s.path.slice(), key: newKey(), step: 0 } });
@@ -693,6 +697,11 @@ async function startLiveOrder(c: Trade, s: State) {
   const bal = useAuth.getState().balances;
   // On Phoenix, USDC already in the Phoenix account counts too; only the rest moves from the wallet.
   const have = (bal?.usdc ?? 0) + (s.venueId === "phoenix" ? (s.phxFree ?? 0) : 0);
+  if (s.venueId === "jupiter") {
+    const { marketNotice, useStatus } = await import("./lib/status");
+    const n = marketNotice(useStatus.getState(), s.mkt, c.dir, c.E);
+    if (n?.tone === "stop") return toast(n.text);
+  }
   if (bal && have < c.coll)
     return toast(`You have ${money(have)} USDC to trade with; this trade needs ${money(c.coll)}. Deposit in Account.`);
   try {
@@ -702,7 +711,7 @@ async function startLiveOrder(c: Trade, s: State) {
     const o: Order = { status: "confirm", c, sym: s.mkt, path: s.path.slice(), key: newKey(), step: 0, live: true };
     set({ order: { ...o, liveLevels: scaleToLive(o, px, MARKETS[s.mkt]!.price) } });
   } catch (e) {
-    toast(`Couldn't reach the server: ${(e as Error).message}`);
+    toast(`We couldn't reach easy.perp just now. Check your connection and try again.`);
   }
 }
 

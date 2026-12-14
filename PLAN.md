@@ -143,7 +143,7 @@ easy.perp/
 **Done when:** signals load in under 1.5s, and a bad AI number never reaches the UI. (The second part is enforced and tested; the first needs the key to measure.)
 
 ## Phase 8: Hardening and demo
-- [ ] Error states: keeper timeout, oracle stale, pool capacity at 80%, under the $10 minimum, slippage cancel, RPC failure.
+- [x] Error states (2026-12-08), all in plain words with no protocol terms: slow fill keeps watching instead of failing at 2 min (Positions shows "Opening"; the money opens or goes back on its own), stale Jupiter price feed pauses new opens (feed age read on chain, > 60s), pool busy from 80% warns and past 95% / Jupiter's caps blocks with the size that fits (`GET /api/status`), $10 minimum, price-moved cancel, network and server failures.
 - [ ] PostHog: draw vs quick-pick rate, funnel. Sentry for errors.
 - [ ] Demo script (3 minutes): draw → conflict → fix → live trade → position → receipt → practice replay.
 - [ ] Seed the demo wallet and pre-warm caches. Record a backup video.

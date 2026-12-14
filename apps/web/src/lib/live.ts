@@ -5,7 +5,7 @@ import { getBase64Decoder, getBase64Encoder } from "@solana/kit";
 import { create } from "zustand";
 import { useAuth } from "../auth/store";
 import { type Order, toast, tradeClosed, useApp } from "../store";
-import { api } from "./api";
+import { ApiError, api } from "./api";
 import { signWithExternal } from "./extWallet";
 
 const b64ToBytes = (s: string) => new Uint8Array(getBase64Encoder().encode(s));
@@ -118,27 +118,47 @@ export async function runLive(o: Order) {
       patch(key, { step: 1, note: "Sending to Solana" });
       await api(`/orders/${id}/submit`, { method: "POST", json: { transaction: signed } });
     }
-    // Follow the server-side watcher.
+    // Follow the server-side watcher. A busy market can make filling slow: the money is safe either way (it opens or
+    // comes back), so after a while the window says so and can be closed; Positions keeps following it.
     const t0 = Date.now();
     let positionId: string | null = null;
-    while (Date.now() - t0 < 180_000) {
-      await sleep(1500);
-      const r = await api<{ order: { state: string; error?: string }; positionId: string | null }>(`/orders/${id}`);
+    while (Date.now() - t0 < 30 * 60_000) {
+      await sleep(Date.now() - t0 < 180_000 ? 1500 : 5000);
+      const r = await api<{ order: { state: string; error?: string; slow?: boolean }; positionId: string | null }>(
+        `/orders/${id}`,
+      ).catch((e) => {
+        if (e instanceof ApiError && e.status === 0) return null; // connection blip: keep following
+        throw e;
+      });
+      if (!r) continue;
       if (r.order.state === "failed") throw Object.assign(new Error(r.order.error ?? "Order failed"), { step });
       if (r.order.state === "submitted") step = 1;
       if (r.order.state === "waiting") {
         step = 2;
-        patch(key, { step: 2, note: "Jupiter's keeper is filling it" });
+        patch(
+          key,
+          r.order.slow ? { step: 2, slow: true, note: "Taking longer than usual" } : { step: 2, note: "Opening your position" },
+        );
       }
       if (r.order.state === "filled") {
         positionId = r.positionId;
         break;
       }
     }
-    if (!positionId) throw Object.assign(new Error("Still waiting for the fill. Check Positions in a moment."), { step: 2 });
-    patch(key, { status: "done", step: 4, note: undefined, protect: "pending", positionId });
+    if (!positionId) {
+      patch(key, { slow: true, note: "Still opening. Follow it in Positions." });
+      return;
+    }
+    const stillShown = useApp.getState().order?.key === key;
+    patch(key, { status: "done", step: 4, note: undefined, slow: false, protect: "pending", positionId });
     if (useApp.getState().remind) remindOn(positionId);
     useApp.setState({ path: [], undo: [], entryMode: "now", exitMode: "tight", sheetOpen: false });
+    // Setting the exit and target needs a wallet approval: only ask while the person is looking at this order.
+    // Otherwise the position card in Positions asks for it.
+    if (!stillShown) {
+      toast("Your trade is open. Set its exit and target in Positions.", 5000);
+      return;
+    }
     const ok = await protect(positionId);
     patch(key, { protect: ok ? "ok" : "failed" });
   } catch (e) {
@@ -245,7 +265,7 @@ export async function protect(positionId: string) {
     await api(`/positions/${positionId}/submit`, { method: "POST", json: { transaction: await sign(transaction) } });
     return true;
   } catch (e) {
-    toast(`Exit and target not set: ${(e as Error).message}`, 5000);
+    toast(`Your exit and target aren't set yet: ${(e as Error).message} You can set them from Positions.`, 6000);
     return false;
   }
 }
@@ -258,11 +278,11 @@ export async function closeLive(positionId: string) {
     );
     await api(`/positions/${positionId}/submit`, { method: "POST", json: { transaction: await sign(transaction) } });
     toast(
-      `Close sent. Jupiter's keeper settles it in a few seconds, at up to ${Math.round(slippage * 100)}% from the current price.`,
+      `Closing your position. This usually takes a few seconds${slippage > 0.02 ? ", and allows a bigger price move this time" : ""}.`,
     );
     return true;
   } catch (e) {
-    toast(`Close failed: ${(e as Error).message}`, 5000);
+    toast(`Your position is still open: ${(e as Error).message}`, 6000);
     return false;
   }
 }
@@ -365,8 +385,17 @@ export interface WaitingOrder {
   mark: number | null;
   error: string | null;
 }
+/** A live order that was sent and is still opening (usually seconds; longer when the market is busy). */
+export interface OpeningOrder {
+  id: string;
+  sym: string;
+  dir: "up" | "down";
+  collUsd: number;
+  sizeUsd: number;
+  slow: boolean;
+}
 export const fetchLivePositions = () =>
-  api<{ positions: LivePosition[]; receipts: LiveReceipt[]; waiting?: WaitingOrder[] }>("/positions");
+  api<{ positions: LivePosition[]; receipts: LiveReceipt[]; waiting?: WaitingOrder[]; opening?: OpeningOrder[] }>("/positions");
 
 /* ---------- closes of live trades: record of reads and the close reminder ---------- */
 const loadIds = (k: string): string[] => {

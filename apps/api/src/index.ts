@@ -1,15 +1,19 @@
 import { calc, isTrade, JUPITER, MARKET_LIST, MARKETS, type TradeInput } from "@easyperp/core";
-import { type Address, address, isAddress } from "@solana/kit";
+import { address, isAddress } from "@solana/kit";
 import { Hono } from "hono";
 import { ai } from "./ai/route";
 import { type AuthVars, requireAuth } from "./auth";
 import { daily } from "./daily";
 import { earn, vaultStats } from "./earn";
 import type { Env } from "./env";
-import { getPrices, rpcOf } from "./live/chain";
+import { fork, isFork, onForkSignIn } from "./fork";
+import { getPrices, rpcOf, walletUsdcOf } from "./live/chain";
+import { marketStatus } from "./live/health";
 import { phoenix } from "./live/phoenix";
 import { live } from "./live/routes";
-import { cachedCandles, GRANULARITY_HOURS, PRODUCTS } from "./market/feed";
+import { configureMarketData } from "./market/config";
+import { cachedCandleSet, GRANULARITY_HOURS, PRODUCTS } from "./market/feed";
+import { funding } from "./market/funding";
 import { socialAuthed, socialPublic } from "./social";
 import { vaultInfo } from "./vault";
 import { verifyWalletOwnership } from "./wallet";
@@ -17,23 +21,27 @@ import { externalWalletsOn, linkWallet, unlinkWallet } from "./walletLink";
 
 export type { Env };
 
-const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" as Address;
-
 const app = new Hono<{ Bindings: Env; Variables: AuthVars }>().basePath("/api");
 
-// Return JSON errors. Upstream RPC failures (e.g. the public RPC refusing Worker traffic) become 502s with a hint.
+app.use("*", async (c, next) => {
+  configureMarketData(c.env);
+  await next();
+});
+
+// Return JSON errors in plain words. Details go to the logs, never to the screen.
 app.onError((err, c) => {
   const msg = String((err as Error)?.message ?? err);
   console.error(err);
-  if (/HTTP error \((403|429)\)/.test(msg))
-    return c.json({ error: "the Solana RPC refused the request; set RPC_URL to a private endpoint" }, 502);
-  return c.json({ error: "server error", detail: msg.slice(0, 200) }, 500);
+  if (/HTTP error \((403|429|5\d\d)\)|fetch failed|network/i.test(msg))
+    return c.json({ error: "We're having trouble reaching the network. Your money is safe. Try again in a moment." }, 502);
+  return c.json({ error: "Something went wrong on our side. Your money is safe. Try again in a moment." }, 500);
 });
 
 app.get("/health", (c) =>
   c.json({
     ok: true,
     venue: c.env.VENUE,
+    network: isFork(c.env) ? "test" : "main",
     auth: !!(c.env.PRIVY_APP_ID && c.env.PRIVY_VERIFICATION_KEY),
     sponsor: !!c.env.FEE_PAYER_KEY,
     time: new Date().toISOString(),
@@ -60,19 +68,33 @@ app.get("/vault/stats", async (c) =>
   ),
 );
 
+/** Can each market take a new trade right now (paused, busy, room per direction)? Polled by the trade panel. */
+app.get("/status", async (c) => {
+  const prices = await getPrices(c.env).catch(() => null);
+  if (!prices) return c.json({ prices: false, markets: null });
+  const markets = await marketStatus(c.env, prices).catch((e) => {
+    console.error("market status", e);
+    return null;
+  });
+  return c.json({ prices: true, markets }, 200, { "cache-control": "public, max-age=5" });
+});
+
 /** Live mark prices for SOL, ETH and BTC (Jupiter price API). */
 app.get("/prices", async (c) => c.json({ prices: await getPrices(c.env) }));
 
-/** Last 24h of 15-minute closes (Coinbase), edge-cached. */
+/** Recent candles (CoinGecko Solana pool OHLCV, else Coinbase/Kraken/Binance), edge-cached. `source` names the provider. */
 app.get("/candles/:sym", async (c) => {
   const sym = c.req.param("sym").toUpperCase();
   if (!PRODUCTS[sym]) return c.json({ error: "unknown market" }, 400);
   const g = Number(c.req.query("g") ?? 900);
   if (!GRANULARITY_HOURS[g]) return c.json({ error: "g must be 60, 300, 900, 3600 or 86400" }, 400);
-  return c.json({ sym, g, source: "coinbase", candles: await cachedCandles(sym, g) }, 200, {
+  const { source, candles } = await cachedCandleSet(sym, g);
+  return c.json({ sym, g, source, candles }, 200, {
     "cache-control": "public, max-age=10",
   });
 });
+
+app.route("/", funding);
 
 /** Live price stream (WebSocket) from the MarketFeed Durable Object. */
 app.get("/stream", async (c) => {
@@ -115,7 +137,7 @@ authed.post("/me", async (c) => {
     external: externalWalletsOn(c.env),
   });
   if (embedded && embedded !== wallet) return c.json({ error: "this account is bound to a different wallet" }, 409);
-  if (embedded === wallet) return c.json(me());
+  if (embedded === wallet) return c.json({ ...me(), ...(await onForkSignIn(c.env, me().wallet)) });
   const taken = await c.env.DB.prepare("SELECT privy_id FROM users WHERE wallet = ? AND privy_id != ?")
     .bind(wallet, id)
     .first<{ privy_id: string }>();
@@ -128,7 +150,14 @@ authed.post("/me", async (c) => {
   )
     .bind(id, wallet)
     .run();
-  return c.json({ id, wallet, kind: "embedded", embedded: wallet, external: externalWalletsOn(c.env) });
+  return c.json({
+    id,
+    wallet,
+    kind: "embedded",
+    embedded: wallet,
+    external: externalWalletsOn(c.env),
+    ...(await onForkSignIn(c.env, wallet)),
+  });
 });
 
 /** Trade from an outside wallet instead (EXTERNAL_WALLETS=1): proven by a signed message, see walletLink.ts. */
@@ -147,13 +176,8 @@ authed.get("/balances", async (c) => {
     .bind(c.get("userId"))
     .first<{ wallet: string }>();
   if (!row?.wallet) return c.json({ error: "register your wallet first" }, 400);
-  const rpc = rpcOf(c.env);
   const owner = address(row.wallet);
-  const [sol, toks] = await Promise.all([
-    rpc.getBalance(owner).send(),
-    rpc.getTokenAccountsByOwner(owner, { mint: USDC_MINT }, { encoding: "jsonParsed" }).send(),
-  ]);
-  const usdc = toks.value.reduce((a, t) => a + Number((t.account.data as any).parsed.info.tokenAmount.uiAmount ?? 0), 0);
+  const [sol, usdc] = await Promise.all([rpcOf(c.env).getBalance(owner).send(), walletUsdcOf(c.env, owner)]);
   return c.json({ wallet: row.wallet, sol: Number(sol.value) / 1e9, usdc });
 });
 
@@ -163,6 +187,7 @@ authed.get("/balances", async (c) => {
 authed.route("/", live);
 authed.route("/", phoenix);
 authed.route("/", earn);
+authed.route("/", fork);
 app.route("/", authed);
 
 export { OrderWatch } from "./live/watch";

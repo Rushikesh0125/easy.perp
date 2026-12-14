@@ -15,13 +15,33 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   const headers = new Headers(init.headers);
   if (token) headers.set("authorization", `Bearer ${token}`);
   if (init.json !== undefined) headers.set("content-type", "application/json");
-  const r = await fetch(`/api${path}`, {
-    ...init,
-    headers,
-    body: init.json !== undefined ? JSON.stringify(init.json) : init.body,
-  });
+  let r: Response;
+  try {
+    r = await fetch(`/api${path}`, {
+      ...init,
+      headers,
+      body: init.json !== undefined ? JSON.stringify(init.json) : init.body,
+    });
+  } catch {
+    // The request never got an answer: offline, or the connection dropped.
+    throw new ApiError(
+      navigator.onLine === false
+        ? "You're offline. Reconnect and try again."
+        : "We couldn't reach easy.perp just now. Check your connection and try again.",
+      0,
+    );
+  }
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError((body as { error?: string }).error ?? `request failed (${r.status})`, r.status);
+  if (!r.ok) {
+    const msg = (body as { error?: string }).error;
+    if (msg) throw new ApiError(msg, r.status);
+    throw new ApiError(
+      r.status >= 500
+        ? "Something went wrong on our side. Your money is safe. Try again in a moment."
+        : "That didn't work. Try again.",
+      r.status,
+    );
+  }
   return body as T;
 }
 

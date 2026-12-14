@@ -66,9 +66,12 @@ export function allowedNumbers(f: Facts): number[] {
 
 const NUM = /-?\$?\d[\d,]*(?:\.\d+)?/g;
 
-/** Every number written in `text` must be one of the facts (allowing display rounding). */
+/** A FACTS key copied into the text, such as reward_to_risk: snake_case words never belong in what users read. */
+const FIELD_NAME = /\b[A-Za-z]+(?:_[A-Za-z0-9]+)+\b/g;
+
+/** The line check: every number must trace to a fact, and no FACTS key name may appear in the text. */
 export function numbersCheck(text: string, allowed: number[]): { ok: boolean; bad: string[] } {
-  const bad: string[] = [];
+  const bad: string[] = [...(text.match(FIELD_NAME) ?? [])];
   for (const raw of text.match(NUM) ?? []) {
     const x = Math.abs(Number(raw.replace(/[$,]/g, "")));
     if (!Number.isFinite(x)) continue;

@@ -25,7 +25,7 @@ Return:
 - read: what the indicator says right now, read for this regime. At most 2 sentences, 240 characters.
 - mistake: the most common way people misread this indicator in exactly this situation, and what to look at instead. One or two sentences, at most 200 characters.
 - verdict: only when FACTS has "trade": one sentence, at most 170 characters, on whether the indicator read this way supports the trade, matching verdict_stance. Otherwise an empty string.
-Plain words, no emoji; explain any jargon. Do not tell the user what to do and do not give financial advice.`;
+Plain words, no emoji; explain any jargon. Do not tell the user what to do and do not give financial advice. Never write a FACTS key name such as reward_to_risk; say it in plain words, such as reward to risk.`;
 
 export const IND_SCHEMA = {
   type: "object",

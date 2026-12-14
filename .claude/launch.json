@@ -108,6 +108,26 @@
       "port": 8789
     },
     {
+      "name": "api-fork-container",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--dir",
+        "R:/Projects/easy.perp/apps/api",
+        "exec",
+        "wrangler",
+        "dev",
+        "--port",
+        "8792",
+        "--ip",
+        "127.0.0.1",
+        "--env-file",
+        "R:/Projects/easy.perp/apps/api/.e2e/trade-container.env",
+        "--persist-to",
+        "R:/Projects/easy.perp/apps/api/.wrangler/fork-container"
+      ],
+      "port": 8792
+    },
+    {
       "name": "api-fork-live",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [

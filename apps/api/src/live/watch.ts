@@ -6,6 +6,7 @@ import { DurableObject } from "cloudflare:workers";
 import { JUPITER } from "@easyperp/core";
 import { FEE_RECEIPT_TTL_SEC } from "@easyperp/vault";
 import type { Env } from "../env";
+import { configureMarketData } from "../market/config";
 import {
   type CrankResult,
   chainNowSec,
@@ -59,6 +60,7 @@ export class OrderWatch extends DurableObject<Env> {
   }
 
   override async alarm() {
+    configureMarketData(this.env);
     const w = await this.ctx.storage.get<Watch>("watch");
     if (!w) return;
     try {

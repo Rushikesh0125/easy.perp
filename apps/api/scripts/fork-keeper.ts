@@ -10,6 +10,8 @@
  *   - then deletes each executed request, like the keeper closes it (its rent goes back to the trader).
  *
  * Usage: tsx scripts/fork-keeper.ts            (needs surfpool on :8899 and .e2e/crank.json as the sponsor key)
+ *   On the test-network server (apps/fork) it runs bundled, with SPONSOR_ADDRESS (the fee payer's address: no key
+ *   needed, it only watches) and FIXTURES_DIR; wallets are funded by the API there (src/fork.ts), not here.
  *        tsx scripts/fork-keeper.ts fund <wallet>   funds one wallet and exits */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -33,7 +35,7 @@ import { type Address, address, createKeyPairSignerFromBytes, createSolanaRpc, g
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const E2E = join(HERE, "..", ".e2e");
-const FIXTURES = join(HERE, "..", "..", "..", "onchain", "fixtures");
+const FIXTURES = process.env.FIXTURES_DIR ?? join(HERE, "..", "..", "..", "onchain", "fixtures");
 const D1_DIR = join(HERE, "..", ".wrangler", "fork", "v3", "d1", "miniflare-D1DatabaseObject");
 const RPC_URL = process.env.FORK_RPC ?? "http://127.0.0.1:8899";
 const API = process.env.FORK_API ?? "http://127.0.0.1:8787/api";
@@ -327,7 +329,9 @@ await new Promise<void>((resolve) => {
   });
   lock.listen(8897, "127.0.0.1", () => resolve());
 });
-const sponsor = (await createKeyPairSignerFromBytes(Uint8Array.from(JSON.parse(readFileSync(join(E2E, "crank.json"), "utf8"))))).address;
+const sponsor = process.env.SPONSOR_ADDRESS
+  ? address(process.env.SPONSOR_ADDRESS)
+  : (await createKeyPairSignerFromBytes(Uint8Array.from(JSON.parse(readFileSync(join(E2E, "crank.json"), "utf8"))))).address;
 const seen = new Set<string>();
 log(`fork keeper on ${RPC_URL}, watching transactions paid by ${sponsor}`);
 await cheat("surfnet_setAccount", [sponsor, { lamports: 5_000_000_000 }]).catch(() => {});

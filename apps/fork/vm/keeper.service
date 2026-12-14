@@ -1,0 +1,19 @@
+[Unit]
+Description=easy.perp test network keeper (fills orders like Jupiter's keeper, keeps prices fresh)
+After=surfpool.service
+BindsTo=surfpool.service
+PartOf=surfpool.service
+
+[Service]
+User=fork
+WorkingDirectory=/opt/fork
+EnvironmentFile=/opt/fork/env
+Environment=FORK_RPC=http://127.0.0.1:8899 FIXTURES_DIR=/opt/fork/fixtures
+ExecStartPre=/opt/fork/wait-fork.sh
+TimeoutStartSec=180
+ExecStart=/usr/bin/node --max-old-space-size=160 /opt/fork/keeper.mjs
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=surfpool.service
