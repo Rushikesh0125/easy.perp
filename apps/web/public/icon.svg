@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#11100E"/><path d="M10 44c10-3 12-20 22-20s10 12 22 3" fill="none" stroke="#E8452C" stroke-width="6" stroke-linecap="round"/><circle cx="54" cy="27" r="5" fill="#ECE5D2"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="easy.perp app icon">
+<title>easy.perp app icon</title>
+<!-- Master, dark. 1024 square, corner radius 228 (OS masks may override). Mark diameter 560 (55%), optically raised 12. -->
+<defs><linearGradient id="gIconDark" x1="0" y1="0" x2="0.55" y2="1"><stop offset="0" stop-color="#26262A"/><stop offset="0.62" stop-color="#070708"/></linearGradient></defs><rect width="1024" height="1024" rx="228" fill="url(#gIconDark)"/>
+<path d="M267.918 637.2A280 280 0 1 1 756.082 637.2Z" fill="#E8452C"/><path d="M294.553 676.4A280 280 0 0 0 729.447 676.4Z" fill="#F5F5F2"/>
+</svg>

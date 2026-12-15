@@ -226,21 +226,27 @@ button[data-tip] {
   padding: 0 20px;
   border-bottom: var(--bw2) solid var(--bd);
 }
+/* Daybreak wordmark: Archivo 560, width 108, the full stop is the mark. */
 .brand {
   display: flex;
-  align-items: center;
-  gap: 9px;
-  font-weight: 800;
+  align-items: baseline;
   font-family: var(--fd);
-  font-stretch: 125%;
-  font-size: 20px;
+  font-weight: 560;
+  font-stretch: 108%;
+  font-variation-settings: "wdth" 108, "wght" 560;
+  font-size: 22px;
+  line-height: 1;
   letter-spacing: -0.02em;
+  white-space: nowrap;
 }
-.brand i {
-  width: 16px;
-  height: 16px;
-  background: var(--brand);
-  border-radius: 2px;
+.brand-dot {
+  flex: none;
+  align-self: baseline;
+  width: 0.34em;
+  height: 0.34em;
+  margin: 0 0.03em;
+  transform: translateY(0.1em);
+  overflow: visible;
 }
 .navtabs {
   display: flex;

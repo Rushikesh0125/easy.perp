@@ -43,12 +43,8 @@ export function drawCard(d: CardData, scale = 1): HTMLCanvasElement {
   g.fillStyle = C.bg;
   g.fillRect(0, 0, W, H);
 
-  // header
-  g.fillStyle = C.brand;
-  g.fillRect(56, 54, 22, 22);
-  g.fillStyle = C.ink;
-  g.font = "800 30px Archivo, system-ui, sans-serif";
-  g.fillText("easy.perp", 92, 76);
+  // header: the Daybreak wordmark, whose full stop is the mark
+  wordmark(g, 56, 76, 30);
   g.font = "500 22px 'IBM Plex Mono', ui-monospace, monospace";
   g.fillStyle = C.tx2;
   g.textAlign = "right";
@@ -153,6 +149,33 @@ function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number,
   g.arcTo(x, y + h, x, y, r);
   g.arcTo(x, y, x + w, y, r);
   g.closePath();
+}
+
+// "easy.perp" with the Daybreak dot as its full stop (small-cut proportions, see concepts/brand-kit/daybreak).
+// The flame part sits above the baseline; a thin gap, then the ink reflection dips below it.
+function wordmark(g: CanvasRenderingContext2D, x: number, baseline: number, size: number) {
+  g.save();
+  g.fillStyle = C.ink;
+  g.font = `560 ${size}px Archivo, system-ui, sans-serif`;
+  g.letterSpacing = `${-0.02 * size}px`;
+  g.fillText("easy", x, baseline);
+  const r = size * 0.17; // dot radius, ~0.34em across
+  const cx = x + g.measureText("easy").width + size * 0.03 + r;
+  const cy = baseline - r * 0.518; // gap centre sits on the baseline
+  const flameEdge = cy + r * 0.4286;
+  const reflTop = cy + r * 0.6076;
+  g.beginPath();
+  g.arc(cx, cy, r, 0, Math.PI * 2);
+  g.save();
+  g.clip();
+  g.fillStyle = C.brand;
+  g.fillRect(cx - r, cy - r, 2 * r, flameEdge - (cy - r));
+  g.fillStyle = C.ink;
+  g.fillRect(cx - r, reflTop, 2 * r, cy + r - reflTop);
+  g.restore();
+  g.fillStyle = C.ink;
+  g.fillText("perp", cx + r + size * 0.03, baseline);
+  g.restore();
 }
 
 function wrap(g: CanvasRenderingContext2D, text: string, x: number, y: number, max: number, lh: number) {

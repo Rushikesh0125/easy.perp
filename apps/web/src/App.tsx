@@ -49,9 +49,14 @@ function TopBar() {
   const count = useCounts();
   return (
     <header className="top">
-      <div className="brand">
-        <i aria-hidden="true" />
-        easy.perp
+      <div className="brand" role="img" aria-label="easy.perp">
+        easy
+        {/* Daybreak: the full stop rises over the baseline. Small cut, from concepts/brand-kit/daybreak. */}
+        <svg className="brand-dot" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="var(--brand)" />
+          <path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" />
+        </svg>
+        perp
       </div>
       <nav className="navtabs" aria-label="Sections">
         {NAV.map(([k, n]) => (
