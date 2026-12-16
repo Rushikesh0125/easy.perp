@@ -1,0 +1,1617 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>easy.perp: one day on the chart</title>
+<meta name="description" content="Draw where the price goes on a chart. easy.perp turns your line into a trade on Solana, sized by what you're willing to lose, with every cost in dollars before you sign." />
+<meta name="theme-color" content="#1C1C1F" />
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+<meta property="og:title" content="easy.perp: draw your trade" />
+<meta property="og:description" content="Draw where the price goes. easy.perp turns your line into a trade on Solana." />
+<meta property="og:image" content="assets/og-image.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+/* easy.perp site. Tactile look, Daybreak colours (concepts/brand-kit/daybreak/tokens). */
+:root {
+  --flame: #e8452c;
+  --flame-deep: #b8321c;
+  --fd: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --fb: "Figtree", system-ui, sans-serif;
+  --fm: "IBM Plex Mono", ui-monospace, monospace;
+  /* dark (default) */
+  --bg: #1c1c1f;
+  --bg2: #151517;
+  --s1: #070708;
+  --ink: #f5f5f2;
+  --tx2: #9b9b96;
+  --tx3: #7a7a76;
+  --bd: rgba(245, 245, 242, 0.09);
+  --hair: rgba(245, 245, 242, 0.16);
+  --gain: #8fe3b5;
+  --gainf: rgba(143, 227, 181, 0.1);
+  --loss: #ff8f7d;
+  --lossf: rgba(255, 143, 125, 0.1);
+  --warn: #f2c76b;
+  --warnf: rgba(242, 199, 107, 0.08);
+  --soft: rgba(255, 255, 255, 0.06);
+  --flametx: #e8452c;
+  --slab: linear-gradient(180deg, #0b0b0c 0%, #040405 100%);
+  --slab-sh: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -1px 0 rgba(0, 0, 0, 0.8), 0 2px 4px rgba(0, 0, 0, 0.45), 0 30px 60px rgba(0, 0, 0, 0.45);
+  --well: #000;
+  --well-sh: inset 0 2px 5px rgba(0, 0, 0, 0.9), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  --cap: linear-gradient(180deg, #2a2a2e 0%, #1a1a1d 100%);
+  --cap-sh: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 0 rgba(0, 0, 0, 0.8), 0 4px 10px rgba(0, 0, 0, 0.45);
+  --key: linear-gradient(180deg, #fbfbf9 0%, #e9e9e5 100%);
+  --key-sh: inset 0 -2px 0 rgba(0, 0, 0, 0.14), inset 0 1px 0 #fff, 0 6px 18px rgba(255, 255, 255, 0.07), 0 2px 4px rgba(0, 0, 0, 0.6);
+  --keytx: #0e0e10;
+  --glowbg: radial-gradient(120% 70% at 15% 0%, #2a2a2f 0%, rgba(42, 42, 47, 0) 60%), radial-gradient(90% 60% at 100% 100%, #121214 0%, rgba(18, 18, 20, 0) 70%);
+  --bloom: rgba(232, 69, 44, 0.16);
+  color-scheme: dark;
+}
+:root[data-mode="light"] {
+  --bg: #d8d8d3;
+  --bg2: #cfcfca;
+  --s1: #ffffff;
+  --ink: #0e0e10;
+  --tx2: #5e5e5a;
+  --tx3: #6f6f6b;
+  --bd: rgba(14, 14, 16, 0.1);
+  --hair: rgba(14, 14, 16, 0.2);
+  --gain: #1f7a4d;
+  --gainf: rgba(31, 122, 77, 0.09);
+  --loss: #c23a22;
+  --lossf: rgba(194, 58, 34, 0.08);
+  --warn: #8a5a00;
+  --warnf: rgba(138, 90, 0, 0.07);
+  --soft: rgba(14, 14, 16, 0.05);
+  --flametx: #b8321c;
+  --slab: linear-gradient(180deg, #ffffff 0%, #fcfcfb 100%);
+  --slab-sh: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.07), 0 24px 48px rgba(40, 40, 30, 0.14);
+  --well: #ececE8;
+  --well-sh: inset 0 2px 4px rgba(0, 0, 0, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.8);
+  --cap: linear-gradient(180deg, #ffffff 0%, #f0f0ec 100%);
+  --cap-sh: inset 0 1px 0 #fff, 0 1px 0 rgba(0, 0, 0, 0.08), 0 3px 8px rgba(0, 0, 0, 0.08);
+  --key: linear-gradient(180deg, #2a2a2e 0%, #0e0e10 100%);
+  --key-sh: inset 0 1px 0 rgba(255, 255, 255, 0.15), inset 0 -2px 0 rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.18);
+  --keytx: #f5f5f2;
+  --glowbg: radial-gradient(120% 70% at 15% 0%, #e6e6e2 0%, rgba(230, 230, 226, 0) 60%), radial-gradient(90% 60% at 100% 100%, #c9c9c3 0%, rgba(201, 201, 195, 0) 70%);
+  --bloom: rgba(232, 69, 44, 0.12);
+  color-scheme: light;
+}
+
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--glowbg), var(--bg);
+  background-attachment: fixed;
+  color: var(--ink);
+  font: 400 16px/1.6 var(--fb);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+a { color: inherit; }
+.display {
+  font-family: var(--fd);
+  font-weight: 560;
+  font-stretch: 108%;
+  font-variation-settings: "wdth" 108, "wght" 560;
+  letter-spacing: -0.02em;
+  line-height: 1.04;
+}
+.mono { font-family: var(--fm); font-size: 12.5px; letter-spacing: 0.02em; color: var(--tx2); }
+.skip { position: absolute; left: -999px; top: 8px; }
+.skip:focus { left: 12px; z-index: 50; background: var(--s1); padding: 8px 12px; border-radius: 10px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+/* ---------- controls ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 22px; border-radius: 999px;
+  font: 600 15px var(--fb); letter-spacing: 0.01em; text-decoration: none;
+  border: 1px solid var(--bd); background: var(--cap); box-shadow: var(--cap-sh); color: var(--ink);
+  cursor: pointer; transition: filter 0.15s ease-out, transform 0.1s ease-out;
+}
+.btn:hover { filter: brightness(1.12); }
+.btn:active { transform: translateY(1px); }
+.btn.key { background: var(--key); box-shadow: var(--key-sh); color: var(--keytx); border-color: transparent; }
+.btn.key:hover { filter: brightness(1.04); }
+.btn.sm { min-height: 40px; padding: 0 16px; font-size: 14px; }
+.btn svg { width: 16px; height: 16px; }
+.ibtn {
+  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--cap); box-shadow: var(--cap-sh); border: 1px solid var(--bd); color: var(--ink); cursor: pointer;
+}
+.ibtn svg { width: 18px; height: 18px; }
+
+/* ---------- nav: the journey is the menu ---------- */
+.nav {
+  position: fixed; inset: 0 0 auto 0; z-index: 20;
+  display: flex; align-items: center; gap: 16px;
+  padding: 14px clamp(16px, 4vw, 40px);
+  transition: background 0.3s ease-out, box-shadow 0.3s ease-out;
+}
+.nav.solid { background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 1px 0 var(--bd); }
+.wordmark { display: inline-flex; align-items: baseline; font-size: 23px; line-height: 1; text-decoration: none; white-space: nowrap; }
+.wordmark svg { width: 0.34em; height: 0.34em; margin: 0 0.03em; transform: translateY(0.1em); overflow: visible; }
+.journey {
+  margin: 0 auto; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+  background: var(--well); box-shadow: var(--well-sh);
+}
+.journey a { display: inline-flex; align-items: center; gap: 7px; padding: 7px 15px; border-radius: 999px; font: 600 14px var(--fb); color: var(--tx2); text-decoration: none; transition: color 0.25s, background 0.25s, box-shadow 0.25s; }
+.journey a i { font: 500 11px var(--fm); color: var(--tx3); font-style: normal; }
+.journey a:hover { color: var(--ink); }
+.journey a.on { color: var(--ink); background: linear-gradient(180deg, #333338 0%, #2a2a2e 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 6px rgba(0, 0, 0, 0.6); }
+:root[data-mode="light"] .journey a.on { background: linear-gradient(180deg, #fff 0%, #f7f7f4 100%); box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.1); }
+.journey a.on i { color: var(--flametx); }
+.journey .sep { width: 14px; height: 1px; background: var(--hair); }
+.nav-r { display: flex; gap: 10px; align-items: center; margin-left: auto; }
+@media (max-width: 820px) { .journey { display: none; } }
+
+/* ---------- hero: everything sits inside the sun ---------- */
+.hero { position: relative; height: 200vh; }
+.stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.stage svg.sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.grid line { stroke: var(--bd); stroke-width: 1; }
+.gridin line { stroke: rgba(14, 14, 16, 0.09); stroke-width: 1; }
+.chart-hist { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.chart-draw { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.nowtag rect { fill: #0e0e10; }
+.nowtag text { fill: #f5f5f2; font: 500 11px var(--fm); letter-spacing: 0.06em; }
+.pen { fill: #0e0e10; }
+.pen-ring { fill: none; stroke: #0e0e10; stroke-width: 1.5; opacity: 0.35; }
+
+/* Copy on the flame is near-black: 4.9:1 on #E8452C. */
+.sun-copy { transition: opacity .3s ease-out; position: absolute; z-index: 2; text-align: left; color: #0e0e10; will-change: transform, opacity; }
+.sun-cta { text-align: center; }
+.sun-b .short { display: none; }
+.chart-draw { stroke-linejoin: miter; stroke-miterlimit: 6; }
+.sun-copy .mono { color: rgba(14, 14, 16, 0.78); }
+.sun-a h1 { margin: 10px 0 0; }
+.sun-b p { margin: 0; line-height: 1.5; font-weight: 500; }
+.sun-b p b { font-weight: 700; }
+.cta-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.btn.onsun { background: #0e0e10; color: #f5f5f2; border-color: transparent; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 16px rgba(80, 20, 8, 0.35); }
+.btn.onsun.ghost { background: rgba(14, 14, 16, 0.08); color: #0e0e10; border: 1.5px solid rgba(14, 14, 16, 0.75); box-shadow: none; }
+.sun-copy :focus-visible { outline-color: #0e0e10; }
+.copy-c { position: absolute; z-index: 2; left: 50%; width: min(92vw, 760px); text-align: center; opacity: 0; }
+.copy-c h2 { margin: 10px 0 0; font-size: clamp(26px, 3vw, 44px); }
+.copy-c h2 em { font-style: normal; color: var(--flametx); }
+.scrollcue { position: absolute; left: 50%; bottom: 10px; z-index: 3; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.scrollcue i { width: 1px; height: 22px; background: linear-gradient(var(--tx3), transparent); animation: cue 1.8s ease-in-out infinite; transform-origin: top; }
+@keyframes cue { 0%, 100% { transform: scaleY(0.4); } 50% { transform: scaleY(1); } }
+@media (max-width: 760px) { .sun-b .long, .sun-b .full { display: none; } .sun-b .short { display: inline; } .sun-b p { line-height: 1.45; } .sun-cta .btn { min-height: 44px; padding: 0 18px; font-size: 14.5px; } }
+
+/* ---------- the journey: draw, analyse, trade ---------- */
+main { position: relative; }
+.step { position: relative; max-width: 1240px; margin: 0 auto; padding: clamp(96px, 12vw, 170px) clamp(20px, 5vw, 64px) 0; }
+.shead { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+.shead .rule { flex: 1; height: 1px; background: var(--hair); }
+.shead svg { width: 18px; height: 18px; flex: none; }
+.layout { display: grid; grid-template-columns: 1fr 1.05fr; gap: clamp(28px, 5vw, 72px); align-items: center; }
+.layout.flip .text { order: 2; }
+.step h2 { font-size: clamp(56px, 8vw, 120px); margin: 0 0 10px; }
+.step h2 em { font-style: normal; color: var(--flametx); }
+.step .sub { font: 600 clamp(20px, 1.8vw, 26px)/1.3 var(--fb); margin: 0 0 16px; letter-spacing: -0.005em; }
+.step p { color: var(--tx2); margin: 0 0 14px; max-width: 52ch; }
+.points { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 10px; }
+.points li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 18px; background: var(--soft); border: 1px solid var(--bd); color: var(--tx2); font-size: 15px; }
+.points li b { color: var(--ink); font-weight: 600; }
+.points li::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--flame); margin-top: 8px; }
+
+.slab { background: var(--slab); box-shadow: var(--slab-sh); border: 1px solid var(--bd); border-radius: 30px; padding: clamp(18px, 2.2vw, 28px); }
+.well { background: var(--well); box-shadow: var(--well-sh); border-radius: 22px; padding: 16px; }
+.well svg { display: block; width: 100%; height: auto; overflow: visible; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; border-radius: 999px; background: var(--soft); border: 1px solid var(--bd); font: 600 12.5px var(--fb); white-space: nowrap; }
+.pill.g { color: var(--gain); }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.cardhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; }
+.outc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.outc div { border-radius: 16px; padding: 12px 14px; }
+.outc .w { background: var(--gainf); color: var(--gain); }
+.outc .l { background: var(--lossf); color: var(--loss); }
+.outc small { display: block; font: 600 12px var(--fb); }
+.outc strong { font: 600 28px var(--fd); font-stretch: 108%; letter-spacing: -0.02em; }
+.rows { display: grid; margin: 12px 0 14px; }
+.rows div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 2px; border-bottom: 1px solid var(--bd); font-size: 14.5px; color: var(--tx2); }
+.rows div:last-child { border-bottom: 0; }
+.rows b { color: var(--ink); font-weight: 600; text-align: right; }
+.fakekey { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 999px; background: var(--key); box-shadow: var(--key-sh); color: var(--keytx); font: 600 15px var(--fb); }
+.seg { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--well); box-shadow: var(--well-sh); margin-bottom: 12px; }
+.seg span { flex: 1; text-align: center; padding: 7px 0; border-radius: 999px; font: 600 13.5px var(--fb); color: var(--tx2); }
+.seg span.on { color: var(--ink); background: var(--cap); box-shadow: var(--cap-sh); }
+.drawtags text { font: 500 10.5px var(--fm); }
+
+/* ---------- v2: your line, a day on the chart ---------- */
+/* The NOW handle: grab it and draw your own line. */
+.handle { position: absolute; z-index: 4; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 0; padding: 0; background: transparent; cursor: crosshair; touch-action: none; }
+.handle::before { content: ""; position: absolute; inset: 13px; border-radius: 50%; background: #0e0e10; box-shadow: 0 0 0 3px rgba(14,14,16,.18); }
+.handle::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; border: 1.5px solid rgba(14,14,16,.55); animation: ping 2.2s ease-out infinite; }
+@keyframes ping { 0% { transform: scale(.55); opacity: 1; } 80%, 100% { transform: scale(1.35); opacity: 0; } }
+.handle:focus-visible { outline: 2px solid #0e0e10; outline-offset: 2px; }
+.hint { position: absolute; z-index: 3; color: #0e0e10; font: 500 12px var(--fm); letter-spacing: .02em; white-space: nowrap; pointer-events: none; transition: opacity .4s ease-out; }
+.hint b { font-weight: 500; background: rgba(14,14,16,.1); padding: 2px 7px; border-radius: 999px; }
+.stage.drawing { cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.readout rect { fill: #0e0e10; }
+.readout text { fill: #f5f5f2; font: 500 11.5px var(--fm); letter-spacing: .02em; }
+.yours { color: var(--flametx); font: 500 12px var(--fm); letter-spacing: .02em; }
+
+/* The sky changes through the day: dawn for Draw, midday for Trade, dusk for Relax. */
+.skybg { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.skybg i { position: absolute; inset: 0; opacity: 0; transition: opacity .2s linear; }
+.skybg .dawn { background: radial-gradient(90% 60% at 10% 100%, rgba(232,69,44,.16), rgba(232,69,44,0) 70%), radial-gradient(60% 50% at 0% 80%, rgba(242,199,107,.06), rgba(0,0,0,0) 70%); }
+.skybg .noon { background: radial-gradient(100% 70% at 50% 0%, rgba(245,245,242,.07), rgba(245,245,242,0) 65%); }
+.skybg .dusk { background: radial-gradient(90% 55% at 85% 105%, rgba(232,69,44,.14), rgba(232,69,44,0) 70%), linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,.28)); }
+:root[data-mode="light"] .skybg .noon { background: radial-gradient(100% 70% at 50% 0%, rgba(255,255,255,.55), rgba(255,255,255,0) 65%); }
+:root[data-mode="light"] .skybg .dusk { background: radial-gradient(90% 55% at 85% 105%, rgba(232,69,44,.12), rgba(232,69,44,0) 70%), linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(40,30,20,.08)); }
+
+/* The day dock: a small Daybreak sun rises, peaks and sets as you read. It is also the journey menu. */
+.dock { position: fixed; left: 50%; bottom: 16px; z-index: 15; transform: translate(-50%, 140%); transition: transform .5s cubic-bezier(.2,.7,.2,1); width: 300px; padding: 8px 14px 6px; border-radius: 26px; background: var(--slab); box-shadow: var(--slab-sh); border: 1px solid var(--bd); }
+.dock.show { transform: translate(-50%, 0); }
+.dock svg { display: block; width: 100%; height: 40px; overflow: visible; }
+.dock nav { display: flex; justify-content: space-between; margin-top: 2px; }
+.dock a { font: 600 12.5px var(--fb); color: var(--tx2); text-decoration: none; padding: 4px 8px; border-radius: 999px; min-width: 56px; text-align: center; }
+.dock a.on { color: var(--ink); background: var(--soft); }
+.dock a:hover { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .handle::after { animation: none; } .dock { transition: none; } }
+body { padding-bottom: 92px; }
+@media (max-width: 760px) { .hint .wide { display: none; } .dock { width: 260px; bottom: 10px; } }
+
+/* Relax: a position that looks after itself. */
+.bar { position: relative; height: 10px; border-radius: 999px; margin: 34px 6px 10px; background: linear-gradient(90deg, var(--lossf), var(--soft) 40%, var(--gainf)); box-shadow: var(--well-sh); }
+.bar .now { position: absolute; top: 50%; left: 62%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--key); box-shadow: var(--key-sh); animation: drift 9s ease-in-out infinite; }
+.bar .now::after { content: "now"; position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); font: 500 11px var(--fm); color: var(--tx2); }
+@keyframes drift { 0%, 100% { left: 58%; } 50% { left: 68%; } }
+.bar-l { display: flex; justify-content: space-between; font: 500 12px var(--fm); }
+.bar-l .e { color: var(--loss); }
+.bar-l .t { color: var(--gain); }
+.calm { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.calm div { border-radius: 18px; padding: 14px; background: var(--soft); border: 1px solid var(--bd); }
+.calm small { display: block; color: var(--tx2); font: 600 12px var(--fb); }
+.calm b { font: 600 17px var(--fb); }
+
+.callout { margin-top: 26px; display: flex; gap: 14px; align-items: flex-start; border-radius: 22px; padding: 18px 20px; background: var(--warnf); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); }
+.callout svg { width: 20px; height: 20px; color: var(--warn); flex: none; margin-top: 2px; }
+.callout b { color: var(--warn); font-weight: 600; }
+.callout p { margin: 2px 0 0; color: var(--tx2); max-width: none; }
+
+.final { text-align: center; padding-bottom: 40px; }
+.final .sun { width: min(260px, 54vw); margin: 0 auto 28px; display: block; overflow: visible; }
+.final h2 { margin: 0 auto 14px; max-width: 14ch; font-size: clamp(40px, 5.4vw, 80px); }
+.final p { color: var(--tx2); margin: 0 auto 28px; max-width: 46ch; }
+footer { max-width: 1240px; margin: 80px auto 0; padding: 28px clamp(20px, 5vw, 64px) 40px; border-top: 1px solid var(--bd); display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; justify-content: space-between; color: var(--tx2); font-size: 14px; }
+footer nav { display: flex; gap: 20px; flex-wrap: wrap; }
+footer a { text-decoration: none; }
+footer a:hover { color: var(--ink); }
+
+.reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.reveal.d1 { transition-delay: 0.08s; }
+.reveal.d2 { transition-delay: 0.16s; }
+.reveal.in { opacity: 1; transform: none; }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .layout.flip .text { order: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .scrollcue i, .bar .now { animation: none; }
+  .btn { transition: none; }
+}
+
+/* aliases so the shared sections read this page's tokens */
+:root{--page:var(--bg);--line:var(--bd);--onkey:var(--keytx);--capsel:linear-gradient(#36363c,#27272c)}
+:root[data-mode="light"]{--capsel:linear-gradient(#ffffff,#f4f4f0)}
+.lk-wrap{position:relative;max-width:1240px;margin:0 auto;padding-left:clamp(20px,5vw,64px);padding-right:clamp(20px,5vw,64px)}
+.lk-wrap .slab{padding:18px}
+.tile .viz{box-sizing:border-box}
+/* features bento */
+.bento{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:40px}
+.tile{padding:18px;display:flex;flex-direction:column;gap:12px}
+.tile.w2{grid-column:span 2}
+.tile .viz{display:block;width:100%;height:auto;border-radius:16px;background:var(--well);box-shadow:var(--well-sh);padding:10px}
+.tile h3{font-size:18px}
+.tile p{font-size:14px;color:var(--tx3);margin-top:-8px}
+.tile .st{align-self:flex-start;font:600 11.5px var(--fm);padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--tx2)}
+.tile .st.live{color:var(--gain)}
+.tile.soon{background:transparent;box-shadow:none;border:1px dashed var(--line)}
+.soonrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+@media (max-width:960px){.bento{grid-template-columns:1fr 1fr}.soonrow{grid-template-columns:1fr}}
+@media (max-width:640px){.bento{grid-template-columns:1fr}.tile.w2{grid-column:auto}}
+
+/* ===== Launch kit: shared sections (try it, outcomes, pricing, execution, launch). HTML, CSS and canvas only. ===== */
+.lk{--lk-r:24px}
+.lk-sec{padding-top:104px}
+.lk-h2{font-family:var(--fd);font-weight:700;font-variation-settings:"wdth" 108;letter-spacing:-.02em;font-size:clamp(32px,4.4vw,50px);line-height:1.05;margin:0;max-width:18ch}
+.lk-sub{font-size:18px;color:var(--tx2);max-width:46ch;margin:14px 0 0}
+.lk-slab{background:var(--slab);border:1px solid var(--line);border-radius:var(--lk-r);box-shadow:var(--slab-sh)}
+.lk-well{background:var(--well);box-shadow:var(--well-sh);border-radius:16px}
+.lk-mono{font-family:var(--fm)}
+.lk-tag{display:inline-flex;align-items:center;gap:6px;font:600 12px var(--fm);padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--tx2)}
+.lk-tag i{width:6px;height:6px;border-radius:50%;background:var(--gain)}
+
+/* try it: drawable chart */
+.lk-try{padding:18px}
+.lk-try-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lk-coin{display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:999px;background:var(--cap);box-shadow:var(--cap-sh);font:600 14px var(--fb);color:var(--ink)}
+.lk-px{font:600 28px var(--fm);letter-spacing:-.02em;color:var(--ink)}
+.lk-dir{margin-left:auto;font:600 12.5px var(--fm);padding:6px 12px;border-radius:999px;background:var(--capsel);box-shadow:var(--cap-sh);color:var(--ink)}
+.lk-canvas{position:relative;margin-top:12px;padding:6px;touch-action:none;cursor:crosshair}
+.lk-canvas canvas{display:block;width:100%;height:auto;aspect-ratio:520/250}
+.lk-hint{position:absolute;right:16px;bottom:14px;font:600 12px var(--fm);color:var(--tx2);padding:6px 10px;border-radius:999px;background:color-mix(in srgb,var(--well) 70%,transparent);pointer-events:none;transition:opacity .3s}
+.lk-canvas.drawn .lk-hint{opacity:0}
+.lk-read{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.lk-read div{padding:12px 14px;border-radius:16px;background:var(--well);box-shadow:var(--well-sh)}
+.lk-read small{display:block;font-size:12.5px;color:var(--tx3)}
+.lk-read b{font:600 19px var(--fm);letter-spacing:-.01em;color:var(--ink)}
+.lk-read .up{color:var(--gain)}.lk-read .dn{color:var(--loss)}
+.lk-amt{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;flex-wrap:wrap}
+.lk-amt span{font-size:13.5px;color:var(--tx3)}
+.lk-seg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;background:var(--well);box-shadow:var(--well-sh)}
+.lk-seg button{height:36px;min-width:52px;padding:0 12px;border:0;border-radius:999px;background:none;color:var(--tx2);font:600 13.5px var(--fb);cursor:pointer}
+.lk-seg button[aria-pressed=true]{background:var(--capsel);box-shadow:var(--cap-sh);color:var(--ink)}
+.lk-seg button:focus-visible{outline:2px solid var(--flame);outline-offset:2px}
+.lk-trywrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:center;margin-top:36px}
+.lk-steps3{display:grid;gap:10px}
+.lk-steps3 div{display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:center;font-size:16px;color:var(--tx2)}
+.lk-steps3 b{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:600 13px var(--fm);background:var(--capsel);box-shadow:var(--cap-sh);color:var(--ink)}
+
+/* launch microcopy under any CTA */
+.lk-micro{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:14px;font-size:13.5px;color:var(--tx3)}
+.lk-micro span{display:inline-flex;align-items:center;gap:7px}
+.lk-micro span::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--gain)}
+
+/* outcomes */
+.lk-out{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:36px}
+.lk-out .lk-slab{padding:26px;display:flex;flex-direction:column;gap:10px}
+.lk-big{font:600 clamp(44px,5vw,64px)/1 var(--fm);letter-spacing:-.04em;color:var(--ink)}
+.lk-big.dn{color:var(--loss)}
+.lk-out h3{font:650 20px/1.2 var(--fd);font-variation-settings:"wdth" 108;letter-spacing:-.01em;margin:6px 0 0;color:var(--ink)}
+.lk-out p{margin:0;color:var(--tx3);font-size:14.5px}
+
+/* pricing integrity */
+.lk-flow{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr) 40px minmax(0,1fr);align-items:stretch;margin-top:36px}
+.lk-node{padding:22px;display:flex;flex-direction:column;gap:8px}
+.lk-node .k{font:600 12px var(--fm);color:var(--tx3);text-transform:uppercase;letter-spacing:.06em}
+.lk-node b{font:700 20px var(--fd);font-variation-settings:"wdth" 108;color:var(--ink)}
+.lk-node p{margin:0;font-size:14.5px;color:var(--tx2)}
+.lk-node .lk-well{margin-top:auto;padding:12px 14px;display:flex;justify-content:space-between;font:500 13px var(--fm);color:var(--tx2)}
+.lk-node .lk-well b{font:600 15px var(--fm);color:var(--ink)}
+.lk-arrow{display:grid;place-items:center;font:600 20px var(--fm);color:var(--tx3)}
+.lk-promise{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.lk-promise div{padding:16px 18px;border-radius:18px;border:1px dashed var(--line);font-size:14.5px;color:var(--tx2)}
+.lk-promise b{display:block;color:var(--ink);font-size:15.5px;margin-bottom:2px}
+
+/* execution and fees */
+.lk-exec{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:36px}
+.lk-exec>.lk-slab{padding:26px}
+.lk-tl{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.lk-tl li{display:grid;grid-template-columns:34px 1fr auto;gap:14px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line);font-size:15.5px;color:var(--ink)}
+.lk-tl li:last-child{border:0}
+.lk-tl li>b{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:600 13px var(--fm);background:var(--capsel);box-shadow:var(--cap-sh)}
+.lk-tl li span{font:500 12.5px var(--fm);color:var(--tx3);text-align:right}
+.lk-tl li.go>b{background:var(--flame);color:#fff;box-shadow:none}
+.lk-billh{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.lk-billh h3{font:650 19px var(--fd);font-variation-settings:"wdth" 108;margin:0;color:var(--ink)}
+.lk-stack{display:flex;height:18px;border-radius:999px;overflow:hidden;margin:20px 0 6px;background:var(--well);box-shadow:var(--well-sh)}
+.lk-stack i{display:block;height:100%;transition:flex-grow .4s}
+.lk-rows{display:grid}
+.lk-rows div{display:grid;grid-template-columns:12px 1fr auto auto;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:14.5px;color:var(--ink)}
+.lk-rows div:last-child{border:0}
+.lk-rows i{width:10px;height:10px;border-radius:3px}
+.lk-rows .p{font:500 12.5px var(--fm);color:var(--tx3)}
+.lk-rows .d{font:600 14px var(--fm);min-width:64px;text-align:right}
+.lk-rows .tot{font-weight:700}
+.lk-note{margin:10px 0 0;font-size:13px;color:var(--tx3)}
+
+/* launch strip at the end */
+.lk-launch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:760px;margin:28px auto 0;text-align:left}
+.lk-launch div{padding:14px 16px;border-radius:18px;background:var(--well);box-shadow:var(--well-sh);font-size:14.5px;color:var(--tx2)}
+.lk-launch b{display:block;font:600 12px var(--fm);color:var(--tx3);margin-bottom:4px}
+.lk-launch strong{color:var(--ink);font-weight:650}
+
+/* sticky launch bar */
+.lk-bar{position:fixed;left:50%;bottom:18px;z-index:30;display:flex;align-items:center;gap:14px;padding:8px 8px 8px 20px;border-radius:999px;background:color-mix(in srgb,var(--page) 82%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);box-shadow:0 18px 40px rgba(0,0,0,.35);transform:translate(-50%,140%);opacity:0;transition:transform .35s cubic-bezier(.2,.7,.2,1),opacity .25s;font-size:14px;color:var(--tx2);white-space:nowrap}
+.lk-bar.on{transform:translate(-50%,0);opacity:1}
+.lk-bar strong{color:var(--ink)}
+.lk-bar .lk-btn{height:42px}
+.lk-btn{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 22px;border-radius:999px;border:0;font:600 15px var(--fb);text-decoration:none;cursor:pointer;background:var(--key);color:var(--onkey);box-shadow:var(--key-sh)}
+.lk-btn:focus-visible{outline:2px solid var(--flame);outline-offset:3px}
+
+@media (max-width:960px){
+  .lk-trywrap,.lk-exec{grid-template-columns:1fr}
+  .lk-out,.lk-promise{grid-template-columns:1fr}
+  .lk-flow{grid-template-columns:1fr}
+  .lk-arrow{height:32px;transform:rotate(90deg)}
+}
+@media (max-width:640px){
+  .lk-sec{padding-top:80px}
+  .lk-read b{font-size:16px}
+  .lk-launch{grid-template-columns:1fr}
+  .lk-bar span.lk-barcopy{display:none}
+  .lk-bar{padding:6px}
+  .lk-tl li{grid-template-columns:34px 1fr}
+  .lk-tl li span{display:none}
+}
+@media (prefers-reduced-motion:reduce){.lk-bar,.lk-stack i,.lk-hint{transition:none}}
+
+/* v2: the launch call lives inside the journey dock and slides open as a top row */
+.dock .lk-bar{position:static;transform:none;opacity:0;max-height:0;overflow:hidden;display:flex;justify-content:space-between;gap:10px;margin:0;padding:0;border:0 solid var(--bd);border-radius:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;transition:max-height .5s cubic-bezier(.2,.7,.2,1),opacity .35s ease-out,padding .5s cubic-bezier(.2,.7,.2,1),margin .5s cubic-bezier(.2,.7,.2,1);font-size:13.5px}
+.dock .lk-bar.on{opacity:1;max-height:64px;padding:4px 2px 10px 6px;margin:0 0 6px;border-bottom-width:1px}
+.dock .lk-barcopy{display:none}
+.dock .lk-btn{height:36px;padding:0 16px;min-width:0;font:600 13.5px var(--fb);color:var(--onkey);background:var(--key);box-shadow:var(--key-sh);border-radius:999px}
+@media (prefers-reduced-motion:reduce){.dock .lk-bar{transition:none}}
+
+#soon .soonrow{margin-top:36px}
+/* ---------- real app visuals ---------- */
+.appshot .shot { padding: 0; overflow: hidden; line-height: 0; }
+.appshot .shot video, .appshot .shot img { display: block; width: 100%; height: auto; border-radius: inherit; }
+.journey a.on { color: var(--ink); }
+@media (max-width: 1080px) { .journey a i { display: none; } .journey a { padding: 7px 11px; } }
+@media (max-width: 960px) { .journey .sep, .journey a[data-sec="features"], .journey a[data-sec="fees"] { display: none; } }
+
+/* ---------- 02 Analyse: a small player of the real panels ---------- */
+.an-top { display: grid; grid-template-columns: auto 1fr; gap: clamp(20px, 4vw, 64px); align-items: end; margin-bottom: 28px; }
+.an-top h2 { margin: 0; }
+.an-copy p:last-child { margin-bottom: 6px; }
+.an { padding: clamp(12px, 1.6vw, 18px); display: grid; grid-template-columns: minmax(220px, 0.34fr) 1fr; gap: clamp(12px, 1.6vw, 18px); align-items: stretch; }
+.an-tabs { display: grid; gap: 8px; align-content: start; }
+.an-tabs button { position: relative; overflow: hidden; text-align: left; display: grid; gap: 4px; padding: 14px 16px 16px; border-radius: 18px; border: 1px solid var(--bd); background: transparent; color: var(--tx2); font: 400 14px/1.45 var(--fb); cursor: pointer; transition: background .25s, color .25s, border-color .25s; }
+.an-tabs button b { font: 600 16px var(--fb); color: var(--ink); }
+.an-tabs button span { color: var(--tx3); }
+.an-tabs button:hover { border-color: var(--hair); }
+.an-tabs button[aria-selected="true"] { background: var(--soft); border-color: var(--hair); }
+.an-tabs button[aria-selected="true"] span { color: var(--tx2); }
+.an-tabs button i { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--flame); transform: scaleX(0); transform-origin: left; }
+.an-tabs button[aria-selected="true"] i { animation: anfill var(--an-dur, 5.2s) linear forwards; }
+.an.paused .an-tabs button i { animation-play-state: paused; }
+.an.still .an-tabs button i { animation: none; }
+@keyframes anfill { to { transform: scaleX(1); } }
+.an-stage { position: relative; padding: 0; overflow: hidden; aspect-ratio: 16 / 10; border-radius: 22px;
+  background: radial-gradient(120% 90% at 92% 110%, rgba(232, 69, 44, .30), transparent 55%), radial-gradient(70% 60% at 0% 0%, rgba(255, 255, 255, .05), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 44px), repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 1px, transparent 1px 44px), #070708; }
+.an-stage figure { position: absolute; inset: 0; margin: 0; opacity: 0; transition: opacity .6s ease-out; }
+.an-stage figure[hidden] { display: block; }
+.an-stage figure.on { opacity: 1; }
+@media (max-width: 860px) {
+  .an-top { grid-template-columns: 1fr; }
+  .an { grid-template-columns: 1fr; }
+  .an-tabs { grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); overflow-x: auto; scrollbar-width: none; }
+  .an-tabs button span { display: none; }
+}
+
+.scene .cap { position: absolute; left: 5%; top: 6%; width: 52%; margin: 0; font: 600 clamp(18px, 2.1vw, 28px)/1.12 var(--fd, "Archivo"), sans-serif; letter-spacing: -0.02em; color: #f5f5f2; }
+.scene .cap span { display: inline-block; }
+.scene.on .cap span { animation: capin .6s cubic-bezier(.2, .8, .2, 1) calc(var(--i) * .07s) both; }
+@keyframes capin { from { opacity: 0; transform: translateY(.55em); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+.an-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+@media (max-width: 860px) {
+  .an-stage { aspect-ratio: 4 / 5; }
+  .scene .cap { width: 90%; }
+}
+/* Analyse scenes: app parts, rebuilt in HTML and played as short demos */
+.scene { display: flex; flex-direction: column; gap: 12px; padding: 4.5% 5%; color: #f5f5f2; font: 400 13.5px/1.5 var(--fb); }
+.scene .cap { position: static; width: auto; min-height: 1.15em; }
+.an.still .cap span { animation: none !important; }
+.sx { background: #0c0c0d; border: 1px solid rgba(255,255,255,.1); border-radius: 16px; box-shadow: 0 18px 40px rgba(0,0,0,.55); padding: 12px 14px; }
+.sx-in { animation: sxin .55s cubic-bezier(.2,.8,.2,1) both; }
+.sx-out { animation: sxout .35s ease-in both; }
+@keyframes sxin { from { opacity: 0; transform: translateY(18px) scale(.96); filter: blur(5px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes sxout { to { opacity: 0; transform: translateY(-14px) scale(.97); filter: blur(4px); } }
+.ai { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; background: #f5f5f2; color: #0e0e10; font: 700 11px var(--fm); }
+.mt { display: inline-flex; gap: 3px; }
+.mt i { width: 9px; height: 9px; border-radius: 2.5px; background: rgba(255,255,255,.14); transition: background .2s, box-shadow .2s, transform .2s; }
+.mt i.f { background: currentColor; transform: scale(1.12); box-shadow: 0 0 10px currentColor; }
+.mt i.f.s { transform: none; box-shadow: none; }
+.ic-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 600 12.5px var(--fm); }
+.ic-reg { padding: 2px 8px; border-radius: 999px; border: 1px solid; font: 600 11px var(--fm); letter-spacing: .04em; }
+.ic-reg.up { color: #8fe3b5; border-color: rgba(143,227,181,.5); }
+.ic-w { display: inline-flex; align-items: center; gap: 6px; color: #9b9b96; font: 400 12px var(--fb); }
+.ic-w .mt { color: #f5f5f2; } .ic-w .mt i { width: 12px; height: 5px; border-radius: 2px; box-shadow: none; }
+.ic-main { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.ic-head { margin: 0; font: 600 16px var(--fb); }
+.vchip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; border: 1px solid; font: 500 12.5px var(--fb); opacity: 0; transform: scale(.9); transition: opacity .3s, transform .3s; }
+.vchip.on { opacity: 1; transform: none; }
+.vchip.dis { color: #ff8f7d; border-color: rgba(255,143,125,.55); background: rgba(255,143,125,.07); }
+.vchip.agr { color: #8fe3b5; border-color: rgba(143,227,181,.55); background: rgba(143,227,181,.07); }
+.vchip b { color: #f5f5f2; font-weight: 600; }
+.vchip span:first-child { color: #f5f5f2; }
+.aibox .ai-l { display: flex; align-items: center; gap: 8px; font: 500 11px var(--fm); color: #9b9b96; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; }
+.ty { margin: 0; min-height: 4.5em; font-size: 14px; color: #d8d8d3; }
+.ty .car { display: inline-block; width: 2px; height: 1em; margin-left: 1px; background: #e8452c; vertical-align: -2px; animation: blink .8s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.ty mark { background: none; padding: 0 1px; border-radius: 4px; font-weight: 600; }
+.ty mark.g { color: #8fe3b5; background: rgba(143,227,181,.1); }
+.ty mark.r { color: #ff8f7d; background: rgba(255,143,125,.1); }
+.ty mark.k { color: #f5f5f2; background: rgba(255,255,255,.1); }
+/* analysis */
+.anp-h { display: flex; align-items: center; gap: 10px; }
+.anp-h .ico { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(143,227,181,.12); color: #8fe3b5; font: 700 14px var(--fm); }
+.anp-h b { display: block; font: 600 15px var(--fb); }
+.anp-h small { color: #9b9b96; font-size: 12.5px; }
+.sd-row { display: flex; align-items: center; gap: 12px; margin: 12px 0 10px; }
+.sdx { display: flex; gap: 8px; }
+.sdx b { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 700 14px var(--fm); transform: scale(0); transition: transform .35s cubic-bezier(.3,1.6,.5,1), box-shadow .25s; }
+.sdx b.in { transform: scale(1); }
+.sdx b.g { background: rgba(143,227,181,.16); color: #8fe3b5; }
+.sdx b.r { background: rgba(255,143,125,.16); color: #ff8f7d; }
+.sdx b.sel { box-shadow: 0 0 0 2px currentColor, 0 0 18px currentColor; }
+.sd-sum2 { margin-left: auto; text-align: right; font-size: 12px; color: #9b9b96; line-height: 1.2; opacity: 0; transition: opacity .3s; }
+.sd-sum2.on { opacity: 1; }
+.sd-sum2 b { display: block; color: #f5f5f2; font: 600 17px var(--fb); }
+.say { margin: 0; min-height: 4.6em; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); font-size: 13.5px; color: #d8d8d3; border-left: 3px solid transparent; transition: border-color .25s; }
+.say.g { border-left-color: #8fe3b5; } .say.r { border-left-color: #ff8f7d; }
+.say .h { font-weight: 600; } .say.g .h { color: #8fe3b5; } .say.r .h { color: #ff8f7d; }
+.say .st { color: #6f6f6b; font: 500 12px var(--fm); }
+.say .tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; font: 600 10.5px var(--fm); letter-spacing: .05em; text-transform: uppercase; }
+.say.g .tag { background: rgba(143,227,181,.15); color: #8fe3b5; } .say.r .tag { background: rgba(255,143,125,.15); color: #ff8f7d; }
+.cursor { position: absolute; left: 0; top: 0; width: 22px; height: 22px; z-index: 5; pointer-events: none; opacity: 0; transition: transform .6s cubic-bezier(.45,.05,.35,1), opacity .3s; filter: drop-shadow(0 3px 6px rgba(0,0,0,.6)); }
+.cursor.on { opacity: 1; }
+.cursor::after { content: ""; position: absolute; left: -9px; top: -9px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #e8452c; opacity: 0; }
+.cursor.tap::after { animation: tap .5s ease-out; }
+@keyframes tap { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(1.8); } }
+/* setups */
+.su-h { display: flex; align-items: baseline; gap: 10px; }
+.su-h b { font: 600 15px var(--fb); } .su-h span { color: #9b9b96; font: 400 12px var(--fm); }
+.su-list { display: grid; gap: 7px; }
+.su { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; background: #0c0c0d; border: 1px solid rgba(255,255,255,.1); opacity: 0; transform: translateX(60px); }
+.su.in { animation: suin .38s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes suin { to { opacity: 1; transform: none; } }
+.su b { display: block; font: 600 13.5px var(--fb); } .su small { color: #9b9b96; font-size: 11.5px; }
+.su .wl { font: 500 12px var(--fm); white-space: nowrap; } .su .wl .w { color: #8fe3b5; } .su .wl .l { color: #ff8f7d; }
+.su .rr { min-width: 52px; text-align: center; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.07); font: 700 12.5px var(--fm); }
+.su.best { border-color: rgba(232,69,44,.9); box-shadow: 0 0 0 1px rgba(232,69,44,.6), 0 0 26px rgba(232,69,44,.35); transition: box-shadow .3s, border-color .3s; }
+.su.best .rr { background: #e8452c; color: #fff; }
+.su .badge { margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: #e8452c; color: #fff; font: 700 10px var(--fm); vertical-align: 2px; }
+.su.dim { opacity: .45 !important; transition: opacity .3s; }
+@media (max-width: 860px) {
+  .scene { padding: 6% 5%; gap: 10px; font-size: 12.5px; }
+  .ic-head { font-size: 14px; } .ty, .say { font-size: 12.5px; }
+  .su .wl { display: none; }
+}
+#try .lk-trywrap { display: block; }
+#try .lk-try { max-width: none; width: 100%; }
+.an-top { grid-template-columns: 1fr; }
+/* Section nav: plain text, centred on the page, one even rhythm */
+.nav { position: fixed; }
+.journey { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 0; gap: clamp(18px, 2.4vw, 34px); background: none; box-shadow: none; }
+.journey a, .journey a.on { position: relative; padding: 6px 0; border-radius: 0; background: none !important; box-shadow: none !important; font: 500 14.5px var(--fb); color: var(--tx2); }
+.journey a:hover, .journey a.on { color: var(--ink); }
+.journey a::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--flame); transform: scale(0); transition: transform .25s; }
+.journey a.on::after { transform: scale(1); }
+/* Between Draw and Try it: the mark on a hairline */
+.trysep { display: flex; align-items: center; gap: 16px; margin: 0 0 8px; }
+.trysep span { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--hair)); }
+.trysep span:last-child { background: linear-gradient(90deg, var(--hair), transparent); }
+.trysep svg { width: 22px; height: 22px; color: var(--ink); }
+#try { padding-top: clamp(64px, 8vw, 104px); }
+#try .lk-trywrap { margin-top: 40px; }
+/* ---------- try card: say it's interactive ---------- */
+.lk-try { position: relative; }
+.tryme { position: absolute; top: -14px; left: 22px; z-index: 3; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 11px; border-radius: 999px; background: var(--flame); color: #fff; font: 600 13px var(--fb); box-shadow: 0 6px 18px rgba(232, 69, 44, .35); }
+.tryme i { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: trypulse 1.6s ease-out infinite; }
+@keyframes trypulse { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,.7); } 100% { box-shadow: 0 0 0 9px rgba(255,255,255,0); } }
+.lk-canvas { position: relative; }
+.tryhand { position: absolute; left: 58%; top: 52%; width: 30px; height: 30px; pointer-events: none; z-index: 2; filter: drop-shadow(0 3px 6px rgba(0,0,0,.45)); animation: handdrag 3.4s cubic-bezier(.45,.05,.35,1) infinite; }
+.tryhand svg { width: 100%; height: 100%; display: block; }
+.tryhand::before { content: ""; position: absolute; left: 6px; top: -2px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--flame); opacity: 0; animation: handtap 3.4s ease-out infinite; }
+@keyframes handdrag { 0%, 12% { left: 58%; top: 52%; opacity: 0; } 18% { opacity: 1; } 30% { left: 64%; top: 64%; } 70% { left: 88%; top: 20%; opacity: 1; } 82%, 100% { left: 88%; top: 20%; opacity: 0; } }
+@keyframes handtap { 0%, 14% { opacity: 0; transform: scale(.4); } 20% { opacity: 1; transform: scale(1); } 30% { opacity: 0; transform: scale(1.8); } 100% { opacity: 0; } }
+.lk-canvas.drawn .tryhand, .lk-canvas:focus-visible .tryhand { display: none; }
+@media (prefers-reduced-motion: reduce) { .tryhand { animation: none; opacity: 1; left: 70%; top: 40%; } .tryhand::before, .tryme i { animation: none; } }
+
+</style>
+<style>
+/* Loader: the sun rises over the horizon while fonts and the hero get ready */
+#boot { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #1c1c1f; transition: opacity .45s ease, visibility .45s; }
+:root[data-mode="light"] #boot { background: #f5f3ee; }
+#boot.done { opacity: 0; visibility: hidden; }
+#boot .mk { width: 64px; height: 64px; overflow: hidden; position: relative; }
+#boot .sun { position: absolute; left: 4px; top: 4px; width: 56px; height: 56px; border-radius: 50%; background: #E8452C; animation: rise 1.4s cubic-bezier(.3,.7,.2,1) infinite alternate; }
+#boot .hz { position: absolute; left: 0; right: 0; top: 42px; bottom: 0; background: inherit; }
+#boot .hz::before { content: ""; position: absolute; left: 6px; right: 6px; top: 0; height: 3px; border-radius: 2px; background: #f5f5f2; }
+:root[data-mode="light"] #boot .hz::before { background: #1c1c1f; }
+#boot .mk, #boot .hz { background: inherit; }
+@keyframes rise { from { transform: translateY(34px); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { #boot .sun { animation: none; } }
+</style>
+</head>
+<body>
+<div id="boot" role="status" aria-label="Loading easy.perp"><div class="mk"><div class="sun"></div><div class="hz"></div></div></div>
+<script>
+(function () {
+  var b = document.getElementById("boot"), t0 = Date.now(), gone = false;
+  function hide() { if (gone) return; gone = true; var w = Math.max(0, 500 - (Date.now() - t0));
+    setTimeout(function () { b.classList.add("done"); setTimeout(function () { b.remove(); }, 600); }, w); }
+  var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  var loaded = new Promise(function (r) { if (document.readyState === "complete") r(); else addEventListener("load", r); });
+  Promise.all([fonts, loaded]).then(function () { requestAnimationFrame(function () { requestAnimationFrame(hide); }); });
+  setTimeout(hide, 3500);
+})();
+</script>
+<a class="skip" href="#draw">Skip to content</a>
+
+<header class="nav" id="nav">
+  <a class="wordmark display" href="#top" aria-label="easy.perp, back to top">
+    easy<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C" /><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" /></svg>perp
+  </a>
+  <nav class="journey" aria-label="Sections">
+    <a href="#draw" data-sec="draw">Draw</a><a href="#analyse" data-sec="analyse">Analyse</a><a href="#trade" data-sec="trade">Trade</a><a href="#features" data-sec="features">Features</a><a href="#fees" data-sec="fees">Fees</a>
+  </nav>
+    <div class="nav-r">
+    <button class="ibtn" id="mode" type="button" aria-label="Switch to light mode">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" /></svg>
+    </button>
+    <a class="btn key sm" data-app href="#">Open the app</a>
+  </div>
+</header>
+
+<div class="hero" id="top" data-lk-hero>
+  <div class="stage" id="stage">
+    <svg class="sky" id="sky" aria-hidden="true">
+      <defs>
+        <radialGradient id="bloom" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="var(--bloom)" />
+          <stop offset="1" stop-color="rgba(0,0,0,0)" />
+        </radialGradient>
+        <clipPath id="inSun"><path id="sunClip" /></clipPath>
+        <clipPath id="below"><rect id="belowRect" /></clipPath>
+      </defs>
+      <ellipse id="glow" fill="url(#bloom)" />
+      <g class="grid" id="grid"></g>
+      <path id="flame" fill="#E8452C" />
+      <g clip-path="url(#inSun)">
+        <g class="gridin" id="gridIn"></g>
+        <path id="lnHist" class="chart-hist" pathLength="1" />
+        <path id="lnDraw" class="chart-draw" pathLength="1" />
+        <g id="nowtag" class="nowtag"><rect rx="8" width="48" height="22" /><text x="24" y="15" text-anchor="middle">NOW</text></g>
+        <g id="readout" class="readout" style="opacity:0"><rect rx="9" height="24" /><text id="readoutText" y="16"></text></g>
+        <circle id="penRing" class="pen-ring" r="11" />
+        <circle id="pen" class="pen" r="5" />
+      </g>
+      <g clip-path="url(#below)"><path id="refl" fill="var(--ink)" /></g>
+      <line id="hzL" stroke="var(--hair)" stroke-width="1" />
+      <line id="hzR" stroke="var(--hair)" stroke-width="1" />
+    </svg>
+
+    <button class="handle" id="handle" type="button" aria-label="Draw your own line from Now. Drag, or use the up and down arrow keys to move your target."></button>
+    <div class="hint" id="hint" aria-hidden="true">drag from <b>NOW</b> to draw<span class="wide"> your own</span></div>
+    <div class="sun-copy sun-a" id="copyA">
+      <div class="mono">Perpetual futures on Solana, made plain</div>
+      <h1 class="display" id="h1">Draw where the price goes. That's your trade.</h1>
+    </div>
+    <div class="sun-copy sun-b" id="copyB">
+      <p id="lede"><span class="full">Sketch a line and easy.perp turns it into</span><span class="short">Your line becomes</span> a trade with a <b>target</b>, an <b>exit</b> and a size set by <b>what you're willing to lose</b>.<span class="long"> Every cost in dollars, before you sign.</span></p>
+    </div>
+    <div class="sun-copy sun-cta" id="copyCta">
+      <div class="cta-row">
+        <a class="btn onsun" data-app data-path="#practice" href="#">Practice with play money
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></a>
+        <a class="btn onsun ghost" data-app href="#">Open the app</a>
+      </div>
+      
+    </div>
+
+    <div class="copy-c" id="copyC">
+      <div class="mono">Draw · Analyse · Trade</div>
+      <h2 class="display">From a line you draw <em>to a trade you understand.</em></h2>
+    </div>
+    <div class="scrollcue mono" id="cue">scroll<i></i></div>
+  </div>
+</div>
+
+<div class="skybg" aria-hidden="true"><i class="dawn" id="skyDawn"></i><i class="noon" id="skyNoon"></i><i class="dusk" id="skyDusk"></i></div>
+
+<aside class="dock" id="dock" aria-label="Your day"><div class="lk-bar" role="region" aria-label="Get started"><span><strong>Try easy.perp free</strong><span class="lk-barcopy"> · practise with play money first</span></span><a class="lk-btn" data-app data-path="#practice" href="#">Start</a></div>
+  <svg viewBox="0 0 272 40" aria-hidden="true">
+    <defs>
+      <clipPath id="dkUp"><rect x="-20" y="-40" width="320" height="69" /></clipPath>
+      <clipPath id="dkDown"><rect x="-20" y="31.4" width="320" height="30" /></clipPath>
+    </defs>
+    <path d="M18 30 Q136 -26 254 30" fill="none" stroke="var(--hair)" stroke-dasharray="2 4" />
+    <line x1="0" x2="272" y1="30" y2="30" stroke="var(--hair)" />
+    <g id="dkSun"><circle r="7.5" fill="#E8452C" clip-path="url(#dkUp)" /><circle r="7.5" fill="var(--ink)" clip-path="url(#dkDown)" /></g>
+  </svg>
+  <nav aria-label="Your journey"><a href="#draw" data-step="draw">Draw</a><a href="#analyse" data-step="analyse">Analyse</a><a href="#trade" data-step="trade">Trade</a></nav>
+</aside>
+
+<main>
+
+  <!-- 01 Draw -->
+  <section class="step" id="draw" data-step="draw">
+    <div class="shead reveal"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C" /><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" /></svg><span class="mono">01 of 03</span><span class="rule"></span></div>
+    <div class="layout">
+      <div class="text">
+        <h2 class="display reveal">Draw<em>.</em></h2>
+        <p class="sub reveal d1">Say what you think will happen, with a line.</p>
+      </div>
+      <div class="slab reveal d1 appshot">
+        <div class="cardhead"><span class="pill">In the app</span><span class="mono">drawing a trade on SOL</span></div>
+        <div class="well shot"><video class="appvid" src="assets/app/draw.mp4" poster="assets/app/draw-poster.webp" autoplay muted loop playsinline preload="metadata" aria-label="Screen recording from easy.perp: a line is drawn from Now, dipping first and then rising, and the target, entry, exit and forced-close lines appear"></video></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="lk-wrap lk-sec" id="try">
+    <div class="trysep" role="separator" aria-hidden="true"><span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C" /><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" /></svg><span></span></div>
+    <h2 class="an-vh">Try it</h2>
+    <div class="lk-trywrap">
+      <div class="lk-slab lk-try" data-lk-try aria-label="Try it: draw a trade on SOL"><span class="tryme" aria-hidden="true"><i></i>Try it here</span>
+      <div class="lk-try-h"><span class="lk-coin">SOL</span><span class="lk-px">$184.20</span><span class="lk-dir">Long SOL · 5×</span></div>
+      <div class="lk-canvas lk-well" role="application" aria-label="Chart. Drag to the right of Now to draw where you think the price goes. Arrow keys move the target.">
+        <canvas width="520" height="250"></canvas>
+        <span class="lk-hint">Drag right of Now to draw yours</span>
+        <span class="tryhand" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11.5V5.2a1.6 1.6 0 0 1 3.2 0v5.3m0-1.3a1.6 1.6 0 0 1 3.2 0v1.6m0-.6a1.6 1.6 0 0 1 3.2 0v4.3c0 3.7-2.6 6.4-6.2 6.4h-.7c-2 0-3.4-.8-4.6-2.4l-3-4.2a1.6 1.6 0 0 1 2.5-2l1.4 1.6" fill="#f5f5f2" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </div>
+      <div class="lk-read" aria-live="polite">
+        <div><small>If it works</small><b class="up lk-win">+$0.00</b></div>
+        <div><small>If it doesn't</small><b class="dn lk-lose">−$0.00</b></div>
+        <div><small>All fees</small><b class="lk-fee">$0.00</b></div>
+      </div>
+      <div class="lk-amt"><span>You put in</span>
+        <div class="lk-seg" role="group" aria-label="Amount to put in"><button type="button" data-lk-amt="50" aria-pressed="true">$50</button><button type="button" data-lk-amt="100" aria-pressed="false">$100</button><button type="button" data-lk-amt="250" aria-pressed="false">$250</button></div>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- 02 Analyse -->
+  <section class="step" id="analyse" data-step="analyse">
+    <div class="shead reveal"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C" /><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" /></svg><span class="mono">02 of 03</span><span class="rule"></span></div>
+    <div class="an-top">
+      <h2 class="display reveal">Analyse<em>.</em></h2>
+    </div>
+    <div class="slab an reveal d1" data-an>
+      <div class="an-tabs" role="tablist" aria-label="What you get after you draw">
+        <button type="button" role="tab" id="an-t0" aria-controls="an-p0" aria-selected="true"><b>AI indicator reads</b><span>RSI, EMA, Bollinger and MACD, with what each one says about your line.</span><i></i></button>
+        <button type="button" role="tab" id="an-t1" aria-controls="an-p1" aria-selected="false" tabindex="-1"><b>AI analysis</b><span>How many signals agree with your trade, and why, in one short read.</span><i></i></button>
+        <button type="button" role="tab" id="an-t2" aria-controls="an-p2" aria-selected="false" tabindex="-1"><b>Setup ideas</b><span>A coach suggests a better entry, like waiting for the dip.</span><i></i></button>
+      </div>
+      <div class="an-stage well">
+        <figure class="scene on" id="an-p0" role="tabpanel" aria-labelledby="an-t0" data-scene="ind">
+          <p class="an-vh">Demo of the app: RSI reads your long. Its strength dots fill to 3 of 5 and it disagrees, then the AI explains in plain words that your line takes RSI to 99, past the 80 edge where moves often pause, and suggests buying dips toward 40 to 50. Then EMA reads the same line and agrees.</p>
+        </figure>
+        <figure class="scene" id="an-p1" role="tabpanel" aria-labelledby="an-t1" data-scene="ana" hidden>
+          <p class="an-vh">Demo of the app: five signals pop up one by one, two checks and three crosses, for 2 of 5 signals agree. Tapping a check explains why it supports the trade: support held earlier near the dip you drew. Tapping a cross explains why it challenges it: the stop sits inside SOL's usual move.</p>
+        </figure>
+        <figure class="scene" id="an-p2" role="tabpanel" aria-labelledby="an-t2" data-scene="setup" hidden>
+          <p class="an-vh">Demo of the app: five setups slide in, each changing one thing, with its win, loss and reward to risk. Wait for the dip is best at 1.2 times, against 0.9 times for your setup.</p>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 Trade -->
+  <section class="step" id="trade" data-step="trade">
+    <div class="shead reveal"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C" /><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" /></svg><span class="mono">03 of 03</span><span class="rule"></span></div>
+    <div class="layout flip">
+      <div class="text">
+        <h2 class="display reveal">Trade<em>.</em></h2>
+        <p class="sub reveal d1">See the whole trade in dollars. Then sign.</p>
+      </div>
+      <div class="slab reveal d1">
+        <div class="cardhead"><span class="pill" id="tSide">Long SOL · 5×</span><span class="mono" id="tBy">by 18:30</span></div>
+        <div class="seg" aria-hidden="true"><span>$50</span><span class="on">$100</span><span>$250</span><span>Max</span></div>
+        <div class="outc">
+          <div class="w"><small>Win at target</small><strong id="tWin">+$38</strong></div>
+          <div class="l"><small>Lose at exit</small><strong id="tLose">−$13</strong></div>
+        </div>
+        <div class="rows">
+          <div><span>Put in</span><b>$100</b></div>
+          <div><span>Costs, all in</span><b>$0.38</b></div>
+          <div><span>Forced close at</span><b id="tLiq">$80.69</b></div>
+        </div>
+        <div class="fakekey">Open trade</div>
+        <p class="mono" style="margin:12px 0 0;text-align:center"><span id="tNote">Example numbers from a $100 trade drawn in the app</span></p>
+      </div>
+    </div>
+    <div class="callout reveal" role="note">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4L12 3.5Z" /><path d="M12 10v4.5M12 17.2v.1" /></svg>
+      <div><b>Not risk-free.</b><p>Leverage can close a trade early at the forced-close price, and you can lose everything you put in. Only trade money you can afford to lose. Nothing here is financial advice.</p></div>
+    </div>
+  </section>
+
+
+  <section class="lk-wrap lk-sec" id="features">
+    <h2 class="lk-h2">Everything happens on one chart.</h2>
+    <p class="lk-sub">Help when you want it, quiet when you don't.</p>
+    <div class="bento">
+      <div class="slab tile w2">
+        <svg class="viz" viewBox="0 0 560 150" role="img" aria-label="A plain-words read of the drawn trade sits on the chart">
+          <path d="M10 110 C 60 100, 90 120, 140 104 S 210 86, 240 92" fill="none" stroke="var(--tx3)" stroke-width="2"/>
+          <path d="M240 92 C 300 96, 330 60, 380 50 S 470 30, 540 24" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="540" cy="24" r="6" fill="var(--flame)"/>
+          <rect x="250" y="96" width="290" height="44" rx="12" fill="var(--ink)" fill-opacity=".08" stroke="var(--line)"/>
+          <text x="264" y="123" font-family="IBM Plex Mono" font-size="11" font-size="12" fill="var(--ink)">"If SOL falls to 95.96 you lose $13."</text>
+        </svg>
+        <span class="st live">Live</span><h3>An AI read of your trade</h3><p>Plain words. Every number checked against ours.</p>
+      </div>
+      <div class="slab tile">
+        <svg class="viz" viewBox="0 0 260 150" role="img" aria-label="The same trade set up three ways, compared">
+          <g font-family="IBM Plex Mono" font-size="11" fill="var(--tx3)"><text x="8" y="30">A</text><text x="8" y="76">B</text><text x="8" y="122">C</text></g>
+          <rect x="28" y="18" width="150" height="16" rx="8" fill="var(--tx2)" fill-opacity=".5"/>
+          <rect x="28" y="64" width="210" height="16" rx="8" fill="var(--ink)"/>
+          <rect x="28" y="110" width="110" height="16" rx="8" fill="var(--tx2)" fill-opacity=".5"/>
+          <circle cx="238" cy="72" r="6" fill="var(--flame)"/>
+        </svg>
+        <span class="st live">Live</span><h3>A coach</h3><p>Your trade, set up other ways. One tap to use.</p>
+      </div>
+      <div class="slab tile">
+        <svg class="viz" viewBox="0 0 260 150" role="img" aria-label="RSI and MACD under the chart, with an AI read">
+          <path d="M8 50 C 50 30, 90 70, 130 46 S 200 20, 252 34" fill="none" stroke="var(--ink)" stroke-width="2.4"/>
+          <line x1="8" y1="96" x2="252" y2="96" stroke="var(--line)"/>
+          <path d="M8 130 C 60 124, 100 100, 140 108 S 210 120, 252 98" fill="none" stroke="var(--tx2)" stroke-width="2"/>
+          <path d="M8 118 C 60 120, 110 118, 150 114 S 220 108, 252 112" fill="none" stroke="var(--flame)" stroke-width="2"/>
+          <g font-family="IBM Plex Mono" font-size="11" fill="var(--tx3)"><text x="8" y="88">RSI · EMA · BB · MACD</text></g>
+        </svg>
+        <span class="st live">Live · AI</span><h3>AI indicator reads</h3><p>RSI, EMA, Bollinger and MACD on your chart. AI tells you what each one says about your line.</p>
+      </div>
+      <div class="slab tile w2">
+        <svg class="viz" viewBox="0 0 260 150" role="img" aria-label="Simple up or down: two keys" style="max-height:150px">
+          <rect x="20" y="30" width="100" height="90" rx="20" fill="var(--gain)" fill-opacity=".18"/>
+          <rect x="140" y="30" width="100" height="90" rx="20" fill="var(--loss)" fill-opacity=".18"/>
+          <path d="M70 92 V 58 M56 72 L70 58 L84 72" fill="none" stroke="var(--gain)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M190 58 V 92 M176 78 L190 92 L204 78" fill="none" stroke="var(--loss)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="st live">Live</span><h3>Or just up or down</h3><p>No drawing needed. Same numbers first.</p>
+      </div>
+      <div class="slab tile w2">
+        <svg class="viz" viewBox="0 0 560 150" role="img" aria-label="Daily Chart: draw SOL from 12:00 to 16:00 UTC, scored against the real path">
+          <line x1="40" y1="10" x2="40" y2="140" stroke="var(--line)"/><line x1="520" y1="10" x2="520" y2="140" stroke="var(--line)"/>
+          <path d="M40 90 C 120 100, 170 60, 250 66 S 400 40, 520 50" fill="none" stroke="var(--tx2)" stroke-width="2.2" stroke-dasharray="2 6" stroke-linecap="round"/>
+          <path d="M40 90 C 120 96, 180 70, 250 72 S 400 34, 520 40" fill="none" stroke="var(--flame)" stroke-width="3" stroke-linecap="round"/>
+          <g font-family="IBM Plex Mono" font-size="11" fill="var(--tx3)"><text x="40" y="146" text-anchor="middle">12:00</text><text x="520" y="146" text-anchor="middle">16:00</text></g>
+          <rect x="420" y="78" width="96" height="26" rx="13" fill="var(--gain)" fill-opacity=".16"/><text x="468" y="95" text-anchor="middle" font-family="IBM Plex Mono" font-size="11" fill="var(--gain)">91% close</text>
+        </svg>
+        <span class="st live">Live · free</span><h3>The Daily Chart</h3><p>Draw SOL's afternoon before it happens. See how close you came.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="lk-wrap lk-sec" id="soon">
+    <h2 class="lk-h2">Coming next.</h2>
+    <p class="lk-sub">More ways to use the line you draw.</p>
+    <div class="soonrow">
+      <div class="tile soon">
+        <svg class="viz" viewBox="0 0 260 110" role="img" aria-label="Up/down rounds on an indicator's call">
+          <rect x="10" y="10" width="240" height="45" rx="10" fill="var(--gain)" fill-opacity=".10"/><rect x="10" y="55" width="240" height="45" rx="10" fill="var(--loss)" fill-opacity=".10"/>
+          <path d="M20 60 C 70 56, 110 40, 160 36 S 220 30, 240 26" fill="none" stroke="var(--ink)" stroke-width="2.4"/>
+          <g font-family="IBM Plex Mono" font-size="11" fill="var(--tx3)"><text x="18" y="94">1 · 5 · 15 · 30 min</text></g>
+        </svg>
+        <span class="st">Coming soon</span><h3>Indicator rounds</h3><p>Bet whether a signal holds. Winners split the pot.</p>
+      </div>
+      <div class="tile soon">
+        <svg class="viz" viewBox="0 0 260 110" role="img" aria-label="Chart prediction markets: closest path wins">
+          <path d="M10 70 C 60 74, 100 40, 150 44 S 220 22, 250 20" fill="none" stroke="var(--ink)" stroke-width="2.4"/>
+          <path d="M10 70 C 60 90, 110 80, 160 84 S 220 80, 250 86" fill="none" stroke="var(--tx3)" stroke-width="2"/>
+          <path d="M10 70 C 60 66, 100 46, 150 50 S 220 30, 250 28" fill="none" stroke="var(--flame)" stroke-width="2" stroke-dasharray="2 5"/>
+        </svg>
+        <span class="st">Coming soon</span><h3>Chart markets</h3><p>Closest path to the real price takes the pot.</p>
+      </div>
+      <div class="tile soon">
+        <svg class="viz" viewBox="0 0 260 110" role="img" aria-label="Earn: a vault that pays back traders' first day of borrow">
+          <rect x="80" y="40" width="100" height="56" rx="14" fill="none" stroke="var(--ink)" stroke-width="2.4"/>
+          <g fill="var(--tx2)"><circle cx="30" cy="68" r="9"/><circle cx="52" cy="68" r="9"/></g>
+          <path d="M184 68 H 230" stroke="var(--gain)" stroke-width="2.4" stroke-linecap="round"/><circle cx="238" cy="68" r="9" fill="var(--gain)"/>
+          <text x="130" y="28" text-anchor="middle" font-family="IBM Plex Mono" font-size="11" fill="var(--tx3)">vault · USDC</text>
+        </svg>
+        <span class="st">Coming soon</span><h3>Earn</h3><p>Stake USDC; the vault pays traders' first day of borrow.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="lk-wrap lk-sec" id="fees">
+    <h2 class="lk-h2">From line to filled, with the whole bill.</h2>
+    <div class="lk-exec">
+      <div class="lk-slab">
+        <ol class="lk-tl">
+          <li><b>1</b>Draw your line<span>or tap up / down</span></li>
+          <li><b>2</b>Read the bill in dollars<span>before you sign</span></li>
+          <li><b>3</b>Sign once<span>Google, email or wallet</span></li>
+          <li class="go"><b>4</b>Filled on Jupiter Perps<span>on Solana</span></li>
+          <li><b>5</b>Closes at your target or exit<span>we remind you</span></li>
+        </ol>
+      </div>
+      <div class="lk-slab" data-lk-fees>
+        <div class="lk-billh"><h3>Fees on a trade of</h3>
+          <div class="lk-seg" role="group" aria-label="Trade size"><button type="button" data-size="250" aria-pressed="false">$250</button><button type="button" data-size="1000" aria-pressed="true">$1,000</button><button type="button" data-size="5000" aria-pressed="false">$5,000</button></div>
+        </div>
+        <div class="lk-stack" aria-hidden="true"><i data-f="ours" style="background:var(--flame)"></i><i data-f="open" style="background:var(--tx2)"></i><i data-f="close" style="background:var(--tx3)"></i></div>
+        <div class="lk-rows">
+          <div data-f="ours"><i style="background:var(--flame)"></i><span>easy.perp fee</span><span class="p">0.05%</span><span class="d"></span></div>
+          <div data-f="open"><i style="background:var(--tx2)"></i><span>Jupiter, to open</span><span class="p">0.06%</span><span class="d"></span></div>
+          <div data-f="close"><i style="background:var(--tx3)"></i><span>Jupiter, to close</span><span class="p">0.06%</span><span class="d"></span></div>
+          <div data-f="tot"><i></i><span class="tot">Total, open to close</span><span class="p">0.17%</span><span class="d tot"></span></div>
+        </div>
+        <p class="lk-note">Holding cost per hour and any price impact are shown live before you sign. Practice costs nothing.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="step final" id="start" data-lk-end>
+    <svg class="sun reveal" viewBox="0 0 64 64" aria-hidden="true"><path d="M8.463 45.23A27 27 0 1 1 55.537 45.23Z" fill="#E8452C" /><path d="M11.032 49.01A27 27 0 0 0 52.968 49.01Z" fill="var(--ink)" /></svg>
+    <h2 class="display reveal">Draw your first trade.</h2>
+    <p class="reveal d1">Open the app, pick SOL, ETH or BTC, and sketch where you think it goes. You'll see the whole trade before anything happens.</p>
+    <div class="cta-row reveal d2"><a class="btn key" data-app href="#">Open the app</a><a class="btn" data-app data-path="#practice" href="#">Practice first</a></div>
+    <div class="lk-launch">
+      <div><b>1</b><strong>Sign in</strong> with Google, email or your wallet</div>
+      <div><b>2</b><strong>Practice</strong> on a past day with play money</div>
+      <div><b>3</b><strong>Draw a trade</strong> and go live when you want</div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <a class="wordmark display" href="#top" aria-label="easy.perp, back to top" style="font-size:20px">easy<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C" /><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" /></svg>perp</a>
+  <nav aria-label="Footer"><a href="#draw">Draw</a><a href="#analyse">Analyse</a><a href="#trade">Trade</a><a data-app href="#">App</a></nav>
+  <span>© 2026 easy.perp</span>
+</footer>
+
+<script>
+// The app's address. One place to change it.
+const APP_URL = "https://easyperp-mainnet.jadhav-rushikesh-ggl.workers.dev";
+document.querySelectorAll("[data-app]").forEach((a) => { a.href = APP_URL + "/" + (a.dataset.path || ""); });
+
+const root = document.documentElement;
+const $ = (id) => document.getElementById(id);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const span = (p, a, b) => clamp((p - a) / (b - a));
+const ease = (t) => t * t * (3 - 2 * t);
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// ---------- light and dark ----------
+const modeBtn = $("mode");
+let col = {};
+function hex(c) { const m = c.trim().match(/^#([0-9a-f]{6})$/i); if (!m) return [245, 245, 242]; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+function readColors() { col.bg = hex(getComputedStyle(root).getPropertyValue("--bg")); }
+const rgb = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
+function setMode(m) {
+  if (m === "light") root.dataset.mode = "light"; else delete root.dataset.mode;
+  modeBtn.setAttribute("aria-label", m === "light" ? "Switch to dark mode" : "Switch to light mode");
+  document.querySelector('meta[name="theme-color"]').content = m === "light" ? "#D8D8D3" : "#1C1C1F";
+  try { localStorage.setItem("ep.site.mode", m); } catch {}
+  readColors(); frame();
+}
+modeBtn.addEventListener("click", () => setMode(root.dataset.mode === "light" ? "dark" : "light"));
+
+// ---------- hero ----------
+// Start: a big rising sun holds the chart line and the copy, on both sides of the line.
+// Scroll: the copy leaves, the line sinks to the horizon and becomes the gap, the sun settles to logo size,
+// and its reflection rises below. Geometry is the Daybreak display cut: horizon 0.56r below centre, gap 0.14r.
+const stage = $("stage"), hero = document.querySelector(".hero");
+const el = {};
+["flame", "refl", "lnHist", "lnDraw", "pen", "penRing", "hzL", "hzR", "nowtag", "glow", "grid", "gridIn", "sunClip", "belowRect", "copyA", "copyB", "copyCta", "copyC", "cue", "h1", "lede", "nav"].forEach((k) => (el[k] = $(k)));
+el.hist = el.lnHist; el.draw = el.lnDraw;
+const INK = [14, 14, 16];
+let V = {}, histU = [], drawU = [], drawIn = reduce ? 1 : 0;
+
+// A fixed pseudo-random sequence, so the line looks the same on every visit.
+function rnd(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
+
+// The hero line runs steeply from lower left to upper right, so the copy can sit on either side of it:
+// headline above and left, explanation below and right, buttons centred under both.
+// Anchors: S where the past comes up out of the horizon, N = Now, D = the dip you draw first, E = your target.
+let JH = [], JD = [];
+function buildLine() {
+  const r = rnd(7);
+  JH = Array.from({ length: 30 }, (_, i) => (r() - 0.5) * (i % 3 === 0 ? 1.6 : 1));
+  JD = [0.02, -0.05, 0.035, -0.04, 0.02];
+}
+function anchors(cx, cy, R, W, mobile) {
+  if (mobile) return { S: [-0.1 * W, cy + 0.62 * R], N: [0.35 * W, cy + 0.02 * R], D: [0.41 * W, cy + 0.09 * R], E: [0.9 * W, cy - 0.44 * R] };
+  return { S: [cx - 1.0 * R, cy + 0.75 * R], N: [cx - 0.1 * R, cy + 0.03 * R], D: [cx - 0.01 * R, cy + 0.11 * R], E: [cx + 0.62 * R, cy - 0.53 * R] };
+}
+function linePoints(A, R) {
+  const L = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  const hist = JH.map((j, i) => { const t = i / (JH.length - 1); const pt = L(A.S, A.N, t); return [pt[0], pt[1] + (i === JH.length - 1 ? 0 : j * 0.07 * R)]; });
+  const draw = [A.N, A.D];
+  JD.forEach((j, i) => { const pt = L(A.D, A.E, (i + 1) / (JD.length + 1)); draw.push([pt[0], pt[1] + j * R]); });
+  draw.push(A.E);
+  return { hist, draw };
+}
+const sharp = (pts) => pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join("");
+
+function measure() {
+  const W = stage.clientWidth, H = stage.clientHeight, mobile = W < 760;
+  const Rb = mobile ? Math.min(W * 0.98, (H - 110) / 1.56) : Math.min(W * 0.44, (H - 104) / 1.56);
+  const Rs = mobile ? Math.min(W * 0.3, H * 0.15) : Math.min(W * 0.17, H * 0.26);
+  V = { W, H, mobile, Rb, Rs, hyb: H - (mobile ? 40 : 26), hys: mobile ? H * 0.44 : H * 0.5 };
+
+  // Copy is laid out for the starting sun, on either side of the line.
+  const cx = W / 2, cy = V.hyb - 0.56 * Rb;
+  if (mobile) {
+    el.h1.style.fontSize = "30px";
+    Object.assign(el.copyA.style, { left: "20px", width: 0.7 * W - 20 + "px", bottom: H - (cy - 0.33 * Rb) + "px" });
+    Object.assign(el.copyB.style, { left: 0.32 * W + "px", width: 0.68 * W - 16 + "px", top: cy + 0.1 * Rb + "px" });
+    el.lede.style.fontSize = "14px";
+  } else {
+    el.h1.style.fontSize = Math.min(56, Rb * 0.092) + "px";
+    Object.assign(el.copyA.style, { left: cx - 0.76 * Rb + "px", width: 0.84 * Rb + "px", bottom: H - (cy - 0.18 * Rb) + "px" });
+    Object.assign(el.copyB.style, { left: cx + 0.14 * Rb + "px", width: 0.7 * Rb + "px", top: cy + 0.06 * Rb + "px" });
+    el.lede.style.fontSize = Math.min(17, Math.max(15, Rb * 0.036)) + "px";
+  }
+  // Buttons centred, sitting just above the horizon.
+  const ctaH = mobile ? 44 : 48;
+  Object.assign(el.copyCta.style, { left: "50%", width: Math.min(W - 24, 420) + "px", top: cy + 0.49 * Rb - ctaH - 0.035 * Rb + "px" });
+
+  let gl = "";
+  const step = mobile ? 56 : 84;
+  for (let y = 0; y < H; y += step) gl += `<line x1="0" x2="${W}" y1="${y}" y2="${y}"/>`;
+  el.grid.innerHTML = gl;
+  el.gridIn.innerHTML = gl + Array.from({ length: Math.ceil(W / step) }, (_, i) => `<line y1="0" y2="${H}" x1="${i * step}" x2="${i * step}"/>`).join("");
+  frame();
+}
+
+function smooth(pts) {
+  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    d += `C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+
+let target = 0, shown = 0;
+function frame() {
+  if (!V.W) return;
+  const { W, H, mobile } = V;
+  const p = shown;
+  const out = ease(span(p, 0.02, 0.16));      // copy leaves
+  const sink = ease(span(p, 0.06, 0.26));     // line sinks to the horizon and flattens
+  const cut = ease(span(p, 0.2, 0.3));        // line becomes the gap
+  const settle = ease(span(p, 0.26, 0.58));   // sun settles to logo size
+  const rise = easeOut(span(p, 0.52, 0.78));  // reflection rises
+  const copyIn = ease(span(p, 0.76, 0.92));
+
+  const R = lerp(V.Rb, V.Rs, settle), hy = lerp(V.hyb, V.hys, settle);
+  const cx = W / 2, cy = hy - 0.56 * R, g = 0.14 * R;
+  const y1 = hy - g / 2, dx1 = Math.sqrt(R * R - (y1 - cy) ** 2);
+  const y2 = hy + g / 2, dx2 = Math.sqrt(R * R - (y2 - cy) ** 2);
+  el.flame.setAttribute("d", `M${cx - dx1} ${y1}A${R} ${R} 0 1 1 ${cx + dx1} ${y1}Z`);
+  el.refl.setAttribute("d", `M${cx - dx2} ${y2}A${R} ${R} 0 0 0 ${cx + dx2} ${y2}Z`);
+  // The line shows only on the sun: above the horizon at first, down to the bottom of the gap once it sinks into it.
+  const yc = lerp(y1, y2 + 1, span(p, 0.12, 0.2)), dxc = Math.sqrt(Math.max(0, R * R - (yc - cy) ** 2));
+  el.sunClip.setAttribute("d", `M${cx - dxc} ${yc}A${R} ${R} 0 1 1 ${cx + dxc} ${yc}Z`);
+  el.belowRect.setAttribute("x", 0); el.belowRect.setAttribute("y", y2 - 0.5); el.belowRect.setAttribute("width", W); el.belowRect.setAttribute("height", H);
+  el.glow.setAttribute("cx", cx); el.glow.setAttribute("cy", cy); el.glow.setAttribute("rx", R * 2.3); el.glow.setAttribute("ry", R * 1.7);
+  el.gridIn.style.opacity = 1 - sink;
+
+  // The line: base sits just above the sun's centre, then sinks to the horizon and flattens.
+  const A = anchors(cx, cy, R, W, mobile), LP = linePoints(A, R);
+  const flatten = ([x, y]) => [x, lerp(y, hy, sink)];
+  if (userLine) LP.draw = userLine.map(([a, b]) => [A.N[0] + a * R, A.N[1] + b * R]);
+  HG = { A, R, cx, cy, hy, g, W, H };
+  const H2 = LP.hist.map(flatten), D2 = LP.draw.map(flatten);
+  el.hist.setAttribute("d", sharp(H2));
+  el.draw.setAttribute("d", sharp(D2));
+  const hIn = clamp(drawIn / 0.45), dIn = clamp((drawIn - 0.45) / 0.55);
+  el.hist.style.strokeDasharray = el.draw.style.strokeDasharray = "1 1";
+  el.hist.style.strokeDashoffset = 1 - hIn; el.draw.style.strokeDashoffset = 1 - dIn;
+  // Near-black on the flame, then the page colour at the gap's width.
+  el.draw.style.stroke = rgb(INK, col.bg, cut);
+  el.draw.style.strokeWidth = lerp(3.2, g, cut).toFixed(2);
+  el.hist.style.stroke = cut ? rgb(INK, col.bg, cut) : "rgba(14,14,16,.55)";
+  el.hist.style.strokeWidth = lerp(1.8, g, cut).toFixed(2);
+  const gone = span(p, 0.3, 0.36); // the sun is already cut at the horizon, so the line can go
+  el.hist.style.opacity = el.draw.style.opacity = 1 - gone;
+
+  const last = D2[D2.length - 1];
+  let px = last[0], py = last[1];
+  if (dIn < 1) { const L = el.draw.getTotalLength(); const pt = el.draw.getPointAtLength(L * dIn); px = pt.x; py = pt.y; }
+  const penVis = (dIn > 0 ? 1 : 0) * (1 - sink);
+  el.pen.setAttribute("cx", px); el.pen.setAttribute("cy", py); el.pen.style.opacity = penVis;
+  el.penRing.setAttribute("cx", px); el.penRing.setAttribute("cy", py); el.penRing.style.opacity = penVis * 0.8;
+  // Readout next to the end of your line.
+  const ro = $("readout"), rt = $("readoutText");
+  if (userLine && dIn >= 1) {
+    rt.textContent = trade.label;
+    const tw = rt.getComputedTextLength() + 20, below = py < cy - 0.6 * R;
+    const rx = clamp(px - tw - 14, cx - R * 0.9, W - tw - 8), ry = below ? py + 16 : py - 38;
+    ro.setAttribute("transform", `translate(${rx} ${ry})`); ro.querySelector("rect").setAttribute("width", tw); rt.setAttribute("x", 10);
+    ro.style.opacity = 1 - out;
+  } else ro.style.opacity = 0;
+  const NN = flatten(A.N);
+  // NOW handle and hint, only while you can still draw.
+  const canDraw = dIn >= 1 && p < 0.02;
+  handle.style.left = NN[0] + "px"; handle.style.top = NN[1] + "px";
+  handle.style.visibility = canDraw ? "" : "hidden";
+  hint.style.left = NN[0] - 228 + "px"; hint.style.top = NN[1] - (mobile ? 44 : 46) + "px";
+  if (mobile) { hint.style.left = "20px"; hint.style.top = NN[1] - 46 + "px"; }
+  hint.style.opacity = canDraw && !userLine ? 1 : 0;
+  el.nowtag.setAttribute("transform", `translate(${NN[0] - 58} ${NN[1] - 11})`);
+  el.nowtag.style.opacity = clamp(hIn * 2 - 1) * (1 - out);
+
+  // Horizon outside the sun, a gap away from it.
+  const edge = Math.sqrt(R * R - (0.56 * R) ** 2) + g;
+  el.hzL.setAttribute("x1", 0); el.hzL.setAttribute("x2", Math.max(0, cx - edge)); el.hzR.setAttribute("x1", Math.min(W, cx + edge)); el.hzR.setAttribute("x2", W);
+  for (const l of [el.hzL, el.hzR]) { l.setAttribute("y1", hy); l.setAttribute("y2", hy); l.style.opacity = cut; }
+
+  el.refl.setAttribute("transform", `translate(0 ${((1 - rise) * R * 0.5).toFixed(1)})`);
+  el.refl.style.opacity = rise;
+
+  // Copy on either side of the line; it leaves before the sun moves.
+  el.copyA.style.opacity = el.copyB.style.opacity = el.copyCta.style.opacity = 1 - out;
+  // If your line ends on top of the copy, the copy steps back so your readout reads.
+  const roR = $("readout").getBoundingClientRect(), stR = stage.getBoundingClientRect();
+  for (const c of [el.copyA, el.copyB]) {
+    const cr = c.getBoundingClientRect();
+    const hit = userLine && roR.width && roR.right > cr.left && roR.left < cr.right && roR.bottom > cr.top && roR.top < cr.bottom;
+    c.style.opacity = (1 - out) * (hit || drawing ? 0.28 : 1);
+  }
+  el.copyA.style.transform = `translate(${-out * 24}px, ${-out * 24}px)`;
+  el.copyB.style.transform = `translate(${out * 24}px, ${out * 24}px)`;
+  el.copyCta.style.transform = `translate(-50%, ${out * 24}px)`;
+  el.copyA.style.visibility = el.copyB.style.visibility = el.copyCta.style.visibility = out > 0.98 ? "hidden" : "";
+  el.copyC.style.top = (hy + 0.44 * R + (mobile ? 26 : 36)) + "px";
+  el.copyC.style.opacity = copyIn;
+  el.copyC.style.transform = `translate(-50%, ${(1 - copyIn) * 24}px)`;
+  el.cue.style.opacity = 1 - ease(span(p, 0, 0.05));
+  el.nav.classList.toggle("solid", p > 0.3);
+}
+
+// Smooth scroll-linked motion: the scene eases toward where the page is, instead of jumping with each wheel step.
+let ticking = false;
+function readScroll() {
+  const total = hero.offsetHeight - stage.offsetHeight;
+  target = clamp(-hero.getBoundingClientRect().top / total);
+  if (!ticking) { ticking = true; requestAnimationFrame(loop); }
+}
+// Time-based easing (about 0.22s to settle most of the way), so it glides the same on 60 Hz and 120 Hz screens.
+let lastT = 0;
+function loop(t) {
+  const dt = lastT ? Math.min(64, t - lastT) : 16; lastT = t;
+  const d = target - shown;
+  const k = 1 - Math.exp(-dt / 220);
+  shown = reduce || Math.abs(d) < 0.0003 ? target : shown + d * k;
+  frame(); drawSection();
+  if (shown !== target) requestAnimationFrame(loop); else { ticking = false; lastT = 0; }
+}
+
+// ---------- your line ----------
+// Drag from the NOW handle (or, with a mouse, anywhere right of Now on the sun). The line only moves forward in time.
+// The finished line sets the example trade below: direction, target and time. Prices are illustrative.
+const handle = $("handle"), hint = $("hint");
+let HG = null, userLine = null, drawing = false, trade = null;
+const ENTRY = 98.4, EXIT_PCT = 0.0248, LEV = 5, PUT = 100, COSTS = 0.38;
+const fmt = (n) => "$" + n.toFixed(2);
+function local(e) { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function startDraw(e) {
+  if (!HG || shown > 0.02 || drawIn < 1) return;
+  drawing = true; stage.classList.add("drawing");
+  userLine = [[0, 0]];
+  e.preventDefault();
+  addEventListener("pointermove", moveDraw);
+  addEventListener("pointerup", endDraw, { once: true });
+  addEventListener("pointercancel", endDraw, { once: true });
+}
+function moveDraw(e) {
+  if (!drawing) return;
+  const { A, R, cx, cy, hy, g } = HG;
+  let [x, y] = local(e);
+  const last = userLine[userLine.length - 1];
+  const lx = A.N[0] + last[0] * R, ly = A.N[1] + last[1] * R;
+  if (x < lx + 6 && Math.hypot(x - lx, y - ly) < 10) return;
+  x = Math.max(x, lx + 2);
+  x = Math.min(x, cx + 0.95 * R);
+  y = clamp(y, cy - 0.97 * R, hy - g);
+  userLine.push([(x - A.N[0]) / R, (y - A.N[1]) / R]);
+  frame();
+}
+function endDraw() {
+  drawing = false; stage.classList.remove("drawing");
+  removeEventListener("pointermove", moveDraw);
+  if (!userLine || userLine.length < 3) userLine = null;
+  setTrade(); frame(); drawSection(true);
+}
+handle.addEventListener("pointerdown", startDraw);
+stage.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "mouse" || e.target.closest("a,button") || !HG) return;
+  const [x, y] = local(e), { A, R, cx, cy } = HG;
+  if (x > A.N[0] - 10 && Math.hypot(x - cx, y - cy) < R) startDraw(e);
+});
+// Keyboard: up and down move your target.
+handle.addEventListener("keydown", (e) => {
+  if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+  e.preventDefault();
+  const end = userLine ? userLine[userLine.length - 1][1] : -0.56;
+  const v = clamp(end + (e.key === "ArrowUp" ? -0.05 : 0.05), -0.9, 0.42);
+  userLine = [[0, 0], [0.09, 0.08 * Math.sign(-v || 1)], [0.3, v * 0.45 + 0.03], [0.46, v * 0.7 - 0.02], [0.72, v]];
+  setTrade(); frame(); drawSection(true);
+});
+
+// From your line to an example trade: rise or fall of the line sets the target, its length sets the time.
+function setTrade() {
+  const line = userLine || [[0, 0], [0.72, -0.56]];
+  const [du, dv] = line[line.length - 1];
+  const move = clamp((-dv / 0.56) * 0.077, -0.2, 0.2);
+  const long = move >= 0, m = Math.max(Math.abs(move), 0.005);
+  const hours = clamp(Math.round(((du / 0.72) * 4) * 4) / 4, 0.25, 24);
+  const target = ENTRY * (1 + (long ? m : -m)), exit = ENTRY * (1 + (long ? -EXIT_PCT : EXIT_PCT));
+  const liq = ENTRY * (long ? 0.82 : 1.18);
+  const win = PUT * LEV * m - COSTS, lose = PUT * LEV * EXIT_PCT + COSTS;
+  const end = new Date(2026, 0, 1, 14, 30 + Math.round(hours * 60));
+  const by = String(end.getHours()).padStart(2, "0") + ":" + String(end.getMinutes()).padStart(2, "0");
+  const hrs = hours < 1 ? Math.round(hours * 60) + "m" : (hours % 1 ? hours.toFixed(2).replace(/0$/, "") : hours) + "h";
+  trade = { long, target, exit, liq, win, lose, by, hrs, label: `${long ? "Long" : "Short"} · target ${fmt(target)} · ${hrs}` };
+  const t = (id, v) => { const n = $(id); if (n) n.textContent = v; };
+  t("tSide", `${long ? "Long" : "Short"} SOL · 5×`); t("tBy", "by " + by);
+  t("tWin", "+$" + Math.max(0, Math.round(win))); t("tLose", "−$" + Math.round(lose)); t("tLiq", fmt(liq));
+  t("rSide", `${long ? "Long" : "Short"} SOL · open`); t("rEx", "exit " + fmt(exit)); t("rTgt", "target " + fmt(target)); t("rLiq", fmt(liq));
+  t("tNote", userLine ? "From the line you drew. Example prices, not a quote." : "Example numbers from a $100 trade drawn in the app");
+  t("dTgtT", "target " + fmt(target)); t("dExT", "exit " + fmt(exit));
+}
+
+// ---------- Draw step: the line draws as you scroll past it ----------
+const dl = $("drawLine"), dpen = $("drawPen"), dtags = $("drawTags"), dstate = $("drawState"), dsec = $("draw");
+let dShown = 0;
+function drawSection(rebuild) {
+  if (!dl) return;
+  if (rebuild === true) {
+    // Your line, scaled into the mini chart: Now at (214,122); the example line's end lands at (368,42).
+    const line = userLine || null;
+    if (line) {
+      const pts = line.map(([a, b]) => [214 + (a / 0.72) * 154, clamp(122 + (b / 0.56) * 80, 8, 222)]);
+      dl.setAttribute("d", pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(""));
+      dl.setAttribute("stroke-linejoin", "miter");
+      const ty = pts[pts.length - 1][1], ey = trade.long ? 176 : 68;
+      for (const [id, y] of [["dTgtL", ty], ["dExL", ey]]) { $(id).setAttribute("y1", y); $(id).setAttribute("y2", y); }
+      $("dTgtT").setAttribute("y", ty < 60 ? ty + 16 : ty - 8); $("dExT").setAttribute("y", ey + (trade.long ? 16 : -8));
+      dShown = 0;
+    }
+    $("drawState").dataset.yours = line ? "1" : "";
+  }
+  const r = dsec.getBoundingClientRect(), vh = innerHeight;
+  const t = reduce ? 1 : clamp((vh * 0.85 - r.top) / (vh * 0.7));
+  dShown = reduce ? t : dShown + (t - dShown) * 0.14;
+  dl.style.strokeDashoffset = 1 - dShown;
+  const L = dl.getTotalLength(), pt = dl.getPointAtLength(L * dShown);
+  dpen.setAttribute("cx", pt.x); dpen.setAttribute("cy", pt.y);
+  dtags.style.opacity = clamp((dShown - 0.85) / 0.15);
+  dstate.textContent = dShown > 0.98 ? (dstate.dataset.yours ? "your line · target and exit set" : "target and exit set") : dShown > 0.02 ? "drawing…" : "draw from Now";
+  if (Math.abs(t - dShown) > 0.001 && !reduce) requestAnimationFrame(drawSection);
+}
+
+// ---------- journey menu follows the page ----------
+const links = [...document.querySelectorAll(".dock a")];
+const dock = $("dock"), dkSun = $("dkSun"), sky = { dawn: $("skyDawn"), noon: $("skyNoon"), dusk: $("skyDusk") };
+function day() {
+  const d = $("draw").getBoundingClientRect(), r = $("trade").getBoundingClientRect(), vh = innerHeight;
+  const start = d.top - vh * 0.6, end = r.bottom - vh * 0.6;
+  const jp = clamp(-start / (end - start));
+  dock.classList.toggle("show", start < vh * 0.2 && end > -vh * 0.5);
+  // Sun along the arc: rises from below the horizon, sets into its reflection as Trade ends.
+  const t = lerp(-0.06, 1.06, jp), x = 18 + 236 * t;
+  const y = 30 - 56 * t * (1 - t) * 2 + (t < 0 || t > 1 ? 6 : 0);
+  dkSun.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+  const intro = clamp(start / vh + 1);
+  sky.dawn.style.opacity = Math.min(intro, 1 - span(jp, 0.25, 0.45));
+  sky.noon.style.opacity = span(jp, 0.25, 0.42) * (1 - span(jp, 0.6, 0.75));
+  sky.dusk.style.opacity = span(jp, 0.6, 0.8);
+}
+const steps = [...document.querySelectorAll("section[data-step]")];
+const navLinks = [...document.querySelectorAll(".journey a[data-sec]")];
+const navSecs = ["draw", "try", "analyse", "trade", "features", "soon", "fees"].map((id) => document.getElementById(id)).filter(Boolean);
+const navOf = { try: "draw", soon: "features" };
+function journey() {
+  const midN = innerHeight * 0.4; let cur = null;
+  for (const s of navSecs) { const r = s.getBoundingClientRect(); if (r.top < midN) cur = navOf[s.id] || s.id; }
+  if ($("start") && $("start").getBoundingClientRect().top < midN) cur = null;
+  navLinks.forEach((a) => { const is = a.dataset.sec === cur; a.classList.toggle("on", is); if (is) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
+  const mid = innerHeight * 0.45;
+  let on = null;
+  for (const s of steps) { const r = s.getBoundingClientRect(); if (r.top < mid && r.bottom > mid) on = s.dataset.step; }
+  links.forEach((a) => { const is = a.dataset.step === on; a.classList.toggle("on", is); if (is) a.setAttribute("aria-current", "step"); else a.removeAttribute("aria-current"); });
+}
+
+// ---------- start ----------
+try { if (localStorage.getItem("ep.site.mode") === "light") root.dataset.mode = "light"; } catch {}
+modeBtn.setAttribute("aria-label", root.dataset.mode === "light" ? "Switch to dark mode" : "Switch to light mode");
+readColors(); buildLine(); setTrade(); measure(); readScroll(); shown = target; frame(); drawSection(); journey(); day();
+addEventListener("scroll", () => { readScroll(); journey(); day(); requestAnimationFrame(drawSection); }, { passive: true });
+addEventListener("resize", () => { measure(); readScroll(); });
+if (!reduce) {
+  const t0 = performance.now(), dur = 2400;
+  (function tick(now) { drawIn = clamp((now - t0 - 300) / dur); frame(); if (drawIn < 1) requestAnimationFrame(tick); })(t0);
+}
+
+const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
+document.querySelectorAll(".reveal").forEach((n) => io.observe(n));
+</script>
+<script>
+/* Launch kit. Drawable trade preview on a canvas, fee breakdown, sticky launch bar. */
+(() => {
+  const NOW = 184.2, LEV = 5, FEE_OURS = 0.0005, FEE_OPEN = 0.0006, FEE_CLOSE = 0.0006;
+  const money = (v) => "$" + v.toFixed(2);
+  const css = (el, n) => getComputedStyle(el).getPropertyValue(n).trim();
+
+  function tryCard(card) {
+    const box = card.querySelector(".lk-canvas"), cv = box.querySelector("canvas"), ctx = cv.getContext("2d");
+    const W = 520, H = 250, NX = 300, lo = NOW * 0.9, hi = NOW * 1.1;
+    const y = (p) => H - 12 - ((p - lo) / (hi - lo)) * (H - 24);
+    const p = (yy) => lo + ((H - 12 - yy) / (H - 24)) * (hi - lo);
+    // history candles, deterministic, ending at Now
+    let s = 11; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
+    const N = 22, cl = [];
+    for (let i = 0; i <= N; i++) cl.push(NOW * (1 + 0.03 * Math.sin(i * 0.42 + 1.2) + 0.012 * Math.sin(i * 1.3) + (r() - 0.5) * 0.01));
+    const off = NOW - cl[N]; for (let i = 0; i <= N; i++) cl[i] += off;
+    const wick = cl.slice(0, N).map(() => [r(), r()]);
+    let amt = +(card.querySelector(".lk-seg [aria-pressed=true]")?.dataset.lkAmt || 50);
+    // default line: a small dip, then up
+    let pts = [];
+    for (let x = NX; x <= W - 18; x += 6) { const t = (x - NX) / (W - 18 - NX); pts.push([x, NOW * (1 - 0.018 * Math.sin(Math.min(1, t * 2.2) * Math.PI) + 0.062 * Math.pow(t, 1.6))]); }
+    let drawing = false;
+
+    function calc() {
+      const end = pts[pts.length - 1][1], long = end >= NOW;
+      const move = Math.abs(end - NOW) / NOW;
+      const against = long ? Math.min(...pts.map((q) => q[1])) : Math.max(...pts.map((q) => q[1]));
+      let exitMove = Math.max(0.02, (long ? NOW - against : against - NOW) / NOW + 0.005);
+      exitMove = Math.min(exitMove, 0.15);
+      const size = amt * LEV, fees = size * (FEE_OURS + FEE_OPEN + FEE_CLOSE);
+      return { long, end, exit: long ? NOW * (1 - exitMove) : NOW * (1 + exitMove), size, fees,
+        win: Math.max(0, size * move - fees), lose: Math.min(amt, size * exitMove + fees) };
+    }
+
+    function draw() {
+      const dpr = Math.max(1, window.devicePixelRatio || 1), cw = cv.clientWidth;
+      cv.width = Math.round(cw * dpr); cv.height = Math.round(cw * (H / W) * dpr);
+      const k = cv.width / W; ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, W, H);
+      const ink = css(card, "--ink"), tx3 = css(card, "--tx3"), line = css(card, "--line"), gain = css(card, "--gain"), loss = css(card, "--loss"), flame = css(card, "--flame") || "#e8452c";
+      ctx.strokeStyle = line; ctx.lineWidth = 1;
+      [0.25, 0.5, 0.75].forEach((f) => { ctx.beginPath(); ctx.moveTo(0, H * f); ctx.lineTo(W, H * f); ctx.stroke(); });
+      ctx.fillStyle = line; ctx.globalAlpha = 0.5; ctx.fillRect(NX, 0, W - NX, H); ctx.globalAlpha = 1;
+      for (let i = 0; i < N; i++) {
+        const o = cl[i], c = cl[i + 1], x = 8 + i * 13, col = c >= o ? gain : loss;
+        ctx.strokeStyle = col; ctx.fillStyle = col;
+        ctx.beginPath(); ctx.moveTo(x + 3.5, y(Math.max(o, c)) - 3 - wick[i][0] * 7); ctx.lineTo(x + 3.5, y(Math.min(o, c)) + 3 + wick[i][1] * 7); ctx.stroke();
+        ctx.fillRect(x, y(Math.max(o, c)), 7, Math.max(2, Math.abs(y(o) - y(c))));
+      }
+      ctx.strokeStyle = ink; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(NX, 0); ctx.lineTo(NX, H); ctx.stroke(); ctx.globalAlpha = 1;
+      const R = calc();
+      // exit and target guides
+      ctx.setLineDash([4, 5]);
+      ctx.strokeStyle = loss; ctx.beginPath(); ctx.moveTo(NX, y(R.exit)); ctx.lineTo(W, y(R.exit)); ctx.stroke();
+      ctx.strokeStyle = gain; ctx.globalAlpha = 0.7; ctx.beginPath(); ctx.moveTo(NX, y(R.end)); ctx.lineTo(W, y(R.end)); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.setLineDash([]);
+      // the line
+      ctx.strokeStyle = ink; ctx.lineWidth = 2.6; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.beginPath(); ctx.moveTo(NX, y(NOW)); pts.forEach((q) => ctx.lineTo(q[0], y(q[1]))); ctx.stroke();
+      const e = pts[pts.length - 1];
+      ctx.fillStyle = flame; ctx.globalAlpha = 0.2; ctx.beginPath(); ctx.arc(e[0], y(e[1]), 13, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(e[0], y(e[1]), 6.5, 0, 7); ctx.fill();
+      ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(NX, y(NOW), 5, 0, 7); ctx.fill();
+      // labels
+      ctx.font = "600 11px 'IBM Plex Mono', monospace"; ctx.textAlign = "center";
+      pill(NX, 16, "Now", ink, css(card, "--page") || "#000", true);
+      pill(W - 40, y(R.exit) + (R.long ? 14 : -14), "Exit " + R.exit.toFixed(2), loss, loss);
+      pill(W - 92, y(R.end) + (R.long ? -14 : 14), "Target " + R.end.toFixed(2), gain, gain);
+      function pill(cx, cy, t, bg, fg, solid) {
+        const w = ctx.measureText(t).width + 18;
+        ctx.fillStyle = bg; ctx.globalAlpha = solid ? 1 : 0.16;
+        ctx.beginPath(); ctx.roundRect(cx - w / 2, cy - 10, w, 20, 10); ctx.fill(); ctx.globalAlpha = 1;
+        ctx.fillStyle = fg; ctx.fillText(t, cx, cy + 4);
+      }
+      tx3; // reserved
+      card.querySelector(".lk-dir").textContent = (R.long ? "Long" : "Short") + " SOL · " + LEV + "×";
+      card.querySelector(".lk-win").textContent = "+" + money(R.win);
+      card.querySelector(".lk-lose").textContent = "−" + money(R.lose);
+      card.querySelector(".lk-fee").textContent = money(R.fees);
+    }
+
+    const at = (ev) => { const b = cv.getBoundingClientRect(); return [((ev.clientX - b.left) / b.width) * W, ((ev.clientY - b.top) / b.height) * H]; };
+    cv.addEventListener("pointerdown", (ev) => {
+      const [x, yy] = at(ev); if (x < NX - 20) return;
+      drawing = true; cv.setPointerCapture(ev.pointerId); box.classList.add("drawn");
+      pts = [[Math.max(NX + 4, x), clampP(p(yy))]]; draw();
+    });
+    cv.addEventListener("pointermove", (ev) => {
+      if (!drawing) return; const [x, yy] = at(ev); const last = pts[pts.length - 1];
+      if (x > last[0] + 2 && x <= W - 6) { pts.push([x, clampP(p(yy))]); draw(); }
+    });
+    const end = () => { if (!drawing) return; drawing = false; if (pts.length < 3) pts.push([Math.min(W - 18, pts[0][0] + 60), pts[0][1]]); draw(); };
+    cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+    const clampP = (v) => Math.min(hi * 0.995, Math.max(lo * 1.005, v));
+    // keyboard: arrows nudge the target
+    box.tabIndex = 0;
+    box.addEventListener("keydown", (ev) => {
+      if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return; ev.preventDefault();
+      const d = (ev.key === "ArrowUp" ? 1 : -1) * NOW * 0.005;
+      pts = pts.map((q, i) => [q[0], clampP(q[1] + d * (i / (pts.length - 1)))]); box.classList.add("drawn"); draw();
+    });
+    card.querySelectorAll(".lk-seg button").forEach((b) => b.addEventListener("click", () => {
+      card.querySelectorAll(".lk-seg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+      amt = +b.dataset.lkAmt; draw();
+    }));
+    new ResizeObserver(draw).observe(cv);
+    new MutationObserver(draw).observe(document.documentElement, { attributes: true });
+    draw();
+  }
+  document.querySelectorAll("[data-lk-try]").forEach(tryCard);
+
+  // Fee breakdown for a chosen trade size.
+  document.querySelectorAll("[data-lk-fees]").forEach((box) => {
+    const set = (size) => {
+      const rows = { ours: size * FEE_OURS, open: size * FEE_OPEN, close: size * FEE_CLOSE };
+      Object.entries(rows).forEach(([k, v]) => {
+        box.querySelector(`[data-f=${k}] .d`).textContent = money(v);
+        box.querySelector(`.lk-stack [data-f=${k}]`).style.flexGrow = v;
+      });
+      box.querySelector("[data-f=tot] .d").textContent = money(rows.ours + rows.open + rows.close);
+    };
+    box.querySelectorAll(".lk-seg button").forEach((b) => b.addEventListener("click", () => {
+      box.querySelectorAll(".lk-seg button").forEach((x) => x.setAttribute("aria-pressed", x === b)); set(+b.dataset.size);
+    }));
+    set(+box.querySelector(".lk-seg [aria-pressed=true]").dataset.size);
+  });
+
+  // Sticky launch bar: shows once the hero is gone, hides at the closing call to action.
+  const bar = document.querySelector(".lk-bar"), hero = document.querySelector("[data-lk-hero]"), endEl = document.querySelector("[data-lk-end]");
+  if (bar && hero) {
+    const seen = new Map();
+    const io = new IntersectionObserver((es) => {
+      es.forEach((e) => seen.set(e.target, e.isIntersecting));
+      bar.classList.toggle("on", !seen.get(hero) && !(endEl && seen.get(endEl)));
+    }, { threshold: 0.05 });
+    io.observe(hero); if (endEl) io.observe(endEl);
+  }
+})();
+</script>
+<script>
+// 02 Analyse: three short demos of the app. Click a tab to pick one, hover or focus to hold the timer.
+(() => {
+  const an = document.querySelector("[data-an]"); if (!an) return;
+  const tabs = [...an.querySelectorAll('[role="tab"]')], figs = [...an.querySelectorAll("figure")];
+  const stage = an.querySelector(".an-stage");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) an.classList.add("still");
+  let run = 0;
+  const live = (id) => id === run;
+  const wait = (ms) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
+  const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+  const cap = (txt) => `<p class="cap" aria-hidden="true">${txt.split(" ").map((w, k) => `<span style="--i:${k}">${w}</span>`).join(" ")}</p>`;
+  // Type text in; segments are [text] or [text, "g" | "r" | "k"] for a highlighted keyword.
+  async function type(el, segs, id, cps = 42) {
+    el.innerHTML = ""; const car = h('<span class="car"></span>');
+    for (const [txt, kw] of segs) {
+      const node = kw ? h(`<mark class="${kw}"></mark>`) : document.createElement("span");
+      el.append(node, car);
+      if (reduce) { node.textContent = txt; continue; }
+      for (let k = 0; k < txt.length; k++) { if (!live(id)) return; node.textContent += txt[k]; await wait(1000 / cps); }
+    }
+    await wait(600); car.remove();
+  }
+  async function fill(meter, n, id, gap = 230) {
+    const dots = [...meter.children];
+    for (let k = 0; k < n; k++) { if (!live(id)) return; dots[k].classList.add("f"); await wait(gap); dots[k].classList.add("s"); }
+  }
+  function pointAt(cur, el) {
+    const a = stage.getBoundingClientRect(), b = el.getBoundingClientRect();
+    cur.style.transform = `translate(${b.left - a.left + b.width * 0.55}px, ${b.top - a.top + b.height * 0.55}px)`;
+  }
+  async function tapOn(cur, el, id) { cur.classList.add("on"); pointAt(cur, el); await wait(700); if (!live(id)) return; cur.classList.remove("tap"); void cur.offsetWidth; cur.classList.add("tap"); }
+  const CURSOR = '<span class="cursor" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 3l14 7.5-6.2 1.6L9.6 18z" fill="#f5f5f2" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg></span>';
+
+  const IND = [
+    { cap: "Your line, read by RSI.", name: "RSI 14", w: 2, wt: "Medium weight", head: "Uptrend, room left", st: "dis", word: "disagrees", n: 3,
+      say: [["RSI is at "], ["58", "k"], [", inside its normal 40 to 80 range, so the uptrend has "], ["room to run", "g"], [". But your line pushes it to "], ["99", "r"], [", past the "], ["80 edge", "r"], [", where moves often "], ["pause", "r"], [" before your target. Better: "], ["buy dips toward 40 to 50", "g"], ["."]] },
+    { cap: "Then EMA, the same way.", name: "EMA 9 · 21", w: 3, wt: "High weight", head: "Trend up and steady", st: "agr", word: "agrees", n: 4,
+      say: [["Price is "], ["above both EMAs", "g"], [" and the fast one is "], ["above the slow one", "g"], [": a clean uptrend. Your line "], ["follows the trend", "g"], [", so EMA "], ["agrees with your long", "g"], ["."]] },
+  ];
+  const SIGS = [
+    { t: "g", h: "Support held earlier", say: "SOL bounced near this level earlier today, close to the dip you drew.", l: 4 },
+    { t: "g", h: "Gain beats the planned loss", say: "The target would gain $11 while the planned exit would lose $7, a reward to risk of 1.7.", l: 4 },
+    { t: "r", h: "Stop sits close to entry", say: "Your exit is 2.5% below entry, inside SOL's usual 4-hour move of 3.1%, so ordinary noise could close it.", l: 3 },
+    { t: "r", h: "Momentum is fading", say: "Each of the last few candles moved less than the one before, so the push up is slowing.", l: 3 },
+    { t: "r", h: "RSI disagrees", say: "Your line takes RSI to 99, past the 80 edge, where moves often pause.", l: 3 },
+  ];
+  const SETUPS = [
+    { t: "Your setup", d: "Enter now · exit $95.96", w: "+$12", l: "−$13", rr: "0.9×" },
+    { t: "Wait for the dip", d: "Enter at $97.81 · tighter exit", w: "+$12", l: "−$10", rr: "1.2×", best: 1 },
+    { t: "Exit below the dip", d: "Exit under $97.81", w: "+$12", l: "−$15", rr: "0.8×" },
+    { t: "Lower leverage", d: "3× · forced close further away", w: "+$12", l: "−$13", rr: "0.9×" },
+    { t: "Take half early", d: "Half off at $99.58", w: "+$9", l: "−$13", rr: "0.7×" },
+  ];
+
+  const SCENES = {
+    async ind(f, id) {
+      for (let k = 0; k < IND.length; k++) {
+        const d = IND[k];
+        const old = [...f.querySelectorAll(".cap, .sx")];
+        if (old.length) { old.forEach((e) => e.classList.add("sx-out")); await wait(380); old.forEach((e) => e.remove()); if (!live(id)) return; }
+        f.append(h(cap(d.cap)));
+        const card = h(`<div class="sx sx-in"><div class="ic-h"><b>${d.name}</b><span class="ic-reg up">↗ UPTREND</span><span class="ic-w"><span class="mt">${"<i></i>".repeat(3)}</span>${d.wt}</span><span class="ai">AI</span></div>
+          <div class="ic-main"><p class="ic-head">${d.head}</p><span class="vchip ${d.st}"><span>Your long: <b>${d.word}</b></span><span class="mt">${"<i></i>".repeat(5)}</span></span></div></div>`);
+        f.append(card);
+        [...card.querySelectorAll(".ic-w i")].slice(0, d.w).forEach((i) => i.classList.add("f", "s"));
+        await wait(650); if (!live(id)) return;
+        card.querySelector(".vchip").classList.add("on"); await wait(300);
+        await fill(card.querySelector(".vchip .mt"), d.n, id); if (!live(id)) return;
+        const box = h(`<div class="sx sx-in aibox"><div class="ai-l"><span class="ai">AI</span>In plain words</div><p class="ty"></p></div>`);
+        f.append(box); await wait(350);
+        await type(box.querySelector(".ty"), d.say, id); if (!live(id)) return;
+        await wait(2600); if (!live(id)) return;
+      }
+    },
+    async ana(f, id) {
+      f.append(h(cap("Five signals. One plain read.")));
+      const p = h(`<div class="sx sx-in"><div class="anp-h"><span class="ico">~</span><div><b>Analysis</b><small class="cnt">Reading 5 signals…</small></div></div>
+        <div class="sd-row"><div class="sdx">${SIGS.map((g) => `<b class="${g.t}">${g.t === "g" ? "✓" : "✕"}</b>`).join("")}</div><span class="sd-sum2"><b>2 of 5</b>Mixed signals</span><span class="ai">AI</span></div>
+        <p class="say"><span class="st">Tap a signal to read it.</span></p></div>`);
+      f.append(p); f.append(h(CURSOR));
+      const dots = [...p.querySelectorAll(".sdx b")], say = p.querySelector(".say"), cur = f.querySelector(".cursor");
+      await wait(500);
+      let ag = 0;
+      for (let k = 0; k < dots.length; k++) { if (!live(id)) return; dots[k].classList.add("in"); if (SIGS[k].t === "g") ag++; p.querySelector(".cnt").textContent = `${ag} of ${k + 1} signals agree`; await wait(300); }
+      p.querySelector(".sd-sum2").classList.add("on"); await wait(700);
+      for (const k of [0, 2]) {
+        if (!live(id)) return;
+        await tapOn(cur, dots[k], id); if (!live(id)) return;
+        dots.forEach((d, j) => d.classList.toggle("sel", j === k));
+        const g = SIGS[k];
+        say.className = "say " + g.t;
+        say.innerHTML = `<span class="tag">${g.t === "g" ? "Supports" : "Challenges"}</span><span class="h">${g.h}.</span> <span class="b"></span> <span class="st"></span>`;
+        await type(say.querySelector(".b"), [[g.say]], id, 55); if (!live(id)) return;
+        say.querySelector(".st").textContent = `Strength ${g.l}/5`;
+        await wait(1700);
+      }
+      cur.classList.remove("on");
+    },
+    async setup(f, id) {
+      f.append(h(cap("A better entry, suggested.")));
+      f.append(h(`<div class="su-h sx-in"><b>Setup ideas</b><span>5 setups · one thing changed in each</span></div>`));
+      const list = h(`<div class="su-list">${SETUPS.map((o) => `<div class="su${o.best ? " is-best" : ""}"><div><b>${o.t}</b><small>${o.d}</small></div><span class="wl"><span class="w">${o.w}</span> / <span class="l">${o.l}</span></span><span class="rr">${o.rr}</span></div>`).join("")}</div>`);
+      f.append(list);
+      const rows = [...list.children];
+      await wait(350);
+      for (const r of rows) { if (!live(id)) return; r.classList.add("in"); await wait(170); }
+      await wait(600); if (!live(id)) return;
+      rows.forEach((r) => { if (!r.classList.contains("is-best")) r.classList.add("dim"); });
+      const b = list.querySelector(".is-best"); b.classList.add("best"); b.querySelector("b").insertAdjacentHTML("beforeend", '<span class="badge">BEST</span>');
+    },
+  };
+  const DUR = { ind: 22500, ana: 15500, setup: 6500 };
+
+  let i = 0, timer = 0, left = 0, started = 0, visible = false, held = false;
+  const play = (f) => { const id = ++run; f.querySelectorAll(".cap, .sx, .su-h, .su-list, .cursor").forEach((e) => e.remove()); SCENES[f.dataset.scene](f, id); };
+  const show = (k, focus) => {
+    i = (k + tabs.length) % tabs.length;
+    const f = figs[i], dur = DUR[f.dataset.scene];
+    an.style.setProperty("--an-dur", dur / 1000 + "s");
+    tabs.forEach((t, j) => { const on = j === i; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1;
+      const ib = t.querySelector("i"); ib.style.animation = "none"; void ib.offsetWidth; ib.style.animation = ""; });
+    figs.forEach((g, j) => { const on = j === i; g.classList.toggle("on", on); g.hidden = !on; });
+    play(f);
+    if (focus) tabs[i].focus();
+    left = dur; arm();
+  };
+  const stop = () => { clearTimeout(timer); timer = 0; };
+  const arm = () => { stop(); if (reduce || held || !visible) return; started = performance.now(); timer = setTimeout(() => show(i + 1), left); };
+  const hold = (on) => { held = on; an.classList.toggle("paused", on); if (on) { if (timer) left -= performance.now() - started; stop(); } else arm(); };
+  tabs.forEach((t, j) => {
+    t.addEventListener("click", () => show(j));
+    t.addEventListener("keydown", (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); show(i + d, true); } });
+  });
+  an.addEventListener("pointerenter", () => hold(true)); an.addEventListener("pointerleave", () => hold(false));
+  an.addEventListener("focusin", () => hold(true)); an.addEventListener("focusout", () => hold(false));
+  let first = true;
+  new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting; an.classList.toggle("paused", !visible || held);
+    if (visible && first) { first = false; show(0); return; }
+    if (visible) arm(); else { if (timer) left -= performance.now() - started; stop(); }
+  }, { threshold: 0.35 }).observe(an);
+  // The drawing clip: a still frame for reduced motion, and no playing off-screen.
+  const v = document.querySelector(".appvid");
+  if (v) { if (reduce) { v.removeAttribute("autoplay"); v.pause(); }
+    else new IntersectionObserver(([e]) => { e.isIntersecting ? v.play().catch(() => {}) : v.pause(); }, { threshold: 0.2 }).observe(v); }
+})();
+</script>
+</body>
+</html>

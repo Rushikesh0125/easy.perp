@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>easy.perp: know the worst case first</title>
+<meta name="description" content="Draw where the price goes on a chart. easy.perp turns your line into a trade on Solana, sized by what you're willing to lose, with every cost in dollars before you sign." />
+<meta name="theme-color" content="#1C1C1F" />
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+<meta property="og:title" content="easy.perp: draw your trade" />
+<meta property="og:description" content="Draw where the price goes. easy.perp turns your line into a trade on Solana." />
+<meta property="og:image" content="assets/og-image.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+/* easy.perp site, version three: numbers first. Tactile look, Daybreak colours. */
+/* easy.perp site. Tactile look, Daybreak colours (concepts/brand-kit/daybreak/tokens). */
+:root {
+  --flame: #e8452c;
+  --flame-deep: #b8321c;
+  --fd: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --fb: "Figtree", system-ui, sans-serif;
+  --fm: "IBM Plex Mono", ui-monospace, monospace;
+  /* dark (default) */
+  --bg: #1c1c1f;
+  --bg2: #151517;
+  --s1: #070708;
+  --ink: #f5f5f2;
+  --tx2: #9b9b96;
+  --tx3: #7a7a76;
+  --bd: rgba(245, 245, 242, 0.09);
+  --hair: rgba(245, 245, 242, 0.16);
+  --gain: #8fe3b5;
+  --gainf: rgba(143, 227, 181, 0.1);
+  --loss: #ff8f7d;
+  --lossf: rgba(255, 143, 125, 0.1);
+  --warn: #f2c76b;
+  --warnf: rgba(242, 199, 107, 0.08);
+  --soft: rgba(255, 255, 255, 0.06);
+  --flametx: #e8452c;
+  --slab: linear-gradient(180deg, #0b0b0c 0%, #040405 100%);
+  --slab-sh: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -1px 0 rgba(0, 0, 0, 0.8), 0 2px 4px rgba(0, 0, 0, 0.45), 0 30px 60px rgba(0, 0, 0, 0.45);
+  --well: #000;
+  --well-sh: inset 0 2px 5px rgba(0, 0, 0, 0.9), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  --cap: linear-gradient(180deg, #2a2a2e 0%, #1a1a1d 100%);
+  --cap-sh: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 0 rgba(0, 0, 0, 0.8), 0 4px 10px rgba(0, 0, 0, 0.45);
+  --key: linear-gradient(180deg, #fbfbf9 0%, #e9e9e5 100%);
+  --key-sh: inset 0 -2px 0 rgba(0, 0, 0, 0.14), inset 0 1px 0 #fff, 0 6px 18px rgba(255, 255, 255, 0.07), 0 2px 4px rgba(0, 0, 0, 0.6);
+  --keytx: #0e0e10;
+  --glowbg: radial-gradient(120% 70% at 15% 0%, #2a2a2f 0%, rgba(42, 42, 47, 0) 60%), radial-gradient(90% 60% at 100% 100%, #121214 0%, rgba(18, 18, 20, 0) 70%);
+  --bloom: rgba(232, 69, 44, 0.16);
+  color-scheme: dark;
+}
+:root[data-mode="light"] {
+  --bg: #d8d8d3;
+  --bg2: #cfcfca;
+  --s1: #ffffff;
+  --ink: #0e0e10;
+  --tx2: #5e5e5a;
+  --tx3: #6f6f6b;
+  --bd: rgba(14, 14, 16, 0.1);
+  --hair: rgba(14, 14, 16, 0.2);
+  --gain: #1f7a4d;
+  --gainf: rgba(31, 122, 77, 0.09);
+  --loss: #c23a22;
+  --lossf: rgba(194, 58, 34, 0.08);
+  --warn: #8a5a00;
+  --warnf: rgba(138, 90, 0, 0.07);
+  --soft: rgba(14, 14, 16, 0.05);
+  --flametx: #b8321c;
+  --slab: linear-gradient(180deg, #ffffff 0%, #fcfcfb 100%);
+  --slab-sh: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.07), 0 24px 48px rgba(40, 40, 30, 0.14);
+  --well: #ececE8;
+  --well-sh: inset 0 2px 4px rgba(0, 0, 0, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.8);
+  --cap: linear-gradient(180deg, #ffffff 0%, #f0f0ec 100%);
+  --cap-sh: inset 0 1px 0 #fff, 0 1px 0 rgba(0, 0, 0, 0.08), 0 3px 8px rgba(0, 0, 0, 0.08);
+  --key: linear-gradient(180deg, #2a2a2e 0%, #0e0e10 100%);
+  --key-sh: inset 0 1px 0 rgba(255, 255, 255, 0.15), inset 0 -2px 0 rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.18);
+  --keytx: #f5f5f2;
+  --glowbg: radial-gradient(120% 70% at 15% 0%, #e6e6e2 0%, rgba(230, 230, 226, 0) 60%), radial-gradient(90% 60% at 100% 100%, #c9c9c3 0%, rgba(201, 201, 195, 0) 70%);
+  --bloom: rgba(232, 69, 44, 0.12);
+  color-scheme: light;
+}
+
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body { margin: 0; background: var(--glowbg), var(--bg); background-attachment: fixed; color: var(--ink); font: 400 16px/1.6 var(--fb); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+a { color: inherit; }
+.display { font-family: var(--fd); font-weight: 560; font-stretch: 108%; font-variation-settings: "wdth" 108, "wght" 560; letter-spacing: -0.02em; line-height: 1.04; }
+.mono { font-family: var(--fm); font-size: 12.5px; letter-spacing: 0.02em; color: var(--tx2); }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 999px; font: 600 15px var(--fb); letter-spacing: 0.01em; text-decoration: none; border: 1px solid var(--bd); background: var(--cap); box-shadow: var(--cap-sh); color: var(--ink); cursor: pointer; transition: filter .15s ease-out, transform .1s ease-out; }
+.btn:hover { filter: brightness(1.12); }
+.btn:active { transform: translateY(1px); }
+.btn.key { background: var(--key); box-shadow: var(--key-sh); color: var(--keytx); border-color: transparent; }
+.btn.sm { min-height: 40px; padding: 0 16px; font-size: 14px; }
+.ibtn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--cap); box-shadow: var(--cap-sh); border: 1px solid var(--bd); color: var(--ink); cursor: pointer; }
+.ibtn svg { width: 18px; height: 18px; }
+.nav { position: fixed; inset: 0 0 auto 0; z-index: 20; display: flex; align-items: center; gap: 16px; padding: 14px clamp(16px, 4vw, 40px); background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.wordmark { display: inline-flex; align-items: baseline; font-size: 23px; line-height: 1; text-decoration: none; white-space: nowrap; }
+.wordmark svg { width: .34em; height: .34em; margin: 0 .03em; transform: translateY(.1em); overflow: visible; }
+.nav-r { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+.slab { background: var(--slab); box-shadow: var(--slab-sh); border: 1px solid var(--bd); border-radius: 30px; padding: clamp(18px, 2.2vw, 28px); }
+.well { background: var(--well); box-shadow: var(--well-sh); border-radius: 999px; padding: 4px; display: flex; gap: 2px; }
+.well button { flex: 1; min-height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--tx2); font: 600 14px var(--fb); cursor: pointer; }
+.well button[aria-pressed="true"] { color: var(--ink); background: var(--cap); box-shadow: var(--cap-sh); }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 64px); }
+
+/* ---------- hero: the two numbers that matter ---------- */
+.hero { min-height: 100svh; display: grid; grid-template-columns: 1.25fr 1fr; gap: clamp(24px, 4vw, 64px); align-items: center; padding-top: 90px; padding-bottom: 40px; }
+.nums { display: grid; gap: 4px; }
+.num { display: grid; grid-template-columns: auto 1fr; align-items: end; gap: 0 18px; }
+.num strong { font-size: clamp(80px, 11.5vw, 186px); line-height: .86; font-variant-numeric: tabular-nums; }
+.num.w strong { color: var(--gain); }
+.num.l strong { color: var(--loss); }
+.num span { padding-bottom: .9em; color: var(--tx2); font-size: 15px; min-width: 11ch; max-width: 14ch; line-height: 1.35; }
+.num span b { display: block; color: var(--ink); font-weight: 600; }
+.rule { height: 1px; background: var(--hair); margin: 10px 0; }
+.side h1 { font-size: clamp(36px, 4vw, 60px); margin: 12px 0 14px; }
+.side h1 em { font-style: normal; color: var(--flametx); }
+.side p { color: var(--tx2); margin: 0 0 22px; max-width: 42ch; }
+.ctrl { margin: 0 0 22px; }
+.ctrl label { display: block; margin-bottom: 8px; }
+.cta-row { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* ---------- anatomy: the trade builds itself as you scroll ---------- */
+.anat { position: relative; height: 640vh; }
+.anat .pin { position: sticky; top: 0; height: 100svh; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(24px, 5vw, 80px); align-items: center; max-width: 1240px; margin: 0 auto; padding: 80px clamp(20px, 5vw, 64px) 30px; }
+.explain .count { font-family: var(--fm); font-size: 13px; color: var(--tx2); }
+.explain h2 { font-size: clamp(40px, 5vw, 76px); margin: 10px 0 14px; min-height: 2.1em; }
+.explain p { color: var(--tx2); font-size: clamp(16px, 1.3vw, 19px); max-width: 40ch; margin: 0; min-height: 5em; }
+.explain .bar { display: flex; gap: 6px; margin-top: 26px; }
+.explain .bar i { flex: 1; height: 4px; border-radius: 4px; background: var(--hair); transition: background .3s; }
+.explain .bar i.on { background: var(--ink); }
+.explain .bar i.now { background: var(--flame); }
+.ticket { max-width: 440px; width: 100%; justify-self: center; }
+.ticket .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.pill { display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 999px; background: var(--soft); border: 1px solid var(--bd); font: 600 12.5px var(--fb); }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 13px 12px; border-radius: 16px; transition: opacity .45s ease-out, transform .45s cubic-bezier(.2,.7,.2,1), background .3s; opacity: .12; transform: translateY(8px); }
+.row.on { opacity: 1; transform: none; }
+.row.now { background: var(--soft); }
+.row span { color: var(--tx2); font-size: 14.5px; display: flex; align-items: center; gap: 9px; }
+.row span i { width: 7px; height: 7px; border-radius: 50%; background: transparent; transition: background .3s; }
+.row.now span i { background: var(--flame); }
+.row b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.row.chart { display: block; padding: 8px 4px 4px; }
+.row.chart svg { display: block; width: 100%; height: auto; }
+.g { color: var(--gain); }
+.l { color: var(--loss); }
+.ticket .go { margin-top: 12px; display: flex; align-items: center; justify-content: center; min-height: 50px; border-radius: 999px; background: var(--cap); box-shadow: var(--cap-sh); color: var(--tx3); font: 600 15px var(--fb); transition: all .4s ease-out; }
+.ticket .go.ready { background: var(--key); box-shadow: var(--key-sh); color: var(--keytx); }
+
+/* ---------- two questions instead of twenty ---------- */
+section.vs { padding-top: clamp(80px, 10vw, 140px); }
+.vs h2 { font-size: clamp(38px, 5vw, 76px); margin: 0 0 30px; max-width: 14ch; }
+.vs .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.vs ul { list-style: none; padding: 0; margin: 16px 0 0; display: grid; gap: 8px; }
+.vs .them li { font: 400 14px var(--fm); color: var(--tx3); padding: 10px 14px; border-radius: 14px; border: 1px dashed var(--bd); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--tx3) 60%, transparent); }
+.vs .us li { font: 600 clamp(19px, 1.8vw, 24px)/1.3 var(--fb); padding: 16px 18px; border-radius: 20px; background: var(--soft); border: 1px solid var(--bd); }
+.vs .us li small { display: block; font: 400 14px var(--fb); color: var(--tx2); margin-top: 4px; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+.facts div { padding: 16px 18px; border-radius: 22px; background: var(--soft); border: 1px solid var(--bd); }
+.facts b { display: block; font-weight: 600; }
+.facts span { color: var(--tx2); font-size: 14.5px; }
+.callout { margin-top: 18px; display: flex; gap: 14px; border-radius: 22px; padding: 18px 20px; background: var(--warnf); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); }
+.callout svg { width: 20px; height: 20px; color: var(--warn); flex: none; margin-top: 2px; }
+.callout b { color: var(--warn); font-weight: 600; }
+.callout p { margin: 2px 0 0; color: var(--tx2); }
+.final { text-align: center; padding: clamp(90px, 12vw, 160px) 0 30px; }
+.final h2 { font-size: clamp(40px, 5.4vw, 80px); margin: 0 auto 14px; max-width: 14ch; }
+.final p { color: var(--tx2); margin: 0 auto 26px; max-width: 44ch; }
+.final .cta-row { justify-content: center; }
+footer { margin-top: 70px; padding-top: 26px; padding-bottom: 40px; border-top: 1px solid var(--bd); display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; justify-content: space-between; color: var(--tx2); font-size: 14px; }
+.reveal { opacity: 0; transform: translateY(22px); transition: opacity .8s cubic-bezier(.2,.7,.2,1), transform .8s cubic-bezier(.2,.7,.2,1); }
+.reveal.in { opacity: 1; transform: none; }
+
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; padding-top: 96px; }
+  .num { grid-template-columns: 1fr; }
+  .num strong { font-size: clamp(72px, 23vw, 130px); }
+  .num span { padding: 6px 0 0; max-width: none; }
+  .num span b { display: inline; margin-right: 6px; }
+  .anat .pin { grid-template-columns: 1fr; align-content: center; gap: 18px; padding-top: 76px; }
+  .explain h2 { font-size: 32px; min-height: 0; margin: 6px 0 6px; }
+  .explain p { min-height: 4.8em; font-size: 15px; }
+  .explain .bar { margin-top: 12px; }
+  .row { padding: 9px 10px; }
+  .row.chart { display: none; }
+  .vs .grid, .facts { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal, .row { opacity: 1; transform: none; transition: none; }
+}
+</style>
+</head>
+<body>
+<header class="nav">
+  <a class="wordmark display" href="#top" aria-label="easy.perp, back to top">easy<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C" /><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" /></svg>perp</a>
+  <div class="nav-r">
+    <button class="ibtn" id="mode" type="button" aria-label="Switch to light mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" /></svg></button>
+    <a class="btn key sm" data-app href="#">Open the app</a>
+  </div>
+</header>
+
+<main id="top">
+  <!-- Hero: best case and worst case, big. You pick the amount. -->
+  <section class="wrap hero">
+    <div>
+      <div class="mono">One trade on SOL, drawn in the app · example</div>
+      <div class="nums" aria-live="polite">
+        <div class="num w"><strong class="display" id="win">+$38</strong><span><b>If it works</b>the price reaches your target</span></div>
+        <div class="rule"></div>
+        <div class="num l"><strong class="display" id="lose">−$13</strong><span><b>If it doesn't</b>the price reaches your exit</span></div>
+      </div>
+    </div>
+    <div class="side">
+      <h1 class="display">Know the worst case <em>before</em> you trade.</h1>
+      <p>Most apps start with leverage and order types. easy.perp starts with two numbers: what you could win and what you could lose, in dollars, before you sign anything.</p>
+      <div class="ctrl">
+        <label class="mono" id="amtL">Try a different amount</label>
+        <div class="well" role="group" aria-labelledby="amtL">
+          <button type="button" data-amt="50" aria-pressed="false">$50</button>
+          <button type="button" data-amt="100" aria-pressed="true">$100</button>
+          <button type="button" data-amt="250" aria-pressed="false">$250</button>
+          <button type="button" data-amt="500" aria-pressed="false">$500</button>
+        </div>
+      </div>
+      <div class="cta-row"><a class="btn key" data-app href="#">Open the app</a><a class="btn" href="#anatomy">See how a trade is built</a></div>
+    </div>
+  </section>
+
+  <!-- Anatomy: the ticket assembles itself, one plain-words piece at a time. -->
+  <section class="anat" id="anatomy" aria-label="How a trade is built">
+    <div class="pin">
+      <div class="explain">
+        <div class="count" id="aCount">1 of 6</div>
+        <h2 class="display" id="aTitle">Draw your line.</h2>
+        <p id="aText">Sketch where you think the price goes. That's the whole idea of your trade.</p>
+        <div class="bar" id="aBar"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="slab ticket" aria-hidden="true">
+        <div class="head"><span class="pill">Long SOL · 5×</span><span class="mono">by 18:30</span></div>
+        <div class="row chart">
+          <svg viewBox="0 0 400 120"><path d="M0 84 L20 78 L36 88 L54 74 L70 80 L92 66 L110 72 L130 60 L150 68 L176 62" fill="none" stroke="var(--tx2)" stroke-width="1.8" /><line x1="176" x2="176" y1="0" y2="120" stroke="var(--hair)" stroke-dasharray="3 4" /><path d="M176 62 L196 80 L214 74 L240 52 L262 58 L296 30 L330 22" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="miter" /><circle cx="330" cy="22" r="5" fill="var(--ink)" /></svg>
+        </div>
+        <div class="row"><span><i></i>Target</span><b class="g">$106.00</b></div>
+        <div class="row"><span><i></i>Exit</span><b class="l">$95.96</b></div>
+        <div class="row"><span><i></i>Put in</span><b>$100 at 5×</b></div>
+        <div class="row"><span><i></i>Costs, all in</span><b>$0.38</b></div>
+        <div class="row"><span><i></i>Forced close at</span><b>$80.69</b></div>
+        <div class="go" id="go">Open trade</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap vs">
+    <h2 class="display reveal">Two questions instead of twenty.</h2>
+    <div class="grid">
+      <div class="slab them reveal"><div class="mono">What trading apps usually ask</div>
+        <ul><li>Leverage: 1× to 100×</li><li>Margin mode: cross or isolated</li><li>Order type: limit, market, stop-limit</li><li>Take-profit and stop-loss, in price</li><li>Funding rate per 8 hours</li><li>Position size in contracts</li></ul>
+      </div>
+      <div class="slab us reveal"><div class="mono">What easy.perp asks</div>
+        <ul><li>Where do you think the price goes?<small>Draw it on the chart, or just pick up or down.</small></li><li>How much are you willing to lose?<small>We size the trade from that and show every cost in dollars.</small></li></ul>
+      </div>
+    </div>
+    <div class="facts reveal">
+      <div><b>Trades on Jupiter Perps</b><span>A perpetuals market on Solana.</span></div>
+      <div><b>Charts from CoinGecko</b><span>Prices and the holding-cost check.</span></div>
+      <div><b>Sign in your way</b><span>Google, email or your own wallet app.</span></div>
+    </div>
+    <div class="callout reveal" role="note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4L12 3.5Z" /><path d="M12 10v4.5M12 17.2v.1" /></svg><div><b>The worst case can be worse.</b><p>Prices can jump past your exit, and leverage can close a trade at the forced-close price. You can lose everything you put in. Only trade money you can afford to lose. Nothing here is financial advice.</p></div></div>
+  </section>
+
+  <section class="wrap final">
+    <h2 class="display reveal">See your two numbers.</h2>
+    <p class="reveal">Open the app, draw where you think SOL, ETH or BTC goes, and see what you could win and lose before anything happens.</p>
+    <div class="cta-row reveal"><a class="btn key" data-app href="#">Open the app</a><a class="btn" data-app data-path="#practice" href="#">Practise first</a></div>
+  </section>
+
+  <footer class="wrap">
+    <a class="wordmark display" href="#top" aria-label="easy.perp, back to top" style="font-size:20px">easy<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C" /><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" /></svg>perp</a>
+    <span>© 2026 easy.perp · Not financial advice</span>
+  </footer>
+</main>
+
+<script>
+const APP_URL = "https://easyperp-v2.jadhav-rushikesh-ggl.workers.dev";
+document.querySelectorAll("[data-app]").forEach((a) => { a.href = APP_URL + "/" + (a.dataset.path || ""); });
+const root = document.documentElement, $ = (id) => document.getElementById(id);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+
+// Light and dark.
+const modeBtn = $("mode");
+function setMode(m) {
+  if (m === "light") root.dataset.mode = "light"; else delete root.dataset.mode;
+  modeBtn.setAttribute("aria-label", m === "light" ? "Switch to dark mode" : "Switch to light mode");
+  try { localStorage.setItem("ep.site.mode", m); } catch {}
+}
+try { if (localStorage.getItem("ep.site.mode") === "light") root.dataset.mode = "light"; } catch {}
+setMode(root.dataset.mode === "light" ? "light" : "dark");
+modeBtn.addEventListener("click", () => setMode(root.dataset.mode === "light" ? "dark" : "light"));
+
+// Hero: the two numbers scale with the amount (same example trade: win 38%, lose 13% of what you put in).
+let cur = { w: 38, l: 13 };
+function show(w, l) { $("win").textContent = "+$" + Math.round(w); $("lose").textContent = "−$" + Math.round(l); }
+function to(amt) {
+  const goal = { w: amt * 0.38, l: amt * 0.13 }, from = { ...cur }, t0 = performance.now(), d = reduce ? 0 : 420;
+  (function step(now) {
+    const t = d ? clamp((now - t0) / d) : 1, e = 1 - Math.pow(1 - t, 3);
+    cur = { w: from.w + (goal.w - from.w) * e, l: from.l + (goal.l - from.l) * e };
+    show(cur.w, cur.l);
+    if (t < 1) requestAnimationFrame(step);
+  })(t0);
+}
+document.querySelectorAll("[data-amt]").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("[data-amt]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  to(+b.dataset.amt);
+}));
+
+// Anatomy: six pieces, each explained in plain words, appear as you scroll.
+const STEPS = [
+  ["Draw your line.", "Sketch where you think the price goes. That's the whole idea of your trade."],
+  ["Its end is your target.", "Where your line ends. If the price gets there, the trade closes in profit."],
+  ["Set your exit.", "The price where you'd rather stop. It's set before you start, not in a panic later."],
+  ["Sized from your exit.", "You choose what you're willing to lose; the trade is sized so the exit costs about that. Leverage changes what you put in, never what you lose."],
+  ["Costs, in dollars.", "Fees and holding costs, added up for you, including easy.perp's 0.05%. No percentages to work out."],
+  ["The line not to cross.", "The forced-close price: where the market would close the trade for you. It stays on screen the whole time."],
+];
+const rows = [...document.querySelectorAll(".ticket .row")], bars = [...document.querySelectorAll("#aBar i")], anat = $("anatomy");
+let last = -1;
+function anatomy() {
+  const r = anat.getBoundingClientRect();
+  const p = clamp(-r.top / (anat.offsetHeight - innerHeight));
+  const i = reduce ? 5 : Math.min(5, Math.floor(p * 6.4));
+  if (i === last) return; last = i;
+  $("aCount").textContent = `${i + 1} of 6`;
+  $("aTitle").textContent = STEPS[i][0];
+  $("aText").textContent = STEPS[i][1];
+  rows.forEach((row, k) => { row.classList.toggle("on", k <= i); row.classList.toggle("now", k === i); });
+  bars.forEach((b, k) => { b.classList.toggle("on", k < i); b.classList.toggle("now", k === i); });
+  $("go").classList.toggle("ready", i === 5);
+}
+anatomy();
+addEventListener("scroll", () => requestAnimationFrame(anatomy), { passive: true });
+
+const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
+document.querySelectorAll(".reveal").forEach((n) => io.observe(n));
+</script>
+</body>
+</html>

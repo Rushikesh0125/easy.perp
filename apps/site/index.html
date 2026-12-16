@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>easy.perp: draw your trade</title>
+<meta name="description" content="Draw where the price goes on a chart. easy.perp turns your line into a trade on Solana, sized by what you're willing to lose, with every cost in dollars before you sign." />
+<meta name="theme-color" content="#1C1C1F" />
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+<meta property="og:title" content="easy.perp: draw your trade" />
+<meta property="og:description" content="Draw where the price goes. easy.perp turns your line into a trade on Solana." />
+<meta property="og:image" content="assets/og-image.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+/* easy.perp site. Tactile look, Daybreak colours (concepts/brand-kit/daybreak/tokens). */
+:root {
+  --flame: #e8452c;
+  --flame-deep: #b8321c;
+  --fd: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --fb: "Figtree", system-ui, sans-serif;
+  --fm: "IBM Plex Mono", ui-monospace, monospace;
+  /* dark (default) */
+  --bg: #1c1c1f;
+  --bg2: #151517;
+  --s1: #070708;
+  --ink: #f5f5f2;
+  --tx2: #9b9b96;
+  --tx3: #7a7a76;
+  --bd: rgba(245, 245, 242, 0.09);
+  --hair: rgba(245, 245, 242, 0.16);
+  --gain: #8fe3b5;
+  --gainf: rgba(143, 227, 181, 0.1);
+  --loss: #ff8f7d;
+  --lossf: rgba(255, 143, 125, 0.1);
+  --warn: #f2c76b;
+  --warnf: rgba(242, 199, 107, 0.08);
+  --soft: rgba(255, 255, 255, 0.06);
+  --flametx: #e8452c;
+  --slab: linear-gradient(180deg, #0b0b0c 0%, #040405 100%);
+  --slab-sh: inset 0 1px 0 rgba(255, 255, 255, 0.09), inset 0 -1px 0 rgba(0, 0, 0, 0.8), 0 2px 4px rgba(0, 0, 0, 0.45), 0 30px 60px rgba(0, 0, 0, 0.45);
+  --well: #000;
+  --well-sh: inset 0 2px 5px rgba(0, 0, 0, 0.9), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  --cap: linear-gradient(180deg, #2a2a2e 0%, #1a1a1d 100%);
+  --cap-sh: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 0 rgba(0, 0, 0, 0.8), 0 4px 10px rgba(0, 0, 0, 0.45);
+  --key: linear-gradient(180deg, #fbfbf9 0%, #e9e9e5 100%);
+  --key-sh: inset 0 -2px 0 rgba(0, 0, 0, 0.14), inset 0 1px 0 #fff, 0 6px 18px rgba(255, 255, 255, 0.07), 0 2px 4px rgba(0, 0, 0, 0.6);
+  --keytx: #0e0e10;
+  --glowbg: radial-gradient(120% 70% at 15% 0%, #2a2a2f 0%, rgba(42, 42, 47, 0) 60%), radial-gradient(90% 60% at 100% 100%, #121214 0%, rgba(18, 18, 20, 0) 70%);
+  --bloom: rgba(232, 69, 44, 0.16);
+  color-scheme: dark;
+}
+:root[data-mode="light"] {
+  --bg: #d8d8d3;
+  --bg2: #cfcfca;
+  --s1: #ffffff;
+  --ink: #0e0e10;
+  --tx2: #5e5e5a;
+  --tx3: #6f6f6b;
+  --bd: rgba(14, 14, 16, 0.1);
+  --hair: rgba(14, 14, 16, 0.2);
+  --gain: #1f7a4d;
+  --gainf: rgba(31, 122, 77, 0.09);
+  --loss: #c23a22;
+  --lossf: rgba(194, 58, 34, 0.08);
+  --warn: #8a5a00;
+  --warnf: rgba(138, 90, 0, 0.07);
+  --soft: rgba(14, 14, 16, 0.05);
+  --flametx: #b8321c;
+  --slab: linear-gradient(180deg, #ffffff 0%, #fcfcfb 100%);
+  --slab-sh: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.07), 0 24px 48px rgba(40, 40, 30, 0.14);
+  --well: #ececE8;
+  --well-sh: inset 0 2px 4px rgba(0, 0, 0, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.8);
+  --cap: linear-gradient(180deg, #ffffff 0%, #f0f0ec 100%);
+  --cap-sh: inset 0 1px 0 #fff, 0 1px 0 rgba(0, 0, 0, 0.08), 0 3px 8px rgba(0, 0, 0, 0.08);
+  --key: linear-gradient(180deg, #2a2a2e 0%, #0e0e10 100%);
+  --key-sh: inset 0 1px 0 rgba(255, 255, 255, 0.15), inset 0 -2px 0 rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.18);
+  --keytx: #f5f5f2;
+  --glowbg: radial-gradient(120% 70% at 15% 0%, #e6e6e2 0%, rgba(230, 230, 226, 0) 60%), radial-gradient(90% 60% at 100% 100%, #c9c9c3 0%, rgba(201, 201, 195, 0) 70%);
+  --bloom: rgba(232, 69, 44, 0.12);
+  color-scheme: light;
+}
+
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--glowbg), var(--bg);
+  background-attachment: fixed;
+  color: var(--ink);
+  font: 400 16px/1.6 var(--fb);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+a { color: inherit; }
+.display {
+  font-family: var(--fd);
+  font-weight: 560;
+  font-stretch: 108%;
+  font-variation-settings: "wdth" 108, "wght" 560;
+  letter-spacing: -0.02em;
+  line-height: 1.04;
+}
+.mono { font-family: var(--fm); font-size: 12.5px; letter-spacing: 0.02em; color: var(--tx2); }
+.skip { position: absolute; left: -999px; top: 8px; }
+.skip:focus { left: 12px; z-index: 50; background: var(--s1); padding: 8px 12px; border-radius: 10px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+/* ---------- controls ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 22px; border-radius: 999px;
+  font: 600 15px var(--fb); letter-spacing: 0.01em; text-decoration: none;
+  border: 1px solid var(--bd); background: var(--cap); box-shadow: var(--cap-sh); color: var(--ink);
+  cursor: pointer; transition: filter 0.15s ease-out, transform 0.1s ease-out;
+}
+.btn:hover { filter: brightness(1.12); }
+.btn:active { transform: translateY(1px); }
+.btn.key { background: var(--key); box-shadow: var(--key-sh); color: var(--keytx); border-color: transparent; }
+.btn.key:hover { filter: brightness(1.04); }
+.btn.sm { min-height: 40px; padding: 0 16px; font-size: 14px; }
+.btn svg { width: 16px; height: 16px; }
+.ibtn {
+  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--cap); box-shadow: var(--cap-sh); border: 1px solid var(--bd); color: var(--ink); cursor: pointer;
+}
+.ibtn svg { width: 18px; height: 18px; }
+
+/* ---------- nav: the journey is the menu ---------- */
+.nav {
+  position: fixed; inset: 0 0 auto 0; z-index: 20;
+  display: flex; align-items: center; gap: 16px;
+  padding: 14px clamp(16px, 4vw, 40px);
+  transition: background 0.3s ease-out, box-shadow 0.3s ease-out;
+}
+.nav.solid { background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 1px 0 var(--bd); }
+.wordmark { display: inline-flex; align-items: baseline; font-size: 23px; line-height: 1; text-decoration: none; white-space: nowrap; }
+.wordmark svg { width: 0.34em; height: 0.34em; margin: 0 0.03em; transform: translateY(0.1em); overflow: visible; }
+.journey {
+  margin: 0 auto; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px;
+  background: var(--well); box-shadow: var(--well-sh);
+}
+.journey a { display: inline-flex; align-items: center; gap: 7px; padding: 7px 15px; border-radius: 999px; font: 600 14px var(--fb); color: var(--tx2); text-decoration: none; transition: color 0.25s, background 0.25s, box-shadow 0.25s; }
+.journey a i { font: 500 11px var(--fm); color: var(--tx3); font-style: normal; }
+.journey a:hover { color: var(--ink); }
+.journey a.on { color: var(--ink); background: linear-gradient(180deg, #333338 0%, #2a2a2e 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 6px rgba(0, 0, 0, 0.6); }
+:root[data-mode="light"] .journey a.on { background: linear-gradient(180deg, #fff 0%, #f7f7f4 100%); box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.1); }
+.journey a.on i { color: var(--flametx); }
+.journey .sep { width: 14px; height: 1px; background: var(--hair); }
+.nav-r { display: flex; gap: 10px; align-items: center; margin-left: auto; }
+@media (max-width: 820px) { .journey { display: none; } }
+
+/* ---------- hero: everything sits inside the sun ---------- */
+.hero { position: relative; height: 420vh; }
+.stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.stage svg.sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.grid line { stroke: var(--bd); stroke-width: 1; }
+.gridin line { stroke: rgba(14, 14, 16, 0.09); stroke-width: 1; }
+.chart-hist { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.chart-draw { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.nowtag rect { fill: #0e0e10; }
+.nowtag text { fill: #f5f5f2; font: 500 11px var(--fm); letter-spacing: 0.06em; }
+.pen { fill: #0e0e10; }
+.pen-ring { fill: none; stroke: #0e0e10; stroke-width: 1.5; opacity: 0.35; }
+
+/* Copy on the flame is near-black: 4.9:1 on #E8452C. */
+.sun-copy { position: absolute; z-index: 2; text-align: left; color: #0e0e10; will-change: transform, opacity; }
+.sun-cta { text-align: center; }
+.sun-b .short { display: none; }
+.chart-draw { stroke-linejoin: miter; stroke-miterlimit: 6; }
+.sun-copy .mono { color: rgba(14, 14, 16, 0.78); }
+.sun-a h1 { margin: 10px 0 0; }
+.sun-b p { margin: 0; line-height: 1.5; font-weight: 500; }
+.sun-b p b { font-weight: 700; }
+.cta-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.btn.onsun { background: #0e0e10; color: #f5f5f2; border-color: transparent; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 16px rgba(80, 20, 8, 0.35); }
+.btn.onsun.ghost { background: rgba(14, 14, 16, 0.08); color: #0e0e10; border: 1.5px solid rgba(14, 14, 16, 0.75); box-shadow: none; }
+.sun-copy :focus-visible { outline-color: #0e0e10; }
+.copy-c { position: absolute; z-index: 2; left: 50%; width: min(92vw, 760px); text-align: center; opacity: 0; }
+.copy-c h2 { margin: 10px 0 0; font-size: clamp(26px, 3vw, 44px); }
+.copy-c h2 em { font-style: normal; color: var(--flametx); }
+.scrollcue { position: absolute; left: 50%; bottom: 10px; z-index: 3; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.scrollcue i { width: 1px; height: 22px; background: linear-gradient(var(--tx3), transparent); animation: cue 1.8s ease-in-out infinite; transform-origin: top; }
+@keyframes cue { 0%, 100% { transform: scaleY(0.4); } 50% { transform: scaleY(1); } }
+@media (max-width: 760px) { .sun-b .long, .sun-b .full { display: none; } .sun-b .short { display: inline; } .sun-b p { line-height: 1.45; } .sun-cta .btn { min-height: 44px; padding: 0 18px; font-size: 14.5px; } }
+
+/* ---------- the journey: draw, trade, relax ---------- */
+main { position: relative; }
+.step { position: relative; max-width: 1240px; margin: 0 auto; padding: clamp(96px, 12vw, 170px) clamp(20px, 5vw, 64px) 0; }
+.shead { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; }
+.shead .rule { flex: 1; height: 1px; background: var(--hair); }
+.shead svg { width: 18px; height: 18px; flex: none; }
+.layout { display: grid; grid-template-columns: 1fr 1.05fr; gap: clamp(28px, 5vw, 72px); align-items: center; }
+.layout.flip .text { order: 2; }
+.step h2 { font-size: clamp(56px, 8vw, 120px); margin: 0 0 10px; }
+.step h2 em { font-style: normal; color: var(--flametx); }
+.step .sub { font: 600 clamp(20px, 1.8vw, 26px)/1.3 var(--fb); margin: 0 0 16px; letter-spacing: -0.005em; }
+.step p { color: var(--tx2); margin: 0 0 14px; max-width: 52ch; }
+.points { list-style: none; padding: 0; margin: 22px 0 0; display: grid; gap: 10px; }
+.points li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 18px; background: var(--soft); border: 1px solid var(--bd); color: var(--tx2); font-size: 15px; }
+.points li b { color: var(--ink); font-weight: 600; }
+.points li::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--flame); margin-top: 8px; }
+
+.slab { background: var(--slab); box-shadow: var(--slab-sh); border: 1px solid var(--bd); border-radius: 30px; padding: clamp(18px, 2.2vw, 28px); }
+.well { background: var(--well); box-shadow: var(--well-sh); border-radius: 22px; padding: 16px; }
+.well svg { display: block; width: 100%; height: auto; overflow: visible; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px; border-radius: 999px; background: var(--soft); border: 1px solid var(--bd); font: 600 12.5px var(--fb); white-space: nowrap; }
+.pill.g { color: var(--gain); }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.cardhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; }
+.outc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.outc div { border-radius: 16px; padding: 12px 14px; }
+.outc .w { background: var(--gainf); color: var(--gain); }
+.outc .l { background: var(--lossf); color: var(--loss); }
+.outc small { display: block; font: 600 12px var(--fb); }
+.outc strong { font: 600 28px var(--fd); font-stretch: 108%; letter-spacing: -0.02em; }
+.rows { display: grid; margin: 12px 0 14px; }
+.rows div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 2px; border-bottom: 1px solid var(--bd); font-size: 14.5px; color: var(--tx2); }
+.rows div:last-child { border-bottom: 0; }
+.rows b { color: var(--ink); font-weight: 600; text-align: right; }
+.fakekey { display: flex; align-items: center; justify-content: center; min-height: 48px; border-radius: 999px; background: var(--key); box-shadow: var(--key-sh); color: var(--keytx); font: 600 15px var(--fb); }
+.seg { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--well); box-shadow: var(--well-sh); margin-bottom: 12px; }
+.seg span { flex: 1; text-align: center; padding: 7px 0; border-radius: 999px; font: 600 13.5px var(--fb); color: var(--tx2); }
+.seg span.on { color: var(--ink); background: var(--cap); box-shadow: var(--cap-sh); }
+.drawtags text { font: 500 10.5px var(--fm); }
+
+/* Relax: a position that looks after itself. */
+.bar { position: relative; height: 10px; border-radius: 999px; margin: 34px 6px 10px; background: linear-gradient(90deg, var(--lossf), var(--soft) 40%, var(--gainf)); box-shadow: var(--well-sh); }
+.bar .now { position: absolute; top: 50%; left: 62%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--key); box-shadow: var(--key-sh); animation: drift 9s ease-in-out infinite; }
+.bar .now::after { content: "now"; position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); font: 500 11px var(--fm); color: var(--tx2); }
+@keyframes drift { 0%, 100% { left: 58%; } 50% { left: 68%; } }
+.bar-l { display: flex; justify-content: space-between; font: 500 12px var(--fm); }
+.bar-l .e { color: var(--loss); }
+.bar-l .t { color: var(--gain); }
+.calm { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.calm div { border-radius: 18px; padding: 14px; background: var(--soft); border: 1px solid var(--bd); }
+.calm small { display: block; color: var(--tx2); font: 600 12px var(--fb); }
+.calm b { font: 600 17px var(--fb); }
+
+.callout { margin-top: 26px; display: flex; gap: 14px; align-items: flex-start; border-radius: 22px; padding: 18px 20px; background: var(--warnf); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); }
+.callout svg { width: 20px; height: 20px; color: var(--warn); flex: none; margin-top: 2px; }
+.callout b { color: var(--warn); font-weight: 600; }
+.callout p { margin: 2px 0 0; color: var(--tx2); max-width: none; }
+
+.final { text-align: center; padding-bottom: 40px; }
+.final .sun { width: min(260px, 54vw); margin: 0 auto 28px; display: block; overflow: visible; }
+.final h2 { margin: 0 auto 14px; max-width: 14ch; font-size: clamp(40px, 5.4vw, 80px); }
+.final p { color: var(--tx2); margin: 0 auto 28px; max-width: 46ch; }
+footer { max-width: 1240px; margin: 80px auto 0; padding: 28px clamp(20px, 5vw, 64px) 40px; border-top: 1px solid var(--bd); display: flex; flex-wrap: wrap; gap: 16px 32px; align-items: center; justify-content: space-between; color: var(--tx2); font-size: 14px; }
+footer nav { display: flex; gap: 20px; flex-wrap: wrap; }
+footer a { text-decoration: none; }
+footer a:hover { color: var(--ink); }
+
+.reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.reveal.d1 { transition-delay: 0.08s; }
+.reveal.d2 { transition-delay: 0.16s; }
+.reveal.in { opacity: 1; transform: none; }
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .layout.flip .text { order: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .scrollcue i, .bar .now { animation: none; }
+  .btn { transition: none; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#draw">Skip to content</a>
+
+<header class="nav" id="nav">
+  <a class="wordmark display" href="#top" aria-label="easy.perp, back to top">
+    easy<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C" /><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" /></svg>perp
+  </a>
+  <nav class="journey" aria-label="Your journey">
+    <a href="#draw" data-step="draw"><i>01</i>Draw</a><span class="sep"></span>
+    <a href="#trade" data-step="trade"><i>02</i>Trade</a><span class="sep"></span>
+    <a href="#relax" data-step="relax"><i>03</i>Relax</a>
+  </nav>
+  <div class="nav-r">
+    <button class="ibtn" id="mode" type="button" aria-label="Switch to light mode">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" /></svg>
+    </button>
+    <a class="btn key sm" data-app href="#">Open the app</a>
+  </div>
+</header>
+
+<div class="hero" id="top">
+  <div class="stage" id="stage">
+    <svg class="sky" id="sky" aria-hidden="true">
+      <defs>
+        <radialGradient id="bloom" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stop-color="var(--bloom)" />
+          <stop offset="1" stop-color="rgba(0,0,0,0)" />
+        </radialGradient>
+        <clipPath id="inSun"><path id="sunClip" /></clipPath>
+        <clipPath id="below"><rect id="belowRect" /></clipPath>
+      </defs>
+      <ellipse id="glow" fill="url(#bloom)" />
+      <g class="grid" id="grid"></g>
+      <path id="flame" fill="#E8452C" />
+      <g clip-path="url(#inSun)">
+        <g class="gridin" id="gridIn"></g>
+        <path id="lnHist" class="chart-hist" pathLength="1" />
+        <path id="lnDraw" class="chart-draw" pathLength="1" />
+        <g id="nowtag" class="nowtag"><rect rx="8" width="48" height="22" /><text x="24" y="15" text-anchor="middle">NOW</text></g>
+        <circle id="penRing" class="pen-ring" r="11" />
+        <circle id="pen" class="pen" r="5" />
+      </g>
+      <g clip-path="url(#below)"><path id="refl" fill="var(--ink)" /></g>
+      <line id="hzL" stroke="var(--hair)" stroke-width="1" />
+      <line id="hzR" stroke="var(--hair)" stroke-width="1" />
+    </svg>
+
+    <div class="sun-copy sun-a" id="copyA">
+      <div class="mono">Perpetual futures on Solana, made plain</div>
+      <h1 class="display" id="h1">Draw where the price goes. That's your trade.</h1>
+    </div>
+    <div class="sun-copy sun-b" id="copyB">
+      <p id="lede"><span class="full">Sketch a line and easy.perp turns it into</span><span class="short">Your line becomes</span> a trade with a <b>target</b>, an <b>exit</b> and a size set by <b>what you're willing to lose</b>.<span class="long"> Every cost in dollars, before you sign.</span></p>
+    </div>
+    <div class="sun-copy sun-cta" id="copyCta">
+      <div class="cta-row">
+        <a class="btn onsun" data-app href="#">Open the app
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg></a>
+        <a class="btn onsun ghost" href="#draw">How it works</a>
+      </div>
+    </div>
+
+    <div class="copy-c" id="copyC">
+      <div class="mono">Draw · Trade · Relax</div>
+      <h2 class="display">From a line you draw <em>to a trade you understand.</em></h2>
+    </div>
+    <div class="scrollcue mono" id="cue">scroll<i></i></div>
+  </div>
+</div>
+
+<main>
+  <!-- 01 Draw -->
+  <section class="step" id="draw" data-step="draw">
+    <div class="shead reveal"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C" /><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" /></svg><span class="mono">01 of 03</span><span class="rule"></span></div>
+    <div class="layout">
+      <div class="text">
+        <h2 class="display reveal">Draw<em>.</em></h2>
+        <p class="sub reveal d1">Say what you think will happen, with a line.</p>
+        <p class="reveal d1">No order forms. Start at the Now line and sketch where the price goes. The end of your line is your target and your time. A dip you draw first becomes your entry, and your exit sits below it.</p>
+        <ul class="points reveal d2">
+          <li><span><b>Not sure yet?</b> Just pick Goes up or Goes down and easy.perp draws a sensible line for you.</span></li>
+          <li><span><b>Practise first.</b> Draw on a past day with the future hidden, then see what really happened. Play money only.</span></li>
+        </ul>
+      </div>
+      <div class="slab reveal d1">
+        <div class="cardhead"><span class="pill">SOL · 15m</span><span class="mono" id="drawState">draw from Now</span></div>
+        <div class="well">
+          <svg viewBox="0 0 400 230" aria-label="A price line with a drawn line rising from Now to a target, with the exit below" role="img">
+            <g stroke="var(--bd)"><line x1="0" x2="400" y1="46" y2="46" /><line x1="0" x2="400" y1="102" y2="102" /><line x1="0" x2="400" y1="158" y2="158" /><line x1="0" x2="400" y1="214" y2="214" /></g>
+            <rect x="214" y="0" width="186" height="230" fill="var(--soft)" opacity=".6" />
+            <path d="M0 150 C18 140 28 160 46 146 S76 120 96 132 S128 152 146 134 S180 112 214 122" fill="none" stroke="var(--tx2)" stroke-width="1.8" stroke-linecap="round" />
+            <line x1="214" y1="0" x2="214" y2="230" stroke="var(--hair)" stroke-dasharray="3 4" />
+            <g class="drawtags" id="drawTags" style="opacity:0">
+              <line x1="214" y1="42" x2="400" y2="42" stroke="var(--gain)" stroke-dasharray="4 4" />
+              <line x1="214" y1="176" x2="400" y2="176" stroke="var(--loss)" stroke-dasharray="4 4" />
+              <text x="396" y="34" text-anchor="end" fill="var(--gain)">target $106.00</text>
+              <text x="396" y="192" text-anchor="end" fill="var(--loss)">exit $95.96</text>
+            </g>
+            <path id="drawLine" d="M214 122 C226 138 240 156 254 152 S290 96 316 74 S356 46 368 42" fill="none" stroke="var(--ink)" stroke-width="3.2" stroke-linecap="round" pathLength="1" style="stroke-dasharray:1 1;stroke-dashoffset:1" />
+            <circle id="drawPen" r="5.5" fill="var(--ink)" cx="214" cy="122" />
+            <rect x="190" y="208" width="48" height="20" rx="8" fill="var(--ink)" /><text x="214" y="222" text-anchor="middle" font-family="IBM Plex Mono" font-size="10.5" fill="var(--bg)">NOW</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 Trade -->
+  <section class="step" id="trade" data-step="trade">
+    <div class="shead reveal"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C" /><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" /></svg><span class="mono">02 of 03</span><span class="rule"></span></div>
+    <div class="layout flip">
+      <div class="text">
+        <h2 class="display reveal">Trade<em>.</em></h2>
+        <p class="sub reveal d1">See the whole trade in dollars. Then sign.</p>
+        <p class="reveal d1">Pick what you're willing to lose. The trade is sized so hitting your exit costs about that, with fees and holding costs already counted. Leverage changes what you put in, never what you lose.</p>
+        <ul class="points reveal d2">
+          <li><span><b>One small fee.</b> easy.perp adds 0.05% of the trade size when you open. The market's own costs are shown in dollars next to it.</span></li>
+          <li><span><b>Holding cost, compared.</b> See what keeping the trade open costs here next to Binance, Bybit, OKX and Hyperliquid.</span></li>
+          <li><span><b>Sign in your way.</b> Google, email or your own wallet app. Trades open on Jupiter Perps, on Solana.</span></li>
+        </ul>
+      </div>
+      <div class="slab reveal d1">
+        <div class="cardhead"><span class="pill">Long SOL · 5×</span><span class="mono">by 18:30</span></div>
+        <div class="seg" aria-hidden="true"><span>$50</span><span class="on">$100</span><span>$250</span><span>Max</span></div>
+        <div class="outc">
+          <div class="w"><small>Win at target</small><strong>+$38</strong></div>
+          <div class="l"><small>Lose at exit</small><strong>−$13</strong></div>
+        </div>
+        <div class="rows">
+          <div><span>Put in</span><b>$100</b></div>
+          <div><span>Costs, all in</span><b>$0.38</b></div>
+          <div><span>Forced close at</span><b>$80.69</b></div>
+        </div>
+        <div class="fakekey">Open trade</div>
+        <p class="mono" style="margin:12px 0 0;text-align:center">Example numbers from a $100 trade drawn in the app</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 Relax -->
+  <section class="step" id="relax" data-step="relax">
+    <div class="shead reveal"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C" /><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" /></svg><span class="mono">03 of 03</span><span class="rule"></span></div>
+    <div class="layout">
+      <div class="text">
+        <h2 class="display reveal">Relax<em>.</em></h2>
+        <p class="sub reveal d1">Your plan travels with the trade.</p>
+        <p class="reveal d1">The target and exit you drew go with the trade, so you don't have to watch the screen. Look in whenever you like: one bar shows where the price is between your exit and your target.</p>
+        <ul class="points reveal d2">
+          <li><span><b>No surprises.</b> The forced-close price is always on screen, next to what you've paid so far.</span></li>
+          <li><span><b>See what others draw.</b> Browse other people's trade ideas, see how they're doing, and take one in a tap.</span></li>
+        </ul>
+      </div>
+      <div class="slab reveal d1">
+        <div class="cardhead"><span class="pill">Long SOL · open</span><span class="pill g"><i></i>Going your way</span></div>
+        <div class="bar"><span class="now"></span></div>
+        <div class="bar-l"><span class="e">exit $95.96</span><span class="mono">entry $98.40</span><span class="t">target $106.00</span></div>
+        <div class="calm">
+          <div><small>Put in</small><b>$100</b></div>
+          <div><small>Forced close at</small><b>$80.69</b></div>
+        </div>
+      </div>
+    </div>
+    <div class="callout reveal" role="note">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 2.8 19.5h18.4L12 3.5Z" /><path d="M12 10v4.5M12 17.2v.1" /></svg>
+      <div><b>Relaxed, not risk-free.</b><p>Leverage can close a trade early at the forced-close price, and you can lose everything you put in. Only trade money you can afford to lose. Nothing here is financial advice.</p></div>
+    </div>
+  </section>
+
+  <section class="step final" id="start">
+    <svg class="sun reveal" viewBox="0 0 64 64" aria-hidden="true"><path d="M8.463 45.23A27 27 0 1 1 55.537 45.23Z" fill="#E8452C" /><path d="M11.032 49.01A27 27 0 0 0 52.968 49.01Z" fill="var(--ink)" /></svg>
+    <h2 class="display reveal">Draw your first trade.</h2>
+    <p class="reveal d1">Open the app, pick SOL, ETH or BTC, and sketch where you think it goes. You'll see the whole trade before anything happens.</p>
+    <div class="cta-row reveal d2"><a class="btn key" data-app href="#">Open the app</a><a class="btn" data-app data-path="#practice" href="#">Practise first</a></div>
+  </section>
+</main>
+
+<footer>
+  <a class="wordmark display" href="#top" aria-label="easy.perp, back to top" style="font-size:20px">easy<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C" /><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" /></svg>perp</a>
+  <nav aria-label="Footer"><a href="#draw">Draw</a><a href="#trade">Trade</a><a href="#relax">Relax</a><a data-app href="#">App</a></nav>
+  <span>© 2026 easy.perp · Not financial advice</span>
+</footer>
+
+<script>
+// The app's address. One place to change it.
+const APP_URL = "https://easyperp-v2.jadhav-rushikesh-ggl.workers.dev";
+document.querySelectorAll("[data-app]").forEach((a) => { a.href = APP_URL + "/" + (a.dataset.path || ""); });
+
+const root = document.documentElement;
+const $ = (id) => document.getElementById(id);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const span = (p, a, b) => clamp((p - a) / (b - a));
+const ease = (t) => t * t * (3 - 2 * t);
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// ---------- light and dark ----------
+const modeBtn = $("mode");
+let col = {};
+function hex(c) { const m = c.trim().match(/^#([0-9a-f]{6})$/i); if (!m) return [245, 245, 242]; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+function readColors() { col.bg = hex(getComputedStyle(root).getPropertyValue("--bg")); }
+const rgb = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
+function setMode(m) {
+  if (m === "light") root.dataset.mode = "light"; else delete root.dataset.mode;
+  modeBtn.setAttribute("aria-label", m === "light" ? "Switch to dark mode" : "Switch to light mode");
+  document.querySelector('meta[name="theme-color"]').content = m === "light" ? "#D8D8D3" : "#1C1C1F";
+  try { localStorage.setItem("ep.site.mode", m); } catch {}
+  readColors(); frame();
+}
+modeBtn.addEventListener("click", () => setMode(root.dataset.mode === "light" ? "dark" : "light"));
+
+// ---------- hero ----------
+// Start: a big rising sun holds the chart line and the copy, on both sides of the line.
+// Scroll: the copy leaves, the line sinks to the horizon and becomes the gap, the sun settles to logo size,
+// and its reflection rises below. Geometry is the Daybreak display cut: horizon 0.56r below centre, gap 0.14r.
+const stage = $("stage"), hero = document.querySelector(".hero");
+const el = {};
+["flame", "refl", "lnHist", "lnDraw", "pen", "penRing", "hzL", "hzR", "nowtag", "glow", "grid", "gridIn", "sunClip", "belowRect", "copyA", "copyB", "copyCta", "copyC", "cue", "h1", "lede", "nav"].forEach((k) => (el[k] = $(k)));
+el.hist = el.lnHist; el.draw = el.lnDraw;
+const INK = [14, 14, 16];
+let V = {}, histU = [], drawU = [], drawIn = reduce ? 1 : 0;
+
+// A fixed pseudo-random sequence, so the line looks the same on every visit.
+function rnd(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
+
+// The hero line runs steeply from lower left to upper right, so the copy can sit on either side of it:
+// headline above and left, explanation below and right, buttons centred under both.
+// Anchors: S where the past comes up out of the horizon, N = Now, D = the dip you draw first, E = your target.
+let JH = [], JD = [];
+function buildLine() {
+  const r = rnd(7);
+  JH = Array.from({ length: 30 }, (_, i) => (r() - 0.5) * (i % 3 === 0 ? 1.6 : 1));
+  JD = [0.02, -0.05, 0.035, -0.04, 0.02];
+}
+function anchors(cx, cy, R, W, mobile) {
+  if (mobile) return { S: [-0.1 * W, cy + 0.62 * R], N: [0.35 * W, cy + 0.02 * R], D: [0.41 * W, cy + 0.09 * R], E: [0.9 * W, cy - 0.44 * R] };
+  return { S: [cx - 1.0 * R, cy + 0.75 * R], N: [cx - 0.1 * R, cy + 0.03 * R], D: [cx - 0.01 * R, cy + 0.11 * R], E: [cx + 0.62 * R, cy - 0.53 * R] };
+}
+function linePoints(A, R) {
+  const L = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  const hist = JH.map((j, i) => { const t = i / (JH.length - 1); const pt = L(A.S, A.N, t); return [pt[0], pt[1] + (i === JH.length - 1 ? 0 : j * 0.07 * R)]; });
+  const draw = [A.N, A.D];
+  JD.forEach((j, i) => { const pt = L(A.D, A.E, (i + 1) / (JD.length + 1)); draw.push([pt[0], pt[1] + j * R]); });
+  draw.push(A.E);
+  return { hist, draw };
+}
+const sharp = (pts) => pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join("");
+
+function measure() {
+  const W = stage.clientWidth, H = stage.clientHeight, mobile = W < 760;
+  const Rb = mobile ? Math.min(W * 0.98, (H - 110) / 1.56) : Math.min(W * 0.44, (H - 104) / 1.56);
+  const Rs = mobile ? Math.min(W * 0.3, H * 0.15) : Math.min(W * 0.17, H * 0.26);
+  V = { W, H, mobile, Rb, Rs, hyb: H - (mobile ? 40 : 26), hys: mobile ? H * 0.44 : H * 0.5 };
+
+  // Copy is laid out for the starting sun, on either side of the line.
+  const cx = W / 2, cy = V.hyb - 0.56 * Rb;
+  if (mobile) {
+    el.h1.style.fontSize = "30px";
+    Object.assign(el.copyA.style, { left: "20px", width: 0.7 * W - 20 + "px", bottom: H - (cy - 0.33 * Rb) + "px" });
+    Object.assign(el.copyB.style, { left: 0.32 * W + "px", width: 0.68 * W - 16 + "px", top: cy + 0.1 * Rb + "px" });
+    el.lede.style.fontSize = "14px";
+  } else {
+    el.h1.style.fontSize = Math.min(56, Rb * 0.092) + "px";
+    Object.assign(el.copyA.style, { left: cx - 0.76 * Rb + "px", width: 0.84 * Rb + "px", bottom: H - (cy - 0.18 * Rb) + "px" });
+    Object.assign(el.copyB.style, { left: cx + 0.14 * Rb + "px", width: 0.7 * Rb + "px", top: cy + 0.06 * Rb + "px" });
+    el.lede.style.fontSize = Math.min(17, Math.max(15, Rb * 0.036)) + "px";
+  }
+  // Buttons centred, sitting just above the horizon.
+  const ctaH = mobile ? 44 : 48;
+  Object.assign(el.copyCta.style, { left: "50%", width: Math.min(W - 24, 420) + "px", top: cy + 0.49 * Rb - ctaH - 0.035 * Rb + "px" });
+
+  let gl = "";
+  const step = mobile ? 56 : 84;
+  for (let y = 0; y < H; y += step) gl += `<line x1="0" x2="${W}" y1="${y}" y2="${y}"/>`;
+  el.grid.innerHTML = gl;
+  el.gridIn.innerHTML = gl + Array.from({ length: Math.ceil(W / step) }, (_, i) => `<line y1="0" y2="${H}" x1="${i * step}" x2="${i * step}"/>`).join("");
+  frame();
+}
+
+function smooth(pts) {
+  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    d += `C${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)} ${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+
+let target = 0, shown = 0;
+function frame() {
+  if (!V.W) return;
+  const { W, H, mobile } = V;
+  const p = shown;
+  const out = ease(span(p, 0.02, 0.16));      // copy leaves
+  const sink = ease(span(p, 0.06, 0.26));     // line sinks to the horizon and flattens
+  const cut = ease(span(p, 0.2, 0.3));        // line becomes the gap
+  const settle = ease(span(p, 0.26, 0.58));   // sun settles to logo size
+  const rise = easeOut(span(p, 0.52, 0.78));  // reflection rises
+  const copyIn = ease(span(p, 0.76, 0.92));
+
+  const R = lerp(V.Rb, V.Rs, settle), hy = lerp(V.hyb, V.hys, settle);
+  const cx = W / 2, cy = hy - 0.56 * R, g = 0.14 * R;
+  const y1 = hy - g / 2, dx1 = Math.sqrt(R * R - (y1 - cy) ** 2);
+  const y2 = hy + g / 2, dx2 = Math.sqrt(R * R - (y2 - cy) ** 2);
+  el.flame.setAttribute("d", `M${cx - dx1} ${y1}A${R} ${R} 0 1 1 ${cx + dx1} ${y1}Z`);
+  el.refl.setAttribute("d", `M${cx - dx2} ${y2}A${R} ${R} 0 0 0 ${cx + dx2} ${y2}Z`);
+  // The line shows only on the sun: above the horizon at first, down to the bottom of the gap once it sinks into it.
+  const yc = lerp(y1, y2 + 1, span(p, 0.12, 0.2)), dxc = Math.sqrt(Math.max(0, R * R - (yc - cy) ** 2));
+  el.sunClip.setAttribute("d", `M${cx - dxc} ${yc}A${R} ${R} 0 1 1 ${cx + dxc} ${yc}Z`);
+  el.belowRect.setAttribute("x", 0); el.belowRect.setAttribute("y", y2 - 0.5); el.belowRect.setAttribute("width", W); el.belowRect.setAttribute("height", H);
+  el.glow.setAttribute("cx", cx); el.glow.setAttribute("cy", cy); el.glow.setAttribute("rx", R * 2.3); el.glow.setAttribute("ry", R * 1.7);
+  el.gridIn.style.opacity = 1 - sink;
+
+  // The line: base sits just above the sun's centre, then sinks to the horizon and flattens.
+  const A = anchors(cx, cy, R, W, mobile), LP = linePoints(A, R);
+  const flatten = ([x, y]) => [x, lerp(y, hy, sink)];
+  const H2 = LP.hist.map(flatten), D2 = LP.draw.map(flatten);
+  el.hist.setAttribute("d", sharp(H2));
+  el.draw.setAttribute("d", sharp(D2));
+  const hIn = clamp(drawIn / 0.45), dIn = clamp((drawIn - 0.45) / 0.55);
+  el.hist.style.strokeDasharray = el.draw.style.strokeDasharray = "1 1";
+  el.hist.style.strokeDashoffset = 1 - hIn; el.draw.style.strokeDashoffset = 1 - dIn;
+  // Near-black on the flame, then the page colour at the gap's width.
+  el.draw.style.stroke = rgb(INK, col.bg, cut);
+  el.draw.style.strokeWidth = lerp(3.2, g, cut).toFixed(2);
+  el.hist.style.stroke = cut ? rgb(INK, col.bg, cut) : "rgba(14,14,16,.55)";
+  el.hist.style.strokeWidth = lerp(1.8, g, cut).toFixed(2);
+  const gone = span(p, 0.3, 0.36); // the sun is already cut at the horizon, so the line can go
+  el.hist.style.opacity = el.draw.style.opacity = 1 - gone;
+
+  const last = D2[D2.length - 1];
+  let px = last[0], py = last[1];
+  if (dIn < 1) { const L = el.draw.getTotalLength(); const pt = el.draw.getPointAtLength(L * dIn); px = pt.x; py = pt.y; }
+  const penVis = (dIn > 0 ? 1 : 0) * (1 - sink);
+  el.pen.setAttribute("cx", px); el.pen.setAttribute("cy", py); el.pen.style.opacity = penVis;
+  el.penRing.setAttribute("cx", px); el.penRing.setAttribute("cy", py); el.penRing.style.opacity = penVis * 0.8;
+  const NN = flatten(A.N);
+  el.nowtag.setAttribute("transform", `translate(${NN[0] - 58} ${NN[1] - 11})`);
+  el.nowtag.style.opacity = clamp(hIn * 2 - 1) * (1 - out);
+
+  // Horizon outside the sun, a gap away from it.
+  const edge = Math.sqrt(R * R - (0.56 * R) ** 2) + g;
+  el.hzL.setAttribute("x1", 0); el.hzL.setAttribute("x2", Math.max(0, cx - edge)); el.hzR.setAttribute("x1", Math.min(W, cx + edge)); el.hzR.setAttribute("x2", W);
+  for (const l of [el.hzL, el.hzR]) { l.setAttribute("y1", hy); l.setAttribute("y2", hy); l.style.opacity = cut; }
+
+  el.refl.setAttribute("transform", `translate(0 ${((1 - rise) * R * 0.5).toFixed(1)})`);
+  el.refl.style.opacity = rise;
+
+  // Copy on either side of the line; it leaves before the sun moves.
+  el.copyA.style.opacity = el.copyB.style.opacity = el.copyCta.style.opacity = 1 - out;
+  el.copyA.style.transform = `translate(${-out * 24}px, ${-out * 24}px)`;
+  el.copyB.style.transform = `translate(${out * 24}px, ${out * 24}px)`;
+  el.copyCta.style.transform = `translate(-50%, ${out * 24}px)`;
+  el.copyA.style.visibility = el.copyB.style.visibility = el.copyCta.style.visibility = out > 0.98 ? "hidden" : "";
+  el.copyC.style.top = (hy + 0.44 * R + (mobile ? 26 : 36)) + "px";
+  el.copyC.style.opacity = copyIn;
+  el.copyC.style.transform = `translate(-50%, ${(1 - copyIn) * 24}px)`;
+  el.cue.style.opacity = 1 - ease(span(p, 0, 0.05));
+  el.nav.classList.toggle("solid", p > 0.3);
+}
+
+// Smooth scroll-linked motion: the scene eases toward where the page is, instead of jumping with each wheel step.
+let ticking = false;
+function readScroll() {
+  const total = hero.offsetHeight - stage.offsetHeight;
+  target = clamp(-hero.getBoundingClientRect().top / total);
+  if (!ticking) { ticking = true; requestAnimationFrame(loop); }
+}
+function loop() {
+  const d = target - shown;
+  shown = reduce || Math.abs(d) < 0.0004 ? target : shown + d * 0.11;
+  frame(); drawSection();
+  if (shown !== target) requestAnimationFrame(loop); else ticking = false;
+}
+
+// ---------- Draw step: the line draws as you scroll past it ----------
+const dl = $("drawLine"), dpen = $("drawPen"), dtags = $("drawTags"), dstate = $("drawState"), dsec = $("draw");
+let dShown = 0;
+function drawSection() {
+  const r = dsec.getBoundingClientRect(), vh = innerHeight;
+  const t = reduce ? 1 : clamp((vh * 0.85 - r.top) / (vh * 0.7));
+  dShown = reduce ? t : dShown + (t - dShown) * 0.14;
+  dl.style.strokeDashoffset = 1 - dShown;
+  const L = dl.getTotalLength(), pt = dl.getPointAtLength(L * dShown);
+  dpen.setAttribute("cx", pt.x); dpen.setAttribute("cy", pt.y);
+  dtags.style.opacity = clamp((dShown - 0.85) / 0.15);
+  dstate.textContent = dShown > 0.98 ? "target and exit set" : dShown > 0.02 ? "drawing…" : "draw from Now";
+  if (Math.abs(t - dShown) > 0.001 && !reduce) requestAnimationFrame(drawSection);
+}
+
+// ---------- journey menu follows the page ----------
+const links = [...document.querySelectorAll(".journey a")];
+const steps = [...document.querySelectorAll("section[data-step]")];
+function journey() {
+  const mid = innerHeight * 0.45;
+  let on = null;
+  for (const s of steps) { const r = s.getBoundingClientRect(); if (r.top < mid && r.bottom > mid) on = s.dataset.step; }
+  links.forEach((a) => { const is = a.dataset.step === on; a.classList.toggle("on", is); if (is) a.setAttribute("aria-current", "step"); else a.removeAttribute("aria-current"); });
+}
+
+// ---------- start ----------
+try { if (localStorage.getItem("ep.site.mode") === "light") root.dataset.mode = "light"; } catch {}
+modeBtn.setAttribute("aria-label", root.dataset.mode === "light" ? "Switch to dark mode" : "Switch to light mode");
+readColors(); buildLine(); measure(); readScroll(); shown = target; frame(); drawSection(); journey();
+addEventListener("scroll", () => { readScroll(); journey(); requestAnimationFrame(drawSection); }, { passive: true });
+addEventListener("resize", () => { measure(); readScroll(); });
+if (!reduce) {
+  const t0 = performance.now(), dur = 2400;
+  (function tick(now) { drawIn = clamp((now - t0 - 300) / dur); frame(); if (drawIn < 1) requestAnimationFrame(tick); })(t0);
+}
+
+const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -10% 0px" });
+document.querySelectorAll(".reveal").forEach((n) => io.observe(n));
+</script>
+</body>
+</html>
