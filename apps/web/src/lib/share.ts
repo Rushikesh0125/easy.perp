@@ -21,15 +21,16 @@ export interface CardData {
 }
 
 const C = {
-  bg: "#11100E",
-  s1: "#1A1916",
-  ink: "#ECE5D2",
-  tx2: "#B2AA97",
-  tx3: "#8B8475",
-  gain: "#8FCFA2",
-  loss: "#FF7650",
+  // Daybreak dark: black card, porcelain text (concepts/brand-kit/daybreak/tokens).
+  bg: "#070708",
+  s1: "#0D0D0F",
+  ink: "#F5F5F2",
+  tx2: "#9B9B96",
+  tx3: "#7A7A76",
+  gain: "#8FE3B5",
+  loss: "#FF8F7D",
   brand: "#E8452C",
-  line: "rgba(236,229,210,.14)",
+  line: "rgba(245,245,242,.14)",
 };
 
 export function drawCard(d: CardData, scale = 1): HTMLCanvasElement {

@@ -1,0 +1,496 @@
+/* Preview themes: four more UI styles, opt-in from the URL (?theme=swiss | brutal | terminal | midnight).
+   Each one only reassigns design tokens and a few shape rules, so the app's layout is untouched. */
+
+/* ======================= Swiss: white, sharp, hairline grid ======================= */
+html.theme-swiss .app {
+  --fb: "Archivo", system-ui, sans-serif;
+  --r-xl: 2px;
+  --r-l: 2px;
+  --r-m: 0px;
+  --r-s: 0px;
+  --bw: 1px;
+  --bw2: 1px;
+  --elev: none;
+  --grain: none;
+}
+html.theme-swiss .app:not([data-mode="dark"]) {
+  --bg: #ffffff;
+  --s1: #ffffff;
+  --s2: #f2f2f2;
+  --stone: #e4e4e4;
+  --ink: #0a0a0a;
+  --tx: #0a0a0a;
+  --tx2: #4a4a4a;
+  --tx3: #6b6b6b;
+  --line2: #0a0a0a;
+  --line3: #e4e4e4;
+  --bd: #0a0a0a;
+  --gain: #0b7a3b;
+  --gainf: #e3f3e8;
+  --loss: #c8102e;
+  --lossf: #fbe3e7;
+  --sel: #0a0a0a;
+  --onsel: #fff;
+  --ind: #0a0a0a;
+}
+html.theme-swiss .app[data-mode="dark"] {
+  --bg: #000;
+  --s1: #000;
+  --s2: #111;
+  --stone: #1f1f1f;
+  --ink: #fff;
+  --tx: #fff;
+  --tx2: #b5b5b5;
+  --tx3: #8a8a8a;
+  --line2: #fff;
+  --line3: #262626;
+  --bd: #fff;
+  --gain: #4ade80;
+  --gainf: #0d2a18;
+  --loss: #ff5a6e;
+  --lossf: #2e0d13;
+  --sel: #fff;
+  --onsel: #000;
+  --ind: #fff;
+}
+html.theme-swiss .app .btn.pri:not(.sm):not(:disabled) {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ======================= Neo-brutal: butter yellow, thick ink, hard shadows ======================= */
+html.theme-brutal .app {
+  --r-xl: 14px;
+  --r-l: 12px;
+  --r-m: 10px;
+  --r-s: 6px;
+  --bw: 2px;
+  --bw2: 2.5px;
+  --grain: none;
+}
+html.theme-brutal .app:not([data-mode="dark"]) {
+  --bg: #ffe39a;
+  --s1: #fffdf5;
+  --s2: #fff1c7;
+  --stone: #f4d570;
+  --ink: #111;
+  --tx: #111;
+  --tx2: #3d3a30;
+  --tx3: #5c574a;
+  --line2: #111;
+  --line3: rgba(17, 17, 17, 0.18);
+  --bd: #111;
+  --gain: #0b7a3b;
+  --gainf: #b8f2c9;
+  --loss: #c8102e;
+  --lossf: #ffc2cc;
+  --sel: #111;
+  --onsel: #fffdf5;
+  --shadow: #111;
+  --ind: #3a2fd6;
+  --elev: 6px 6px 0 #111;
+}
+html.theme-brutal .app[data-mode="dark"] {
+  --bg: #1b1533;
+  --s1: #261e45;
+  --s2: #31285a;
+  --stone: #3d3370;
+  --ink: #fff3d6;
+  --tx: #fff3d6;
+  --tx2: #d4c8ad;
+  --tx3: #aa9f88;
+  --line2: #fff3d6;
+  --line3: rgba(255, 243, 214, 0.16);
+  --bd: #fff3d6;
+  --gain: #5ff59a;
+  --gainf: #1c3b2c;
+  --loss: #ff6b81;
+  --lossf: #4a1d2a;
+  --sel: #ffe39a;
+  --onsel: #111;
+  --shadow: #e8452c;
+  --ind: #b7adff;
+  --elev: 6px 6px 0 #e8452c;
+}
+html.theme-brutal .app .btn.pri:not(.sm):not(:disabled) {
+  border-radius: 10px;
+  border: 2.5px solid var(--bd);
+  box-shadow: 4px 4px 0 var(--bd);
+}
+
+/* ======================= Terminal: black, mono, flat lines ======================= */
+html.theme-terminal .app {
+  --fb: "IBM Plex Mono", ui-monospace, monospace;
+  --fd: "IBM Plex Mono", ui-monospace, monospace;
+  --r-xl: 0px;
+  --r-l: 0px;
+  --r-m: 0px;
+  --r-s: 0px;
+  --bw: 1px;
+  --bw2: 1px;
+  --elev: none;
+  --grain: none;
+}
+html.theme-terminal .app[data-mode="dark"] {
+  --bg: #000;
+  --s1: #070707;
+  --s2: #101010;
+  --stone: #1a1a1a;
+  --ink: #e8e8e8;
+  --tx: #e8e8e8;
+  --tx2: #a0a0a0;
+  --tx3: #767676;
+  --line2: #3a3a3a;
+  --line3: #1c1c1c;
+  --bd: #2e2e2e;
+  --gain: #39ff88;
+  --gainf: #062414;
+  --loss: #ff4d4d;
+  --lossf: #2a0909;
+  --warn: #ffcc33;
+  --sel: #39ff88;
+  --onsel: #000;
+  --ind: #5cc8ff;
+}
+html.theme-terminal .app:not([data-mode="dark"]) {
+  --bg: #f5f5ef;
+  --s1: #fbfbf7;
+  --s2: #ececE4;
+  --stone: #dedcd2;
+  --ink: #111;
+  --tx: #111;
+  --tx2: #4a4a44;
+  --tx3: #6a6a62;
+  --line2: #b8b6ac;
+  --line3: #e2e0d6;
+  --bd: #c9c7bd;
+  --gain: #087a3a;
+  --gainf: #dcf2e3;
+  --loss: #c41d1d;
+  --lossf: #f8dede;
+  --sel: #111;
+  --onsel: #f5f5ef;
+  --ind: #0a5fa8;
+}
+html.theme-terminal .app .btn.pri:not(.sm):not(:disabled) {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ======================= Midnight: deep navy ink, soft and rounded ======================= */
+html.theme-midnight .app {
+  --r-xl: 24px;
+  --r-l: 16px;
+  --r-m: 12px;
+  --r-s: 8px;
+  --bw: 1px;
+  --bw2: 1px;
+  --grain: none;
+}
+html.theme-midnight .app[data-mode="dark"] {
+  --bg: #0a0f1f;
+  --s1: #111833;
+  --s2: #19224a;
+  --stone: #222d5c;
+  --ink: #eef0fa;
+  --tx: #eef0fa;
+  --tx2: #a7aecb;
+  --tx3: #7d85a8;
+  --line2: rgba(238, 240, 250, 0.14);
+  --line3: rgba(238, 240, 250, 0.06);
+  --bd: rgba(238, 240, 250, 0.09);
+  --gain: #4ade9b;
+  --gainf: #0f3a2c;
+  --loss: #ff6b81;
+  --lossf: #3e1626;
+  --sel: #eef0fa;
+  --onsel: #0a0f1f;
+  --ind: #9db0ff;
+  --elev: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+html.theme-midnight .app:not([data-mode="dark"]) {
+  --bg: #eaeef8;
+  --s1: #ffffff;
+  --s2: #e1e7f4;
+  --stone: #cfd8ec;
+  --ink: #0a0f1f;
+  --tx: #0a0f1f;
+  --tx2: #4a5275;
+  --tx3: #6a7295;
+  --line2: rgba(10, 15, 31, 0.14);
+  --line3: rgba(10, 15, 31, 0.06);
+  --bd: rgba(10, 15, 31, 0.08);
+  --gain: #0d7a4d;
+  --gainf: #d5f2e5;
+  --loss: #c4244a;
+  --lossf: #fbdde4;
+  --sel: #0a0f1f;
+  --onsel: #fff;
+  --ind: #3653c2;
+  --elev: 0 1px 2px rgba(10, 15, 31, 0.04), 0 16px 40px rgba(10, 15, 31, 0.08);
+}
+html.theme-midnight .app {
+  background: radial-gradient(70% 50% at 50% 0%, rgba(54, 83, 194, 0.22), transparent 70%), var(--bg);
+}
+html.theme-midnight .app .btn.pri:not(.sm):not(:disabled) {
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(232, 69, 44, 0.35);
+}
+
+/* The Draw tool button has its own brand offset; match each style. */
+html.theme-swiss .app .tbtn.draw.on,
+html.theme-terminal .app .tbtn.draw.on {
+  box-shadow: none;
+}
+html.theme-brutal .app .tbtn.draw.on {
+  box-shadow: 4px 4px 0 var(--bd);
+}
+html.theme-midnight .app .tbtn.draw.on {
+  box-shadow: 0 8px 24px rgba(232, 69, 44, 0.35);
+}
+
+/* ======================= Editorial: black and white canvas, one signature accent =======================
+   Model: Robinhood 2024 and Phantom. Neutrals carry the whole UI; flame is the only colour and
+   marks every action and active state. Black text on flame passes AA (white does not). */
+html.theme-editorial .app {
+  --r-xl: 20px;
+  --r-l: 14px;
+  --r-m: 10px;
+  --r-s: 6px;
+  --bw: 1px;
+  --bw2: 1px;
+  --grain: none;
+  --elev: none;
+}
+html.theme-editorial .app:not([data-mode="dark"]) {
+  --bg: #ffffff;
+  --s1: #f5f5f4;
+  --s2: #ebebea;
+  --stone: #dededc;
+  --ink: #0b0b0b;
+  --tx: #0b0b0b;
+  --tx2: #55554f;
+  --tx3: #6e6e68;
+  --line2: rgba(11, 11, 11, 0.14);
+  --line3: rgba(11, 11, 11, 0.06);
+  --bd: transparent;
+  --gain: #0f7a3d;
+  --gainf: #e1f3e7;
+  --loss: #b8124a;
+  --lossf: #fbe1ea;
+  --sel: #e8452c;
+  --onsel: #0b0b0b;
+  --ind: #0b0b0b;
+}
+html.theme-editorial .app[data-mode="dark"] {
+  --bg: #000;
+  --s1: #0f0f0f;
+  --s2: #1a1a1a;
+  --stone: #262626;
+  --ink: #fafafa;
+  --tx: #fafafa;
+  --tx2: #a3a3a3;
+  --tx3: #7a7a7a;
+  --line2: rgba(250, 250, 250, 0.14);
+  --line3: rgba(250, 250, 250, 0.06);
+  --bd: transparent;
+  --gain: #5ee08f;
+  --gainf: #0c2a19;
+  --loss: #ff6b9a;
+  --lossf: #331020;
+  --sel: #e8452c;
+  --onsel: #0b0b0b;
+  --ind: #fafafa;
+}
+html.theme-editorial .app .btn.pri:not(.sm):not(:disabled),
+html.theme-editorial .app .tbtn.draw.on {
+  background: #e8452c;
+  color: #0b0b0b;
+  border-color: #e8452c;
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+/* ======================= Pro desk: near-black, dense, mono numbers =======================
+   Model: Hyperliquid and other perp DEXs. Blue-black canvas, mint and coral for long and short,
+   tabular figures so prices don't jitter, tighter spacing and small radii. */
+html.theme-desk .app {
+  --r-xl: 8px;
+  --r-l: 6px;
+  --r-m: 4px;
+  --r-s: 3px;
+  --bw: 1px;
+  --bw2: 1px;
+  --sp3: 10px;
+  --sp4: 12px;
+  --sp5: 14px;
+  --sp6: 18px;
+  --grain: none;
+  --elev: none;
+  font-variant-numeric: tabular-nums;
+}
+html.theme-desk .app[data-mode="dark"] {
+  --bg: #04060c;
+  --s1: #0b0f19;
+  --s2: #121826;
+  --stone: #1a2234;
+  --ink: #e6eaf2;
+  --tx: #e6eaf2;
+  --tx2: #8b95a8;
+  --tx3: #6b7486;
+  --line2: #1f2738;
+  --line3: #131a28;
+  --bd: #1a2132;
+  --gain: #50e3b4;
+  --gainf: #0a2a23;
+  --loss: #ff6b6b;
+  --lossf: #2e1216;
+  --warn: #f5c451;
+  --sel: #50e3b4;
+  --onsel: #04060c;
+  --ind: #7aa2ff;
+}
+html.theme-desk .app:not([data-mode="dark"]) {
+  --bg: #f4f6fa;
+  --s1: #ffffff;
+  --s2: #eef1f6;
+  --stone: #e1e6ef;
+  --ink: #0b0f19;
+  --tx: #0b0f19;
+  --tx2: #4f5a6e;
+  --tx3: #677286;
+  --line2: #d5dbe6;
+  --line3: #e8ecf3;
+  --bd: #dfe4ee;
+  --gain: #067a5b;
+  --gainf: #dcf4ec;
+  --loss: #c4262e;
+  --lossf: #fbe2e3;
+  --sel: #0b0f19;
+  --onsel: #fff;
+  --ind: #2c5ad6;
+}
+html.theme-desk .app .btn.pri:not(.sm):not(:disabled),
+html.theme-desk .app .tbtn.draw.on {
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+/* Chart tags pair ink with --onsel; Editorial's --onsel is dark (for text on flame), so give the tags the page colour. */
+html.theme-editorial .app .tag.entry text,
+html.theme-editorial .app .tag.now text {
+  fill: var(--bg);
+}
+
+/* ======================= Flare: near-black, flame glow, orange-tinted actives =======================
+   From the reference: one flame accent, tinted (not solid) selected tabs, a single solid main button,
+   a glowing outline on the trade card, bright red and green candles, faint star dust behind. */
+html.theme-flare .app {
+  --r-xl: 20px;
+  --r-l: 16px;
+  --r-m: 10px;
+  --r-s: 8px;
+  --bw: 1px;
+  --bw2: 1px;
+  --grain: none;
+  --flare: #e5481b;
+  --flare-hi: #ff6a3d;
+}
+html.theme-flare .app[data-mode="dark"] {
+  --bg: #0a0807;
+  --s1: #121010;
+  --s2: #1a1716;
+  --stone: #242020;
+  --ink: #f5f2f0;
+  --tx: #f5f2f0;
+  --tx2: #a19a96;
+  --tx3: #7d7672;
+  --line2: rgba(255, 255, 255, 0.1);
+  --line3: rgba(255, 255, 255, 0.05);
+  --bd: rgba(255, 255, 255, 0.07);
+  --gain: #3ddc6a;
+  --gainf: #0f2a18;
+  --gaint: 61, 220, 106;
+  --loss: #ff3b3b;
+  --lossf: #2e0f0f;
+  --losst: 255, 59, 59;
+  --sel: rgba(229, 72, 27, 0.2);
+  --onsel: #ff7a4d;
+  --ind: #ff9a6b;
+  --tint: rgba(229, 72, 27, 0.18);
+  --elev: 0 24px 60px rgba(0, 0, 0, 0.55);
+  --sky: radial-gradient(55% 40% at 100% 0%, rgba(229, 72, 27, 0.45), transparent 70%),
+    radial-gradient(1px 1px at 12% 8%, rgba(255, 255, 255, 0.35), transparent 60%),
+    radial-gradient(1px 1px at 34% 3%, rgba(255, 255, 255, 0.25), transparent 60%),
+    radial-gradient(1px 1px at 58% 6%, rgba(255, 255, 255, 0.3), transparent 60%),
+    radial-gradient(1px 1px at 76% 12%, rgba(255, 255, 255, 0.2), transparent 60%),
+    radial-gradient(1px 1px at 22% 18%, rgba(255, 255, 255, 0.2), transparent 60%);
+}
+html.theme-flare .app:not([data-mode="dark"]) {
+  --bg: #f6f3f1;
+  --s1: #ffffff;
+  --s2: #f3efec;
+  --stone: #e9e3df;
+  --ink: #14100e;
+  --tx: #14100e;
+  --tx2: #5e5550;
+  --tx3: #776e69;
+  --line2: rgba(20, 16, 14, 0.12);
+  --line3: rgba(20, 16, 14, 0.05);
+  --bd: rgba(20, 16, 14, 0.08);
+  --gain: #0f8a3c;
+  --gainf: #dff5e6;
+  --gaint: 15, 138, 60;
+  --loss: #d42020;
+  --lossf: #fbe0e0;
+  --losst: 212, 32, 32;
+  --sel: rgba(229, 72, 27, 0.12);
+  --onsel: #b8360f;
+  --ind: #b8360f;
+  --tint: rgba(229, 72, 27, 0.1);
+  --elev: 0 1px 2px rgba(20, 16, 14, 0.04), 0 18px 44px rgba(20, 16, 14, 0.07);
+  --sky: radial-gradient(55% 40% at 100% 0%, rgba(229, 72, 27, 0.18), transparent 70%);
+}
+html.theme-flare .app {
+  background: var(--sky), var(--bg);
+}
+
+/* Trade card: the one glowing outline on the screen. */
+html.theme-flare .app .panel.rail {
+  border: 1px solid rgba(229, 72, 27, 0.75);
+  box-shadow: 0 0 0 4px rgba(229, 72, 27, 0.06), 0 0 48px rgba(229, 72, 27, 0.16), var(--elev);
+}
+
+/* Selected tabs and segments: tinted flame, not solid. */
+html.theme-flare .app .navtabs .on,
+html.theme-flare .app .seg .on {
+  background: var(--sel);
+  color: var(--onsel);
+  box-shadow: inset 0 0 0 1px rgba(229, 72, 27, 0.35);
+}
+
+/* Main actions: the only solid flame. */
+html.theme-flare .app .btn.pri:not(.sm):not(:disabled),
+html.theme-flare .app .tbtn.draw.on {
+  background: var(--flare);
+  border-color: var(--flare);
+  color: #fff;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(229, 72, 27, 0.3);
+}
+
+/* Chart Now tag: flame chip with a soft glow, matching the reference's crosshair point. */
+html.theme-flare .app .tag.now rect {
+  fill: var(--flare);
+}
+html.theme-flare .app .tag.now text,
+html.theme-flare .app .tag.entry text {
+  fill: #fff;
+}
+
+/* Sign in reads like the reference's Connect: tinted flame, not solid. */
+html.theme-flare .app .top-r .btn.sm:not(.ghost) {
+  background: var(--tint);
+  color: var(--onsel);
+  border-color: rgba(229, 72, 27, 0.3);
+}

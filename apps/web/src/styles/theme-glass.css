@@ -1,0 +1,100 @@
+/* Preview theme: translucent black and white depth.
+   Opt-in only: add ?theme=glass to the URL (main.tsx sets html.theme-glass).
+   Surfaces are see-through layers of white (dark mode) or black and white glass (light mode);
+   only brand, gain, loss and warn carry colour. */
+
+/* ---- Dark: white washes over near-black ---- */
+html.theme-glass .app[data-mode="dark"] {
+  --bg: #050505;
+  --s1: rgba(255, 255, 255, 0.05);
+  --s2: rgba(255, 255, 255, 0.09);
+  --stone: rgba(255, 255, 255, 0.14);
+  --ink: rgba(255, 255, 255, 0.94);
+  --tx: rgba(255, 255, 255, 0.92);
+  --tx2: rgba(255, 255, 255, 0.62);
+  --tx3: rgba(255, 255, 255, 0.44);
+  --line2: rgba(255, 255, 255, 0.16);
+  --line3: rgba(255, 255, 255, 0.07);
+  --bd: rgba(255, 255, 255, 0.1);
+  --gain: #6fd99a;
+  --gainf: rgba(111, 217, 154, 0.14);
+  --gaint: 111, 217, 154;
+  --loss: #ff6f8e;
+  --lossf: rgba(255, 111, 142, 0.14);
+  --losst: 255, 111, 142;
+  --warn: #f2c14e;
+  --sel: rgba(255, 255, 255, 0.94);
+  --onsel: #050505;
+  --shadow: #e8452c;
+  --ind: #c9d2ff;
+  --onind: #050505;
+  --glass-solid: rgba(18, 18, 18, 0.72);
+  --elev: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 24px 60px rgba(0, 0, 0, 0.6);
+  --grain: none;
+  --glow: radial-gradient(60% 45% at 15% 0%, rgba(232, 69, 44, 0.28), transparent 70%),
+    radial-gradient(50% 40% at 100% 100%, rgba(255, 255, 255, 0.06), transparent 70%);
+}
+
+/* ---- Light: frosted white glass over pale grey ---- */
+html.theme-glass .app:not([data-mode="dark"]) {
+  --bg: #ececeb;
+  --s1: rgba(255, 255, 255, 0.62);
+  --s2: rgba(0, 0, 0, 0.045);
+  --stone: rgba(0, 0, 0, 0.08);
+  --ink: rgba(0, 0, 0, 0.88);
+  --tx: rgba(0, 0, 0, 0.88);
+  --tx2: rgba(0, 0, 0, 0.6);
+  --tx3: rgba(0, 0, 0, 0.46);
+  --line2: rgba(0, 0, 0, 0.14);
+  --line3: rgba(0, 0, 0, 0.06);
+  --bd: rgba(0, 0, 0, 0.09);
+  --gain: #1f7a45;
+  --gainf: rgba(31, 122, 69, 0.12);
+  --gaint: 31, 122, 69;
+  --loss: #b4234a;
+  --lossf: rgba(180, 35, 74, 0.1);
+  --losst: 180, 35, 74;
+  --warn: #8a5a00;
+  --sel: rgba(0, 0, 0, 0.88);
+  --onsel: #fff;
+  --shadow: rgba(0, 0, 0, 0.85);
+  --ind: #1c1c1c;
+  --onind: #fff;
+  --glass-solid: rgba(250, 250, 250, 0.78);
+  --elev: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 18px 44px rgba(0, 0, 0, 0.1);
+  --grain: none;
+  --glow: radial-gradient(60% 45% at 15% 0%, rgba(232, 69, 44, 0.16), transparent 70%),
+    radial-gradient(50% 40% at 100% 100%, rgba(0, 0, 0, 0.06), transparent 70%);
+}
+
+/* Something behind the glass: a faint flame glow on the base. */
+html.theme-glass .app {
+  background: var(--glow), var(--bg);
+}
+
+/* Cards are frosted so layers read as stacked glass. */
+html.theme-glass .app .panel,
+html.theme-glass .app .cpanel {
+  border: 1px solid var(--bd);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+
+/* Floating layers sit over content, so they get a denser glass and a stronger blur to stay readable. */
+html.theme-glass .app .modal,
+html.theme-glass .app .menu,
+html.theme-glass .app .indmenu,
+html.theme-glass .app .toast,
+html.theme-glass .app .tour,
+html.theme-glass .app .tipbox,
+html.theme-glass .app .tabbar,
+html.theme-glass .app .navtabs {
+  background: var(--glass-solid);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(24px) saturate(150%);
+}
+html.theme-glass .app .scrim {
+  background: rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
