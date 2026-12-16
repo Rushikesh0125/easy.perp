@@ -1,0 +1,66 @@
+{
+"account": [
+357,
+237
+],
+"ai-analysis": [
+346,
+240
+],
+"ai-indicators": [
+800,
+241
+],
+"crowd": [
+800,
+253
+],
+"draw-quickpick": [
+372,
+798
+],
+"draw": [
+800,
+632
+],
+"fees": [
+302,
+297
+],
+"index": [
+800,
+464
+],
+"levels": [
+800,
+419
+],
+"perps-explained": [
+346,
+290
+],
+"practice": [
+800,
+464
+],
+"quick-start": [
+640,
+505
+],
+"read-the-trade": [
+370,
+639
+],
+"risks": [
+346,
+659
+],
+"setup-ideas": [
+346,
+484
+],
+"sign-in": [
+440,
+541
+]
+}

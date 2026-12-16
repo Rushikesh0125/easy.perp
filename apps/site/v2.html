@@ -578,6 +578,9 @@ footer a:hover { color: var(--ink); }
 #try .lk-trywrap { display: block; }
 #try .lk-try { max-width: none; width: 100%; }
 .an-top { grid-template-columns: 1fr; }
+.navdocs { display: none; font: 500 14.5px var(--fb); color: var(--tx2); text-decoration: none; padding: 6px 4px; }
+.navdocs:hover { color: var(--ink); }
+@media (max-width: 820px) { .navdocs { display: inline-flex; } }
 /* Section nav: plain text, centred on the page, one even rhythm */
 .nav { position: fixed; }
 .journey { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; padding: 0; gap: clamp(18px, 2.4vw, 34px); background: none; box-shadow: none; }
@@ -642,9 +645,10 @@ footer a:hover { color: var(--ink); }
     easy<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C" /><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" /></svg>perp
   </a>
   <nav class="journey" aria-label="Sections">
-    <a href="#draw" data-sec="draw">Draw</a><a href="#analyse" data-sec="analyse">Analyse</a><a href="#trade" data-sec="trade">Trade</a><a href="#features" data-sec="features">Features</a><a href="#fees" data-sec="fees">Fees</a>
+    <a href="#draw" data-sec="draw">Draw</a><a href="#analyse" data-sec="analyse">Analyse</a><a href="#trade" data-sec="trade">Trade</a><a href="#features" data-sec="features">Features</a><a href="#fees" data-sec="fees">Fees</a><a href="docs/">Docs</a>
   </nav>
     <div class="nav-r">
+    <a class="navdocs" href="docs/">Docs</a>
     <button class="ibtn" id="mode" type="button" aria-label="Switch to light mode">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" /></svg>
     </button>
@@ -949,7 +953,7 @@ footer a:hover { color: var(--ink); }
 
 <footer>
   <a class="wordmark display" href="#top" aria-label="easy.perp, back to top" style="font-size:20px">easy<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C" /><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor" /></svg>perp</a>
-  <nav aria-label="Footer"><a href="#draw">Draw</a><a href="#analyse">Analyse</a><a href="#trade">Trade</a><a data-app href="#">App</a></nav>
+  <nav aria-label="Footer"><a href="#draw">Draw</a><a href="#analyse">Analyse</a><a href="#trade">Trade</a><a href="docs/">Docs</a><a data-app href="#">App</a></nav>
   <span>© 2026 easy.perp</span>
 </footer>
 

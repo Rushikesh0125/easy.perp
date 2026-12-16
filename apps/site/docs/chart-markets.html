@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chart markets · easy.perp docs</title>
+<meta name="description" content="Chart markets" />
+<meta property="og:title" content="Chart markets · easy.perp docs" />
+<meta property="og:description" content="Chart markets" />
+<meta property="og:image" content="https://easyperp-site.jadhav-rushikesh-ggl.workers.dev/assets/og-image.png" />
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Figtree:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script>try{var m=localStorage.getItem("ep.docs.mode");if(m)document.documentElement.dataset.mode=m;}catch(e){}</script>
+<link rel="stylesheet" href="docs.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <button class="ibtn menu" type="button" aria-label="Open the docs menu" aria-expanded="false" aria-controls="side">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <a class="wm" href="https://easyperp-site.jadhav-rushikesh-ggl.workers.dev/" aria-label="easy.perp home">easy<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.675 11A7 7 0 1 1 14.325 11Z" fill="#E8452C"/><path d="M2.44 12.253A7 7 0 0 0 13.56 12.253Z" fill="currentColor"/></svg>perp</a>
+  <a class="docsmark" href="./" data-slug="index">Docs</a>
+  <div class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+    <input id="q" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" />
+    <kbd>/</kbd>
+    <div class="results" id="results" role="listbox" hidden></div>
+  </div>
+  <button class="ibtn" id="mode" type="button" aria-label="Switch between light and dark">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+  </button>
+  <a class="btn key" href="https://easyperp-mainnet.jadhav-rushikesh-ggl.workers.dev/">Open the app</a>
+</header>
+<div class="shell">
+  <nav class="side" id="side" aria-label="Docs"><div class="grp"><p>Getting started</p><ul><li><a href="./" data-slug="index">Welcome</a></li><li><a href="quick-start.html" data-slug="quick-start">Quick start</a></li><li><a href="perps-explained.html" data-slug="perps-explained">Perps in plain words</a></li><li><a href="sign-in.html" data-slug="sign-in">Sign in and your wallet</a></li><li><a href="add-money.html" data-slug="add-money">Add money</a></li><li><a href="demo-and-live.html" data-slug="demo-and-live">Demo and live</a></li></ul></div><div class="grp"><p>Trading</p><ul><li><a href="draw.html" data-slug="draw">Draw a trade</a></li><li><a href="read-the-trade.html" data-slug="read-the-trade">Read the trade</a></li><li><a href="ai-indicators.html" data-slug="ai-indicators">AI indicator reads</a></li><li><a href="ai-analysis.html" data-slug="ai-analysis">AI analysis</a></li><li><a href="setup-ideas.html" data-slug="setup-ideas">Setup ideas</a></li><li><a href="open-and-close.html" data-slug="open-and-close">Open, watch and close</a></li><li><a href="fees.html" data-slug="fees">Fees and holding costs</a></li><li><a href="risks.html" data-slug="risks">Risks</a></li></ul></div><div class="grp"><p>Practice and Crowd</p><ul><li><a href="practice.html" data-slug="practice">Practice</a></li><li><a href="daily-chart.html" data-slug="daily-chart">The Daily Chart</a></li><li><a href="crowd.html" data-slug="crowd">Crowd</a></li><li><a href="levels.html" data-slug="levels">Levels, badges and streaks</a></li></ul></div><div class="grp"><p>Account</p><ul><li><a href="account.html" data-slug="account">Account and settings</a></li><li><a href="withdraw.html" data-slug="withdraw">Withdraw</a></li><li><a href="keys.html" data-slug="keys">Your keys and safety</a></li></ul></div><div class="grp"><p>Coming soon</p><ul><li><a href="prediction-markets.html" data-slug="prediction-markets">Prediction markets<span class="tag">Soon</span></a></li><li><a href="chart-markets.html" data-slug="chart-markets" aria-current="page">Chart markets<span class="tag">Soon</span></a></li><li><a href="indicator-rounds.html" data-slug="indicator-rounds">Indicator rounds<span class="tag">Soon</span></a></li><li><a href="earn.html" data-slug="earn">Earn<span class="tag">Soon</span></a></li></ul></div><div class="grp"><p>Help</p><ul><li><a href="faq.html" data-slug="faq">FAQ and troubleshooting</a></li><li><a href="glossary.html" data-slug="glossary">Glossary</a></li><li><a href="links.html" data-slug="links">Links</a></li></ul></div></nav>
+  <main id="main"><div class="pg" data-slug="index" data-title="easy.perp docs" hidden><article><p class="crumb">Getting started</p><h1>Welcome</h1><p class="lead">Trade crypto price moves by drawing them, with every number in dollars before you confirm.</p>
+<p>You sketch where you think the price of SOL, ETH or BTC goes next. easy.perp turns that line into a real trade on
+Jupiter Perps, on Solana, and only opens it when you say so.</p>
+<figure class="snap wide"><img src="img/index.webp" width="800" height="464" alt="The easy.perp Trade screen: a line drawn on the SOL chart, with the trade card on the right" loading="lazy" decoding="async" /><figcaption>The Trade screen. Your line on the left, the whole trade on the right.</figcaption></figure>
+<h2 id="how-it-works"><a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a>How it works</h2>
+<ol class="steps"><li><b>Draw.</b> Start at the Now line on the chart and sketch the path you expect.</li><li><b>Analyse.</b> Get a second opinion: AI reads of indicators, a list of signals for and against, and setup ideas.</li><li><b>Trade.</b> Read the win, the loss and every cost in dollars. Confirm, and the trade opens on Jupiter Perps, on Solana.</li></ol>
+<h2 id="where-to-start"><a class="anchor" href="#where-to-start" aria-label="Link to this section">#</a>Where to start</h2>
+<div class="cards"><a class="card" href="quick-start.html"><b>Quick start</b><span>Your first trade in five steps.</span></a><a class="card" href="perps-explained.html"><b>Perps in plain words</b><span>Long, short, leverage and the forced close.</span></a><a class="card" href="practice.html"><b>Practice</b><span>Play money on past days. Nothing at risk.</span></a><a class="card" href="draw.html"><b>Draw a trade</b><span>How a line becomes a target, an exit and a size.</span></a><a class="card" href="fees.html"><b>Fees</b><span>One small easy.perp fee, and the market's own costs.</span></a><a class="card" href="faq.html"><b>Help</b><span>Answers to common questions.</span></a></div>
+<div class="call risk"><b>Risk</b><p>Trading with leverage can lose everything you put into a trade. Only trade money you can afford to lose. Nothing in these docs is financial advice.</p></div>
+</article><nav class="pn" aria-label="Previous and next page"><span></span><a class="next" href="quick-start.html"><small>Next</small>Quick start</a></nav></div><div class="pg" data-slug="quick-start" data-title="Quick start · easy.perp docs" hidden><article><p class="crumb">Getting started</p><h1>Quick start</h1><p class="lead">From opening the app to your first trade.</p>
+<ol class="steps"><li><b>Open the app</b> at <a href="https://easyperp-mainnet.jadhav-rushikesh-ggl.workers.dev/">easy.perp</a>. You can look around, draw and preview trades without signing in.</li><li><b>Practice first (optional).</b> Open <a href="practice.html">Practice</a> and play a few past days with play money.</li><li><b>Sign in</b> with Google, your email, or a Solana wallet app. See <a href="sign-in.html">Sign in and your wallet</a>.</li><li><b>Add USDC</b> to your wallet on Solana, then switch to Live in Account. See <a href="add-money.html">Add money</a> and <a href="demo-and-live.html">Demo and live</a>.</li><li><b>Draw and confirm.</b> On Trade, drag from the Now line to where you think the price goes. Read the trade card, then confirm.</li></ol>
+<div class="call tip"><b>Tip</b><p>Not sure where the price goes? Skip drawing and pick Goes up or Goes down. easy.perp draws a sensible line for you.</p></div>
+<h2 id="what-you-ll-see-before-you-confirm"><a class="anchor" href="#what-you-ll-see-before-you-confirm" aria-label="Link to this section">#</a>What you'll see before you confirm</h2>
+<dl class="terms"><dt>Win at target</dt><dd>What you make if the price reaches your target.</dd><dt>Lose at exit</dt><dd>What you lose if the price reaches your exit. This is sized to the amount you chose.</dd><dt>Put in</dt><dd>The money that goes into the trade.</dd><dt>Costs, all in</dt><dd>Fees to open and close, in dollars.</dd><dt>Forced close at</dt><dd>The price where the market would close your trade for you. Keep it far away.</dd></dl>
+<p>Nothing opens until you confirm. Read more in <a href="read-the-trade.html">Read the trade</a>.</p>
+<figure class="snap"><img src="img/quick-start.webp" width="640" height="505" alt="The easy.perp app: a line drawn on the SOL chart, with target, entry and exit lines" loading="lazy" decoding="async" /><figcaption>Step 5: your line on the chart becomes a trade.</figcaption></figure>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="./"><small>Previous</small>Welcome</a><a class="next" href="perps-explained.html"><small>Next</small>Perps in plain words</a></nav></div><div class="pg" data-slug="perps-explained" data-title="Perps in plain words · easy.perp docs" hidden><article><p class="crumb">Getting started</p><h1>Perps in plain words</h1><p class="lead">What a perp is, and the few words you need.</p>
+<p>A perp (short for perpetual future) is a trade on a price, not a purchase of the coin. You never own SOL, ETH or BTC.
+You gain or lose with the price, and the trade stays open until it hits your target, your exit, or you close it.</p>
+<h2 id="long-and-short"><a class="anchor" href="#long-and-short" aria-label="Link to this section">#</a>Long and short</h2>
+<dl class="terms"><dt>Long</dt><dd>You expect the price to go up. You gain if it rises.</dd><dt>Short</dt><dd>You expect the price to go down. You gain if it falls.</dd></dl>
+<p>On easy.perp you don't pick long or short from a menu. Draw a line that goes up and the trade is long. Draw one that goes down and it's short.</p>
+<h2 id="leverage"><a class="anchor" href="#leverage" aria-label="Link to this section">#</a>Leverage</h2>
+<p>Leverage lets you open a bigger trade than the money you put in. At 5×, $100 opens a $500 trade. easy.perp offers 3× to 10×.</p>
+<figure class="snap"><img src="img/perps-explained.webp" width="346" height="290" alt="The trade size box: $100 put in controls $500 of SOL at 5×, with the win and loss below" loading="lazy" decoding="async" /><figcaption>$100 put in controls a $500 trade at 5×.</figcaption></figure>
+<p>On easy.perp, your loss is set by your exit, not by leverage. More leverage means you put in less money for the same
+trade, but it moves the forced close closer to today's price.</p>
+<h2 id="the-forced-close"><a class="anchor" href="#the-forced-close" aria-label="Link to this section">#</a>The forced close</h2>
+<p>If the price moves far against you, the market closes the trade for you and keeps what you put in. easy.perp shows this
+price before you confirm, and warns you if your exit sits past it.</p>
+<div class="call risk"><b>Risk</b><p>A forced close loses everything you put into that trade. Lower leverage moves it further away.</p></div>
+<h2 id="holding-costs"><a class="anchor" href="#holding-costs" aria-label="Link to this section">#</a>Holding costs</h2>
+<p>Keeping a perp open costs a small fee every hour, called a borrow fee on Jupiter. It's shown in dollars on the trade card. See <a href="fees.html">Fees</a>.</p>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="quick-start.html"><small>Previous</small>Quick start</a><a class="next" href="sign-in.html"><small>Next</small>Sign in and your wallet</a></nav></div><div class="pg" data-slug="sign-in" data-title="Sign in and your wallet · easy.perp docs" hidden><article><p class="crumb">Getting started</p><h1>Sign in and your wallet</h1><p class="lead">Google, email or your own wallet app. No passwords.</p>
+<h2 id="ways-to-sign-in"><a class="anchor" href="#ways-to-sign-in" aria-label="Link to this section">#</a>Ways to sign in</h2>
+<dl class="terms"><dt>Google</dt><dd>One tap. A Solana wallet is created for you.</dd><dt>Email</dt><dd>We email you a code. No password. A Solana wallet is created for you.</dd><dt>Your wallet app</dt><dd>Sign in with Phantom, Solflare, Backpack or another Solana wallet app. You approve each trade in that app.</dd></dl>
+<p>You don't need to sign in to look around, draw or preview a trade. You need to sign in to open trades, post to Crowd,
+enter the Daily Chart or keep your progress across devices.</p>
+<figure class="snap"><img src="img/sign-in.webp" width="440" height="541" alt="The sign-in window with Continue with Google and an email code option" loading="lazy" decoding="async" /><figcaption>Sign in with Google or an email code. No password.</figcaption></figure>
+<h2 id="the-wallet-created-for-you"><a class="anchor" href="#the-wallet-created-for-you" aria-label="Link to this section">#</a>The wallet created for you</h2>
+<p>With Google or email, easy.perp creates a Solana wallet at sign-in. You own it, and only you can sign with it. easy.perp never holds the key.</p>
+<ul>
+<li>Find its address in <b>Account</b>, with a copy button and a QR code.</li>
+<li>To get back in, sign in again with the same Google account or email.</li>
+<li>You can export the key to Phantom or another wallet app. See <a href="keys.html">Your keys and safety</a>.</li>
+</ul>
+<h2 id="signing-in-from-inside-another-app"><a class="anchor" href="#signing-in-from-inside-another-app" aria-label="Link to this section">#</a>Signing in from inside another app</h2>
+<p>Google sign-in is blocked inside in-app browsers (for example, a link opened inside X or Telegram). Use your email instead, or tap
+<b>Copy link for your browser</b> and open it in Safari or Chrome.</p>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="perps-explained.html"><small>Previous</small>Perps in plain words</a><a class="next" href="add-money.html"><small>Next</small>Add money</a></nav></div><div class="pg" data-slug="add-money" data-title="Add money · easy.perp docs" hidden><article><p class="crumb">Getting started</p><h1>Add money</h1><p class="lead">Put USDC on Solana into your wallet.</p>
+<p>Live trades use USDC on Solana from your wallet. Each trade also needs a little SOL for Solana's network fees.</p>
+<h2 id="deposit"><a class="anchor" href="#deposit" aria-label="Link to this section">#</a>Deposit</h2>
+<ol class="steps"><li>Open <b>Account</b>.</li><li>Under your Solana wallet, open <b>Deposit</b> to see your address and its QR code.</li><li>Send <b>USDC on Solana</b> to that address from an exchange or another wallet. Add a little SOL too.</li><li>Your balance updates in Account. Tap refresh if it hasn't yet.</li></ol>
+<div class="call risk"><b>Risk</b><p>Send only on the Solana network. Funds sent from another network (Ethereum, Base and so on) to this address can be lost.</p></div>
+<h2 id="how-much"><a class="anchor" href="#how-much" aria-label="Link to this section">#</a>How much</h2>
+<p>You choose how much goes into each trade. In live trading, one trade can use up to $1,000. Start small while you learn.</p>
+<div class="call tip"><b>Tip</b><p>Signed in with a wallet app like Phantom? Your trades use the USDC in that wallet, so there's nothing to deposit into easy.perp.</p></div>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="sign-in.html"><small>Previous</small>Sign in and your wallet</a><a class="next" href="demo-and-live.html"><small>Next</small>Demo and live</a></nav></div><div class="pg" data-slug="demo-and-live" data-title="Demo and live · easy.perp docs" hidden><article><p class="crumb">Getting started</p><h1>Demo and live</h1><p class="lead">Play money, pretend money and real money.</p>
+<p>easy.perp has three ways to trade. Only Live uses real money.</p>
+<dl class="terms"><dt>Practice</dt><dd>Draw on a past day with the future hidden, then see what really happened. Play money. See <a href='practice.html'>Practice</a>.</dd><dt>Demo</dt><dd>Trades follow the real price but use pretend money. Demo time runs fast so you can watch a trade play out: 1 second is about 3 minutes.</dd><dt>Live (real funds)</dt><dd>Trades open on Jupiter Perps with real USDC from your wallet.</dd></dl>
+<h2 id="switch-between-demo-and-live"><a class="anchor" href="#switch-between-demo-and-live" aria-label="Link to this section">#</a>Switch between demo and live</h2>
+<ol class="steps"><li>Sign in.</li><li>Open <b>Account</b>.</li><li>Under <b>Mode</b>, pick <b>Live (real funds)</b> or <b>Demo</b>.</li></ol>
+<p>A message confirms the switch: “Live trading on: trades use real USDC from your wallet”. Your choice is remembered on this device.</p>
+<div class="call note"><b>Good to know</b><p>Live needs you to be signed in. Until then, the Live option shows “sign in first”.</p></div>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="add-money.html"><small>Previous</small>Add money</a><a class="next" href="draw.html"><small>Next</small>Draw a trade</a></nav></div><div class="pg" data-slug="draw" data-title="Draw a trade · easy.perp docs" hidden><article><p class="crumb">Trading</p><h1>Draw a trade</h1><p class="lead">Your line sets the target, the time, the entry and the exit.</p>
+<p>The chart shows what the price did up to now. Left of the <b>Now</b> line is the past. The shaded area to the right is the future. You draw in the future.</p>
+<h2 id="draw-your-line"><a class="anchor" href="#draw-your-line" aria-label="Link to this section">#</a>Draw your line</h2>
+<ol class="steps"><li>Pick a market at the top of the chart: SOL, ETH or BTC.</li><li>Press on the dot at the Now line and drag into the shaded area, to where you think the price goes and by when.</li><li>Let go. Your line becomes a trade, and the trade card opens.</li></ol>
+<p>Draw again any time to replace it.</p>
+<figure class="snap wide"><img src="img/draw.webp" width="800" height="632" alt="The SOL chart with a drawn line that dips, then rises to a target, with the entry, exit and forced-close lines marked" loading="lazy" decoding="async" /><figcaption>A line that dips first: the dip becomes the entry, the exit sits below it.</figcaption></figure>
+<h2 id="what-your-line-sets"><a class="anchor" href="#what-your-line-sets" aria-label="Link to this section">#</a>What your line sets</h2>
+<dl class="terms"><dt>Target</dt><dd>Where your line ends. If the price reaches it, the trade closes in profit.</dd><dt>Time</dt><dd>When your line ends. You choose whether the trade also closes then. See <a href='open-and-close.html'>Open, watch and close</a>.</dd><dt>Entry</dt><dd>Normally the price now. If your line dips first, that dip can become your entry instead, so the trade waits for a better price.</dd><dt>Exit</dt><dd>Where the trade closes if you're wrong. easy.perp places it for you, below a dip you drew or at a sensible distance. You can move it.</dd><dt>Size</dt><dd>Worked out so that hitting your exit loses about the amount you chose.</dd></dl>
+<h2 id="not-sure-pick-a-direction"><a class="anchor" href="#not-sure-pick-a-direction" aria-label="Link to this section">#</a>Not sure? Pick a direction</h2>
+<p>Under <b>Quick pick</b>, choose <b>Goes up</b> or <b>Goes down</b> and how long. easy.perp draws a sensible line and you get the same trade card.</p>
+<figure class="snap"><img src="img/draw-quickpick.webp" width="372" height="798" alt="The trade panel before drawing, with Goes up and Goes down buttons" loading="lazy" decoding="async" /><figcaption>Before you draw: pick a direction instead, if you like.</figcaption></figure>
+<h2 id="reading-the-chart"><a class="anchor" href="#reading-the-chart" aria-label="Link to this section">#</a>Reading the chart</h2>
+<ul>
+<li>Switch between a line chart and candles. With candles, pick the candle size.</li>
+<li>The chart shows how far the price usually moves in 4 hours. A target well past that needs an unusual move.</li>
+<li>Price history comes from Solana trading pools, via the CoinGecko API.</li>
+</ul>
+<div class="call tip"><b>Tip</b><p>Draw a clear move. A line that barely moves gives a trade that can't cover its own costs, and the app will ask for a clearer move.</p></div>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="demo-and-live.html"><small>Previous</small>Demo and live</a><a class="next" href="read-the-trade.html"><small>Next</small>Read the trade</a></nav></div><div class="pg" data-slug="read-the-trade" data-title="Read the trade · easy.perp docs" hidden><article><p class="crumb">Trading</p><h1>Read the trade</h1><p class="lead">Every number on the trade card, before you confirm.</p>
+<p>After you draw, the trade card shows the whole trade in dollars. Nothing opens until you confirm.</p>
+<figure class="snap"><img src="img/read-the-trade.webp" width="370" height="639" alt="The trade card: put in $100, win at target +$12, lose at exit −$13, with Setup ideas, Analysis and Leverage and risk below" loading="lazy" decoding="async" /><figcaption>The trade card for a $100 long on SOL at 5×.</figcaption></figure>
+<h2 id="the-numbers"><a class="anchor" href="#the-numbers" aria-label="Link to this section">#</a>The numbers</h2>
+<dl class="terms"><dt>Put in</dt><dd>The money that goes into this trade (its collateral).</dd><dt>Win at target</dt><dd>Your gain if the price reaches your target, after costs.</dd><dt>Lose at exit</dt><dd>Your loss if the price reaches your exit, after costs.</dd><dt>Reward to risk</dt><dd>Win at target divided by lose at exit. Above 1 means you stand to win more than you risk.</dd><dt>Costs, all in</dt><dd>The easy.perp fee and the market's fees to open and close, in dollars.</dd><dt>Forced close at</dt><dd>The price where the market would close the trade for you. See <a href='perps-explained.html'>Perps in plain words</a>.</dd></dl>
+<h2 id="choose-the-amount"><a class="anchor" href="#choose-the-amount" aria-label="Link to this section">#</a>Choose the amount</h2>
+<p>Use the quick amounts or <b>Max</b>, or step the amount up and down. The trade is sized so that hitting your exit loses about that much.</p>
+<p>The <b>how sure are you</b> control scales how much of your maximum loss the trade uses.</p>
+<h2 id="leverage"><a class="anchor" href="#leverage" aria-label="Link to this section">#</a>Leverage</h2>
+<p>Pick 3× to 10×. Higher leverage puts in less money for the same trade, but brings the forced close closer. Your win and loss stay the same.</p>
+<div class="call risk"><b>Risk</b><p>If your exit sits past the forced close, the card warns you: the forced close would happen first. Move the exit closer or lower the leverage.</p></div>
+<h2 id="your-total-exposure"><a class="anchor" href="#your-total-exposure" aria-label="Link to this section">#</a>Your total exposure</h2>
+<p><b>Exposure</b> shows what you'd lose if every planned exit triggered: your open trades plus this one. Fast moves can fill worse than planned.</p>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="draw.html"><small>Previous</small>Draw a trade</a><a class="next" href="ai-indicators.html"><small>Next</small>AI indicator reads</a></nav></div><div class="pg" data-slug="ai-indicators" data-title="AI indicator reads · easy.perp docs" hidden><article><p class="crumb">Trading</p><h1>AI indicator reads</h1><p class="lead">RSI, EMA, Bollinger Bands and MACD, explained against your line.</p>
+<p>Indicators are standard chart tools. easy.perp applies them with sensible settings for the candle size you're viewing, then the AI explains what each one says about <i>your</i> line.</p>
+<h2 id="add-an-indicator"><a class="anchor" href="#add-an-indicator" aria-label="Link to this section">#</a>Add an indicator</h2>
+<ol class="steps"><li>On the chart, open <b>Indicators</b>.</li><li>Pick one. It's drawn on the chart and a card opens.</li><li>Remove it any time from its card.</li></ol>
+<h2 id="indicators-you-can-add"><a class="anchor" href="#indicators-you-can-add" aria-label="Link to this section">#</a>Indicators you can add</h2>
+<dl class="terms"><dt>RSI</dt><dd>Momentum: how stretched the move is.</dd><dt>EMA</dt><dd>Trend: which way the averages point.</dd><dt>Bollinger Bands</dt><dd>Volatility: the normal range around the average.</dd><dt>MACD</dt><dd>Momentum: whether the move is speeding up.</dd></dl>
+<figure class="snap wide"><img src="img/ai-indicators.webp" width="800" height="241" alt="An RSI card under the chart: trend, weight, your long disagrees, and a plain-words read with a common mistake" loading="lazy" decoding="async" /><figcaption>RSI, read against your line.</figcaption></figure>
+<h2 id="reading-the-card"><a class="anchor" href="#reading-the-card" aria-label="Link to this section">#</a>Reading the card</h2>
+<dl class="terms"><dt>Trend</dt><dd>Uptrend, downtrend or sideways, right now.</dd><dt>Weight</dt><dd>Low, medium or high: how much this indicator counts in the current market.</dd><dt>Your trade agrees / disagrees</dt><dd>Whether this indicator supports your line, with a strength from 1 to 5.</dd><dt>In plain words</dt><dd>A short explanation, a common mistake to avoid, and what it means for your trade.</dd></dl>
+<div class="call note"><b>Good to know</b><p>The AI only words the numbers easy.perp's own code calculates. Every number in its text is checked against them. It's a second opinion, not advice.</p></div>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="read-the-trade.html"><small>Previous</small>Read the trade</a><a class="next" href="ai-analysis.html"><small>Next</small>AI analysis</a></nav></div><div class="pg" data-slug="ai-analysis" data-title="AI analysis · easy.perp docs" hidden><article><p class="crumb">Trading</p><h1>AI analysis</h1><p class="lead">Signals for and against your trade, and why.</p>
+<p>Once you've drawn, <b>Analysis</b> lists signals that support your trade and signals that challenge it, so you see both sides in one place.</p>
+<h2 id="signals"><a class="anchor" href="#signals" aria-label="Link to this section">#</a>Signals</h2>
+<p>Each signal is a check or a cross. A check supports your trade. A cross challenges it. The summary counts them, for example “2 of 5 signals agree”, and labels the mix.</p>
+<p>Tap any signal to read why, with its strength from 1 to 5. Signals cover things like nearby support, whether the gain beats the planned loss, how close your exit sits compared with the usual move, momentum, and what the indicators say.</p>
+<figure class="snap"><img src="img/ai-analysis.webp" width="346" height="240" alt="Analysis: five signals as checks and crosses, 2 of 5 agree, with one opened to explain why" loading="lazy" decoding="async" /><figcaption>Two signals agree, three don't. Tap one to see why.</figcaption></figure>
+<h2 id="how-to-use-it"><a class="anchor" href="#how-to-use-it" aria-label="Link to this section">#</a>How to use it</h2>
+<ul>
+<li>Mostly crosses? Consider a <a href="setup-ideas.html">setup idea</a>, a smaller amount, or practice first.</li>
+<li>Mostly checks? It still isn't a promise. Markets can do anything.</li>
+</ul>
+<div class="call note"><b>Good to know</b><p>Signals are worded by AI from the numbers above them. Every number is checked.</p></div>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="ai-indicators.html"><small>Previous</small>AI indicator reads</a><a class="next" href="setup-ideas.html"><small>Next</small>Setup ideas</a></nav></div><div class="pg" data-slug="setup-ideas" data-title="Setup ideas · easy.perp docs" hidden><article><p class="crumb">Trading</p><h1>Setup ideas</h1><p class="lead">Your trade set up other ways, side by side.</p>
+<p>The trade coach shows your trade set up a few other ways, side by side on the same numbers. Use one with one tap, or keep yours.</p>
+<h2 id="the-setups"><a class="anchor" href="#the-setups" aria-label="Link to this section">#</a>The setups</h2>
+<dl class="terms"><dt>Your setup</dt><dd>Your line, as drawn.</dd><dt>Wait for the dip</dt><dd>Enter at a lower price with a tighter exit. Better odds if the dip comes, but it may never fill.</dd><dt>Exit below the dip</dt><dd>Move the exit under the dip, giving the trade more room.</dd><dt>More room</dt><dd>A wider exit so normal noise is less likely to close the trade.</dd><dt>Lower leverage</dt><dd>Less leverage, so the forced close sits further away.</dd><dt>Take half early</dt><dd>Close half at a nearer target and let the rest run.</dd></dl>
+<figure class="snap"><img src="img/setup-ideas.webp" width="346" height="484" alt="Setup ideas: the coach suggests waiting for the dip, with fine-tune controls for target and time" loading="lazy" decoding="async" /><figcaption>The coach, with fine-tune controls below.</figcaption></figure>
+<p>Each idea changes one thing and shows its win, loss and reward to risk. Other setups often trade some gain for more room or less money put in.</p>
+<div class="call tip"><b>Tip</b><p>Learn what each change does by replaying it on past days: Practice lets you change one decision and replay.</p></div>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="ai-analysis.html"><small>Previous</small>AI analysis</a><a class="next" href="open-and-close.html"><small>Next</small>Open, watch and close</a></nav></div><div class="pg" data-slug="open-and-close" data-title="Open, watch and close · easy.perp docs" hidden><article><p class="crumb">Trading</p><h1>Open, watch and close</h1><p class="lead">Opening, waiting for the dip, targets, closing and receipts.</p>
+<h2 id="open-a-trade"><a class="anchor" href="#open-a-trade" aria-label="Link to this section">#</a>Open a trade</h2>
+<ol class="steps"><li>Draw your line and check the trade card.</li><li>Tap to confirm. With Google or email, it signs right away. With a wallet app, approve it there.</li><li>Wait a few seconds. The trade opens on Jupiter Perps, and shows under <b>Positions</b>.</li></ol>
+<h2 id="buy-now-or-wait-for-the-dip"><a class="anchor" href="#buy-now-or-wait-for-the-dip" aria-label="Link to this section">#</a>Buy now or wait for the dip</h2>
+<dl class="terms"><dt>Buy now</dt><dd>Opens at the market price.</dd><dt>Wait for the dip</dt><dd>Places an order at your dip price. It opens only if the price gets there, and may not fill. Cancel it any time from Positions.</dd></dl>
+<h2 id="close-when-my-line-ends"><a class="anchor" href="#close-when-my-line-ends" aria-label="Link to this section">#</a>Close when my line ends</h2>
+<p><b>Off:</b> the trade stays open until it reaches your target or exit, or you close it. <b>On:</b> it also closes when your line ends.</p>
+<h2 id="more-than-one-target"><a class="anchor" href="#more-than-one-target" aria-label="Link to this section">#</a>More than one target</h2>
+<p>Add a target between your entry and your last target. The trade then closes in equal parts at each target.</p>
+<h2 id="watch-it"><a class="anchor" href="#watch-it" aria-label="Link to this section">#</a>Watch it</h2>
+<p><b>Positions</b> shows your open trades against the live price, with your drawn path dashed next to what actually happened, and an estimate of what you'd get if you closed now.</p><h2 id="close-it"><a class="anchor" href="#close-it" aria-label="Link to this section">#</a>Close it</h2>
+<p>Trades close by themselves at your target or your exit. To close early, open the trade in Positions and tap <b>Close position</b>.</p>
+<h2 id="receipts"><a class="anchor" href="#receipts" aria-label="Link to this section">#</a>Receipts</h2>
+<p>Closed trades show a receipt: entry and exit price, the net result from Jupiter, and the fees paid.</p>
+<h2 id="share-your-line"><a class="anchor" href="#share-your-line" aria-label="Link to this section">#</a>Share your line</h2>
+<p>Post a trade's line to <a href="crowd.html">Crowd</a> so others can take it, starting from today's price. Only the shape is shared, never your size.</p>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="setup-ideas.html"><small>Previous</small>Setup ideas</a><a class="next" href="fees.html"><small>Next</small>Fees and holding costs</a></nav></div><div class="pg" data-slug="fees" data-title="Fees and holding costs · easy.perp docs" hidden><article><p class="crumb">Trading</p><h1>Fees and holding costs</h1><p class="lead">One small easy.perp fee, and the market's own costs.</p>
+<p>Every cost is shown in dollars on the trade card before you confirm.</p>
+<h2 id="fees-on-a-trade"><a class="anchor" href="#fees-on-a-trade" aria-label="Link to this section">#</a>Fees on a trade</h2>
+<table><thead><tr><th>Fee</th><th>Rate</th><th>When</th></tr></thead><tbody>
+<tr><td>easy.perp fee</td><td>0.05% of trade size</td><td>Once, when the trade opens</td></tr>
+<tr><td>Jupiter, to open</td><td>0.06% of trade size</td><td>When the trade opens</td></tr>
+<tr><td>Jupiter, to close</td><td>0.06% of trade size</td><td>When the trade closes</td></tr>
+<tr><td><b>Total, open to close</b></td><td><b>0.17%</b></td><td></td></tr>
+</tbody></table>
+<p>Example: a $1,000 trade (for instance $200 put in at 5×) costs about $1.70 to open and close, plus holding costs.</p>
+<h2 id="holding-cost"><a class="anchor" href="#holding-cost" aria-label="Link to this section">#</a>Holding cost</h2>
+<p>Jupiter charges a borrow fee every hour a trade is open. It changes with demand. The trade card shows it live, and Positions counts it as you go.</p>
+<p>easy.perp also compares the current holding cost with Binance, Bybit, OKX and Hyperliquid, so you can see how it stacks up. All rates are shown per hour.</p>
+<figure class="snap"><img src="img/fees.webp" width="302" height="297" alt="The funding check comparing the hourly holding cost with Binance, OKX, Bybit and Hyperliquid" loading="lazy" decoding="async" /><figcaption>Holding cost, compared across exchanges.</figcaption></figure>
+<h2 id="price-impact"><a class="anchor" href="#price-impact" aria-label="Link to this section">#</a>Price impact</h2>
+<p>Big trades can move the price slightly when they open. Any price impact is included in the estimate before you sign.</p>
+<h2 id="solana-network-fees"><a class="anchor" href="#solana-network-fees" aria-label="Link to this section">#</a>Solana network fees</h2>
+<p>Solana charges a tiny fee in SOL for each transaction. Keep a little SOL in your wallet.</p>
+<div class="call note"><b>Good to know</b><p>Practice and demo trades are free.</p></div>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="open-and-close.html"><small>Previous</small>Open, watch and close</a><a class="next" href="risks.html"><small>Next</small>Risks</a></nav></div><div class="pg" data-slug="risks" data-title="Risks · easy.perp docs" hidden><article><p class="crumb">Trading</p><h1>Risks</h1><p class="lead">What can go wrong, in plain words.</p>
+<div class="call risk"><b>Risk</b><p>You can lose everything you put into a trade. Only trade money you can afford to lose. easy.perp doesn't give financial advice.</p></div>
+<h2 id="leverage-and-the-forced-close"><a class="anchor" href="#leverage-and-the-forced-close" aria-label="Link to this section">#</a>Leverage and the forced close</h2>
+<p>The market closes a trade for you if the price reaches the forced-close price, and you lose what you put in. Lower leverage moves it further away.</p>
+<figure class="snap"><img src="img/risks.webp" width="346" height="659" alt="Leverage and risk: the leverage picker, the forced-close price, the amount at risk and the costs" loading="lazy" decoding="async" /><figcaption>Leverage and risk, under the trade card.</figcaption></figure>
+<h2 id="fast-moves"><a class="anchor" href="#fast-moves" aria-label="Link to this section">#</a>Fast moves</h2>
+<p>In a sharp move, a trade can close at a worse price than your exit.</p>
+<h2 id="orders-that-don-t-fill"><a class="anchor" href="#orders-that-don-t-fill" aria-label="Link to this section">#</a>Orders that don't fill</h2>
+<p>A “wait for the dip” order only opens if the price gets there. It may never fill.</p>
+<h2 id="ai-reads"><a class="anchor" href="#ai-reads" aria-label="Link to this section">#</a>AI reads</h2>
+<p>AI reads, signals and setup ideas explain numbers. They don't predict the future.</p>
+<h2 id="software"><a class="anchor" href="#software" aria-label="Link to this section">#</a>Software</h2>
+<p>Trades run on Jupiter Perps on Solana. Like any software, these systems can have problems or outages.</p>
+<h2 id="limits"><a class="anchor" href="#limits" aria-label="Link to this section">#</a>Limits</h2>
+<p>In live trading, one trade can use up to $1,000.</p>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="fees.html"><small>Previous</small>Fees and holding costs</a><a class="next" href="practice.html"><small>Next</small>Practice</a></nav></div><div class="pg" data-slug="practice" data-title="Practice · easy.perp docs" hidden><article><p class="crumb">Practice and Crowd</p><h1>Practice</h1><p class="lead">Past days, the future hidden, play money.</p>
+<p>Practice is easy.perp's free training mode. You draw on a real past day with the future hidden, then see what really happened. Play money only. Scores stay in Practice and never touch your balance.</p>
+<h2 id="play-a-round"><a class="anchor" href="#play-a-round" aria-label="Link to this section">#</a>Play a round</h2>
+<ol class="steps"><li>Open <b>Practice</b> and pick a day.</li><li>Draw your call to the right of Now.</li><li>Review the trade card, then reveal what happened.</li></ol>
+<p>The result shows your path, dashed, against the actual price, and how the trade ended: target reached, the exit limited the loss, time ran out, or the price never reached your entry.</p>
+<figure class="snap wide"><img src="img/practice.webp" width="800" height="464" alt="Practice: a past day on the SOL chart with the future hidden" loading="lazy" decoding="async" /><figcaption>A past day, the future hidden.</figcaption></figure>
+<h2 id="change-one-decision-and-replay"><a class="anchor" href="#change-one-decision-and-replay" aria-label="Link to this section">#</a>Change one decision and replay</h2>
+<p>Replay the same day with one change: <b>As drawn</b>, <b>Wait for dip</b> or <b>Wider exit</b>. It's the quickest way to see what each choice does.</p>
+<h2 id="your-record"><a class="anchor" href="#your-record" aria-label="Link to this section">#</a>Your record</h2>
+<p><b>Streak</b> counts days in a row you practised or looked at a trade's result. One counts per day. <b>Played</b> and <b>Your calls</b> keep your history.</p>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="risks.html"><small>Previous</small>Risks</a><a class="next" href="daily-chart.html"><small>Next</small>The Daily Chart</a></nav></div><div class="pg" data-slug="daily-chart" data-title="The Daily Chart · easy.perp docs" hidden><article><p class="crumb">Practice and Crowd</p><h1>The Daily Chart</h1><p class="lead">Everyone draws SOL's afternoon. Closest path wins.</p>
+<p>Once a day, everyone draws the same chart: SOL's next 4 hours, from 12:00 to 16:00 UTC. It's free, with no stake.</p>
+<h2 id="enter"><a class="anchor" href="#enter" aria-label="Link to this section">#</a>Enter</h2>
+<ol class="steps"><li>Sign in and open the Daily Chart in <b>Crowd</b>.</li><li>Draw SOL's path from 12:00 to 16:00 UTC, measured from the 12:00 price.</li><li>Save your entry. Draw again to change it any time before it locks at 12:00 UTC.</li></ol><h2 id="results"><a class="anchor" href="#results" aria-label="Link to this section">#</a>Results</h2>
+<p>From 12:00 the real price plays out against your drawing. When it ends, the closest paths rank highest. Top 3 make the podium.</p>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="practice.html"><small>Previous</small>Practice</a><a class="next" href="crowd.html"><small>Next</small>Crowd</a></nav></div><div class="pg" data-slug="crowd" data-title="Crowd · easy.perp docs" hidden><article><p class="crumb">Practice and Crowd</p><h1>Crowd</h1><p class="lead">Ideas from other traders, and the leaderboard.</p>
+<p>Crowd is where traders share the lines they draw, and where you can see who's doing well.</p>
+<h2 id="ideas"><a class="anchor" href="#ideas" aria-label="Link to this section">#</a>Ideas</h2>
+<ul>
+<li>Browse ideas by market, and sort by <b>Doing well</b> or <b>Most taken</b>.</li>
+<li>Each idea shows how the price has moved since it was posted, in the idea's direction.</li>
+<li>Tap <b>Take this trade</b> to load the same line onto your chart, starting from today's price. You still choose your own amount and confirm.</li>
+</ul>
+<div class="call note"><b>Good to know</b><p>Real ideas from people are listed first. Cards marked Simulated come from a demo crowd that keeps the feed busy. They follow real prices but aren't real people.</p></div>
+<figure class="snap wide"><img src="img/crowd.webp" width="800" height="253" alt="Three idea cards in Crowd, each with a mini chart and a Take this trade button" loading="lazy" decoding="async" /><figcaption>Ideas in Crowd.</figcaption></figure>
+<h2 id="post-an-idea"><a class="anchor" href="#post-an-idea" aria-label="Link to this section">#</a>Post an idea</h2>
+<p>From a trade, tap share to post its line. Only the shape is shared, never your size. You can delete your idea, and report or hide others.</p>
+<h2 id="leaderboard"><a class="anchor" href="#leaderboard" aria-label="Link to this section">#</a>Leaderboard</h2>
+<p>The live board ranks real trades on Jupiter Perps from closed receipts: trades, win rate and return on risk. Tap a trader to check their wallet and trades on Solscan.</p><h2 id="your-public-name"><a class="anchor" href="#your-public-name" aria-label="Link to this section">#</a>Your public name</h2>
+<p>Your name on ideas and the leaderboard. Set it at the top of Crowd. You can change it once a day.</p>
+<h2 id="the-daily-chart"><a class="anchor" href="#the-daily-chart" aria-label="Link to this section">#</a>The Daily Chart</h2>
+<p>Also in Crowd. See <a href="daily-chart.html">The Daily Chart</a>.</p>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="daily-chart.html"><small>Previous</small>The Daily Chart</a><a class="next" href="levels.html"><small>Next</small>Levels, badges and streaks</a></nav></div><div class="pg" data-slug="levels" data-title="Levels, badges and streaks · easy.perp docs" hidden><article><p class="crumb">Practice and Crowd</p><h1>Levels, badges and streaks</h1><p class="lead">Points for good habits, not for size.</p>
+<p>easy.perp rewards good habits: sticking to your plan, reaching targets, practising, sharing and playing the Daily Chart. Never size, leverage or the number of trades on its own.</p>
+<h2 id="levels"><a class="anchor" href="#levels" aria-label="Link to this section">#</a>Levels</h2>
+<p>Points move you up seven levels: Rookie, Doodler, Chartist, Swing trader, Sharp, Oracle and Legend.</p>
+<figure class="snap wide"><img src="img/levels.webp" width="800" height="419" alt="Your level and badges in Crowd" loading="lazy" decoding="async" /><figcaption>Your level and badges.</figcaption></figure>
+<h2 id="badges"><a class="anchor" href="#badges" aria-label="Link to this section">#</a>Badges</h2>
+<table><thead><tr><th>Badge</th><th>How to earn it</th></tr></thead><tbody>
+<tr><td>First fill</td><td>Open your first trade.</td></tr>
+<tr><td>Called it</td><td>Close a trade at its target.</td></tr>
+<tr><td>Hat-trick</td><td>Three profitable trades in a row.</td></tr>
+<tr><td>Stuck to the plan</td><td>Let a trade close at your planned exit.</td></tr>
+<tr><td>Sharp eye</td><td>Win 3 practice rounds in a row.</td></tr>
+<tr><td>On the record</td><td>Post an idea to Crowd.</td></tr>
+<tr><td>Tailgater</td><td>Take someone's idea.</td></tr>
+<tr><td>Followed</td><td>Someone takes your idea.</td></tr>
+<tr><td>Daily player</td><td>Enter the Daily Chart.</td></tr>
+<tr><td>Podium</td><td>Finish top 3 in a Daily Chart.</td></tr>
+</tbody></table>
+<h2 id="streaks"><a class="anchor" href="#streaks" aria-label="Link to this section">#</a>Streaks</h2>
+<p>Your streak counts days in a row you practised or looked at a trade's result. One counts per day, so trading more doesn't add to it.</p>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="crowd.html"><small>Previous</small>Crowd</a><a class="next" href="account.html"><small>Next</small>Account and settings</a></nav></div><div class="pg" data-slug="account" data-title="Account and settings · easy.perp docs" hidden><article><p class="crumb">Account</p><h1>Account and settings</h1><p class="lead">Your wallet, mode, trading defaults and name.</p>
+<p>Open <b>Account</b> from the person icon in the top bar.</p>
+<h2 id="what-s-in-account"><a class="anchor" href="#what-s-in-account" aria-label="Link to this section">#</a>What's in Account</h2>
+<dl class="terms"><dt>Solana wallet</dt><dd>Your address, a copy button, Deposit with a QR code, and Withdraw.</dd><dt>Balance</dt><dd>The USDC and SOL in your wallet.</dd><dt>Export key</dt><dd>Export the key of the wallet created for you. See <a href='keys.html'>Your keys and safety</a>.</dd><dt>Mode</dt><dd>Demo or Live (real funds). See <a href='demo-and-live.html'>Demo and live</a>.</dd><dt>Trading defaults</dt><dd>Your usual trade amount and leverage. New trades start from these.</dd></dl>
+<h2 id="trading-defaults"><a class="anchor" href="#trading-defaults" aria-label="Link to this section">#</a>Trading defaults</h2>
+<p><b>Trade amount</b> is what each new trade puts in. Its loss follows from the exit you set on the chart. <b>Leverage</b> sets how much less you put in for the same trade, and how close the forced close sits.</p>
+<figure class="snap"><img src="img/account.webp" width="357" height="237" alt="Settings in Account: theme, trade amount and leverage 3×, 5× or 10×" loading="lazy" decoding="async" /><figcaption>Settings, in Account.</figcaption></figure>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="levels.html"><small>Previous</small>Levels, badges and streaks</a><a class="next" href="withdraw.html"><small>Next</small>Withdraw</a></nav></div><div class="pg" data-slug="withdraw" data-title="Withdraw · easy.perp docs" hidden><article><p class="crumb">Account</p><h1>Withdraw</h1><p class="lead">Send USDC or SOL to any Solana address.</p>
+<ol class="steps"><li>Open <b>Account</b>.</li><li>Under your Solana wallet, open <b>Withdraw</b>.</li><li>Choose what to send: USDC or SOL, and how much.</li><li>Paste a <b>Solana address</b> to send to.</li><li>Confirm. With a wallet app, approve it there.</li></ol>
+<div class="call risk"><b>Risk</b><p>Double-check the address. Send only to a Solana address. Sends on Solana can't be reversed.</p></div>
+<p>If something goes wrong you'll see “That didn't go through. Nothing was sent.”</p>
+<div class="call note"><b>Good to know</b><p>Money in an open trade isn't in your wallet. Close the trade first to withdraw it.</p></div>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="account.html"><small>Previous</small>Account and settings</a><a class="next" href="keys.html"><small>Next</small>Your keys and safety</a></nav></div><div class="pg" data-slug="keys" data-title="Your keys and safety · easy.perp docs" hidden><article><p class="crumb">Account</p><h1>Your keys and safety</h1><p class="lead">You hold the key. How to keep it that way.</p>
+<h2 id="who-holds-the-key"><a class="anchor" href="#who-holds-the-key" aria-label="Link to this section">#</a>Who holds the key</h2>
+<p>You do. Whether easy.perp created your wallet or you signed in with your own wallet app, only you can sign. easy.perp never holds the key and can't move your money.</p>
+<h2 id="get-back-in"><a class="anchor" href="#get-back-in" aria-label="Link to this section">#</a>Get back in</h2>
+<p>Sign in again with the same Google account or email. Your wallet comes back with it.</p>
+<h2 id="export-your-key"><a class="anchor" href="#export-your-key" aria-label="Link to this section">#</a>Export your key</h2>
+<p>In Account, tap <b>Export key</b> under the wallet created for you. You can then use it in Phantom or another wallet app.</p>
+<div class="call risk"><b>Risk</b><p>Anyone with your key controls your wallet. Never share it, and never type it into a site you don't trust. easy.perp will never ask for it.</p></div>
+<h2 id="stay-safe"><a class="anchor" href="#stay-safe" aria-label="Link to this section">#</a>Stay safe</h2>
+<ul>
+<li>Use the address in this docs' <a href="links.html">Links</a> page to open the app.</li>
+<li>easy.perp support will never ask for your key, your email code or a payment.</li>
+<li>Approve only trades you started.</li>
+</ul>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="withdraw.html"><small>Previous</small>Withdraw</a><a class="next" href="prediction-markets.html"><small>Next</small>Prediction markets</a></nav></div><div class="pg soon" data-slug="prediction-markets" data-title="Prediction markets · easy.perp docs" hidden><article><p class="crumb">Coming soon</p><h1>Prediction markets</h1><p class="soonpill"><i></i>Coming soon</p></article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="keys.html"><small>Previous</small>Your keys and safety</a><a class="next" href="chart-markets.html"><small>Next</small>Chart markets</a></nav></div><div class="pg soon" data-slug="chart-markets" data-title="Chart markets · easy.perp docs"><article><p class="crumb">Coming soon</p><h1>Chart markets</h1><p class="soonpill"><i></i>Coming soon</p></article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="prediction-markets.html"><small>Previous</small>Prediction markets</a><a class="next" href="indicator-rounds.html"><small>Next</small>Indicator rounds</a></nav></div><div class="pg soon" data-slug="indicator-rounds" data-title="Indicator rounds · easy.perp docs" hidden><article><p class="crumb">Coming soon</p><h1>Indicator rounds</h1><p class="soonpill"><i></i>Coming soon</p></article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="chart-markets.html"><small>Previous</small>Chart markets</a><a class="next" href="earn.html"><small>Next</small>Earn</a></nav></div><div class="pg soon" data-slug="earn" data-title="Earn · easy.perp docs" hidden><article><p class="crumb">Coming soon</p><h1>Earn</h1><p class="soonpill"><i></i>Coming soon</p></article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="indicator-rounds.html"><small>Previous</small>Indicator rounds</a><a class="next" href="faq.html"><small>Next</small>FAQ and troubleshooting</a></nav></div><div class="pg" data-slug="faq" data-title="FAQ and troubleshooting · easy.perp docs" hidden><article><p class="crumb">Help</p><h1>FAQ and troubleshooting</h1><p class="lead">Quick answers to common questions.</p>
+<h2 id="do-i-need-to-sign-in"><a class="anchor" href="#do-i-need-to-sign-in" aria-label="Link to this section">#</a>Do I need to sign in?</h2>
+<p>No, to look around, draw and preview. Yes, to open trades, post ideas or enter the Daily Chart.</p>
+<h2 id="google-sign-in-won-t-open"><a class="anchor" href="#google-sign-in-won-t-open" aria-label="Link to this section">#</a>Google sign-in won't open</h2>
+<p>You're probably in an in-app browser. Use your email, or tap <b>Copy link for your browser</b> and open the app in Safari or Chrome.</p>
+<h2 id="the-email-code-didn-t-work"><a class="anchor" href="#the-email-code-didn-t-work" aria-label="Link to this section">#</a>The email code didn't work</h2>
+<p>Check the code, or send a new one. Codes expire after a short while.</p>
+<h2 id="my-deposit-isn-t-showing"><a class="anchor" href="#my-deposit-isn-t-showing" aria-label="Link to this section">#</a>My deposit isn't showing</h2>
+<p>Make sure you sent USDC on the Solana network to the address in Account. Then refresh your balance.</p>
+<h2 id="my-trade-didn-t-open"><a class="anchor" href="#my-trade-didn-t-open" aria-label="Link to this section">#</a>My trade didn't open</h2>
+<p>If a trade can't open you'll see a message, and your USDC stays in your wallet. Check you have enough USDC and a little SOL, then try again.</p>
+<h2 id="my-wait-for-the-dip-trade-never-opened"><a class="anchor" href="#my-wait-for-the-dip-trade-never-opened" aria-label="Link to this section">#</a>My “wait for the dip” trade never opened</h2>
+<p>The price didn't reach your entry. The order waits until it does, or until you cancel it in Positions.</p>
+<h2 id="why-did-my-trade-close-before-my-exit"><a class="anchor" href="#why-did-my-trade-close-before-my-exit" aria-label="Link to this section">#</a>Why did my trade close before my exit?</h2>
+<p>Either the price reached the forced close, or your line ended with “Close when my line ends” turned on. See <a href="open-and-close.html">Open, watch and close</a>.</p>
+<h2 id="is-the-ai-telling-me-what-to-trade"><a class="anchor" href="#is-the-ai-telling-me-what-to-trade" aria-label="Link to this section">#</a>Is the AI telling me what to trade?</h2>
+<p>No. It explains what the numbers say about your line. The decision is always yours.</p>
+<h2 id="is-practice-really-free"><a class="anchor" href="#is-practice-really-free" aria-label="Link to this section">#</a>Is practice really free?</h2>
+<p>Yes. Practice and demo use play money and never touch your balance.</p>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="earn.html"><small>Previous</small>Earn</a><a class="next" href="glossary.html"><small>Next</small>Glossary</a></nav></div><div class="pg" data-slug="glossary" data-title="Glossary · easy.perp docs" hidden><article><p class="crumb">Help</p><h1>Glossary</h1><p class="lead">The words you'll see in the app.</p>
+<dl class="terms"><dt>Collateral</dt><dd>The money you put into a trade.</dd><dt>Entry</dt><dd>The price your trade opens at.</dd><dt>Exit</dt><dd>Where the trade closes if the price goes against you. Sets your loss.</dd><dt>Target</dt><dd>Where the trade closes in profit.</dd><dt>Leverage</dt><dd>How many times bigger the trade is than what you put in.</dd><dt>Forced close</dt><dd>The price where the market closes the trade for you and keeps your collateral.</dd><dt>Long / short</dt><dd>A trade that gains if the price rises / falls.</dd><dt>Borrow fee</dt><dd>Jupiter's hourly cost of keeping a trade open.</dd><dt>Funding</dt><dd>On other exchanges, the hourly payment between longs and shorts. easy.perp shows it for comparison.</dd><dt>Reward to risk</dt><dd>Win at target divided by lose at exit.</dd><dt>USDC</dt><dd>A digital dollar. easy.perp trades are paid in USDC.</dd><dt>SOL</dt><dd>Solana's coin. Pays the network's small fees.</dd><dt>Perp</dt><dd>Perpetual future: a trade on a price with no end date.</dd><dt>Jupiter Perps</dt><dd>The exchange on Solana where easy.perp opens your trades.</dd></dl>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="faq.html"><small>Previous</small>FAQ and troubleshooting</a><a class="next" href="links.html"><small>Next</small>Links</a></nav></div><div class="pg" data-slug="links" data-title="Links · easy.perp docs" hidden><article><p class="crumb">Help</p><h1>Links</h1><p class="lead">Official links for easy.perp and the services it uses.</p>
+<h2 id="easy-perp"><a class="anchor" href="#easy-perp" aria-label="Link to this section">#</a>easy.perp</h2>
+<dl class="terms"><dt><a href="https://easyperp-mainnet.jadhav-rushikesh-ggl.workers.dev/">Open the app</a></dt><dd>Trade, practice and Crowd.</dd><dt><a href="https://easyperp-mainnet.jadhav-rushikesh-ggl.workers.dev/#practice">Practice</a></dt><dd>Jump straight into play-money rounds.</dd><dt><a href="https://easyperp-site.jadhav-rushikesh-ggl.workers.dev/">Home</a></dt><dd>What easy.perp is, in a few scrolls.</dd></dl>
+<h2 id="used-by-easy-perp"><a class="anchor" href="#used-by-easy-perp" aria-label="Link to this section">#</a>Used by easy.perp</h2>
+<dl class="terms"><dt><a href="https://jup.ag/perps" rel="noopener">Jupiter Perps</a></dt><dd>Where your trades open and close, on Solana.</dd><dt><a href="https://www.coingecko.com/" rel="noopener">CoinGecko</a></dt><dd>Price history and market data, via the CoinGecko API.</dd><dt><a href="https://solscan.io/" rel="noopener">Solscan</a></dt><dd>Look up any wallet or transaction on Solana.</dd><dt><a href="https://solana.com/" rel="noopener">Solana</a></dt><dd>The network easy.perp runs on.</dd></dl>
+</article><nav class="pn" aria-label="Previous and next page"><a class="prev" href="glossary.html"><small>Previous</small>Glossary</a><span></span></nav></div>
+    <footer class="foot"><span>© 2026 easy.perp</span><span><a href="https://easyperp-site.jadhav-rushikesh-ggl.workers.dev/">Home</a> · <a href="https://easyperp-mainnet.jadhav-rushikesh-ggl.workers.dev/">App</a> · <a href="links.html">Links</a></span></footer>
+  </main>
+  <aside class="toc" aria-label="On this page"></aside>
+</div>
+<script src="docs.js"></script>
+</body>
+</html>
