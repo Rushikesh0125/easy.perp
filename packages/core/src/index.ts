@@ -5,6 +5,7 @@ export * from "./format";
 export * from "./history";
 export * from "./indicators";
 export * from "./markets";
+export * from "./predict";
 export * from "./progress";
 export * from "./series";
 export * from "./signals";

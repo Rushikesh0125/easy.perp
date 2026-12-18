@@ -1717,6 +1717,14 @@ details.adj[open] > summary::after {
 .tabbar:has(> :nth-child(5)) {
   grid-template-columns: repeat(5, 1fr);
 }
+.tabbar:has(> :nth-child(6)) {
+  grid-template-columns: repeat(6, 1fr);
+  padding-inline: 2px;
+}
+.tabbar:has(> :nth-child(6)) button {
+  letter-spacing: 0;
+  min-width: 0;
+}
 .app[data-mode="light"] .tabbar {
   background: var(--ink);
 }
@@ -5884,4 +5892,135 @@ details.adj[open] > summary::after {
 /* A receipt row with a venue tag gets a column for it. */
 .rrow:has(> .vtag) {
   grid-template-columns: auto auto 1fr auto auto;
+}
+
+/* ---------- Predict: Up/Down markets ---------- */
+.page.predict {
+  max-width: 1440px;
+}
+.predict .sp {
+  flex: 1;
+}
+.pm-bal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.1;
+}
+.pm-bal small {
+  color: var(--tx3);
+  font-size: var(--t-2xs);
+}
+.pm-bal b {
+  font-size: var(--t-m);
+}
+.pm-tools {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.pm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+.pm-card {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.pm-run,
+.pm-open {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pm-run {
+  padding: 10px 12px;
+  border-radius: var(--r-m);
+  background: var(--s2);
+}
+.pm-prices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pm-prices small {
+  display: block;
+  color: var(--tx3);
+  font-size: var(--t-2xs);
+}
+.pm-pot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pm-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--s2);
+  gap: 2px;
+}
+.pm-bar i {
+  flex-basis: 0;
+  min-width: 4px;
+}
+.pm-bar .up {
+  background: var(--gain);
+}
+.pm-bar .down {
+  background: var(--loss);
+}
+.pm-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.btn.pm-side {
+  flex-direction: column;
+  gap: 0;
+  min-height: 52px;
+  line-height: 1.15;
+}
+.btn.pm-side small {
+  font-weight: 600;
+  opacity: 0.8;
+}
+.btn.pm-side.up:not(:disabled) {
+  background: var(--gainf);
+}
+.btn.pm-side.down:not(:disabled) {
+  background: var(--lossf);
+}
+.pm-mine {
+  color: var(--tx2);
+}
+.pm-hist {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pm-hist ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pm-hist li {
+  display: grid;
+  grid-template-columns: 120px 110px 120px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: var(--bw) solid var(--line3);
+}
+@media (max-width: 720px) {
+  .pm-hist li {
+    grid-template-columns: 1fr auto;
+  }
 }

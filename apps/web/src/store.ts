@@ -43,7 +43,7 @@ export const VENUE: VenueParams = new Proxy({} as VenueParams, {
 export const GUEST_BAL = 500;
 export const ORDER_STEPS = ["Moving funds", "Submitting order", "Waiting to fill", "Position open"] as const;
 
-export type Tab = "trade" | "positions" | "crowd" | "practice" | "account" | "earn";
+export type Tab = "trade" | "positions" | "predict" | "crowd" | "practice" | "account" | "earn";
 /** Which product the app shows: perps trading, or Earn (stake USDC in the funding vault). */
 export type Product = "trade" | "earn";
 /** Chart views, named by candle size (15m, 1h, 4h, 1d). The key is the room to draw to the right of Now, in hours:

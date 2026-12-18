@@ -14,6 +14,7 @@ import { live } from "./live/routes";
 import { configureMarketData } from "./market/config";
 import { cachedCandleSet, GRANULARITY_HOURS, PRODUCTS } from "./market/feed";
 import { funding } from "./market/funding";
+import { predict } from "./predict";
 import { socialAuthed, socialPublic } from "./social";
 import { vaultInfo } from "./vault";
 import { verifyWalletOwnership } from "./wallet";
@@ -55,6 +56,7 @@ app.route("/", ai);
 app.route("/", socialPublic);
 app.route("/", socialAuthed);
 app.route("/", daily);
+app.route("/", predict);
 
 /** Funding vault facts for the app (fee, cap, window), or { enabled: false }. Cached by the client. */
 app.get("/vault", async (c) => c.json(await vaultInfo(c.env).catch(() => ({ enabled: false as const }))));

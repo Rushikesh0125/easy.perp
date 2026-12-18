@@ -13,6 +13,7 @@ import { Crowd } from "./screens/Crowd";
 import { Earn } from "./screens/Earn";
 import { Positions } from "./screens/Positions";
 import { Practice } from "./screens/Practice";
+import { Predict } from "./screens/Predict";
 import { Trade } from "./screens/Trade";
 import { account, actions, type Product, type Tab, useApp, VENUE } from "./store";
 
@@ -20,6 +21,7 @@ import { account, actions, type Product, type Tab, useApp, VENUE } from "./store
 const NAV: [Tab, string, IconName][] = [
   ["trade", "Trade", "trade"],
   ["positions", "Positions", "pos"],
+  ["predict", "Predict", "updown"],
   ["crowd", "Crowd", "crowd"],
   ["practice", "Practice", "prac"],
   ["earn", "Earn", "coins"],
@@ -162,7 +164,7 @@ function TabBar() {
   );
 }
 
-const TABS: Tab[] = ["trade", "positions", "crowd", "practice", "account", "earn"];
+const TABS: Tab[] = ["trade", "positions", "predict", "crowd", "practice", "account", "earn"];
 
 /** The open tab lives in the URL hash (#crowd, #earn…): links open the right screen and Back goes to the previous one. */
 function useHashTab() {
@@ -250,6 +252,7 @@ export function App() {
           <div className={`screen ${tab === "trade" || tab === "practice" ? "clip" : ""}`}>
             {tab === "trade" && <Trade phone={phone} />}
             {tab === "positions" && <Positions />}
+            {tab === "predict" && <Predict />}
             {tab === "crowd" && <Crowd />}
             {tab === "practice" && <Practice phone={phone} />}
             {tab === "account" && <Account />}
