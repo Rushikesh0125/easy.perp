@@ -1,57 +1,75 @@
-/* Up/Down prediction markets (pot style, off chain for now). For each coin and length, markets run back to back:
-   each starts when the one before it ends. You can join a market until LOCK_MS before it starts; at the
-   end, if the price is above the start price Up wins, below it Down wins. The winning side shares the whole pot
-   minus the app fee, in proportion to stakes. Nobody loses money to the fee alone: the fee never takes more than the
-   losing side put in. Money is integer micro-dollars (1 = $0.000001) so sums are exact. Times are epoch ms. */
+/* Draw-the-line prediction markets (pot style, off chain for now), from the investor deck: draw the price path for
+   the next 1 or 4 hours. When the market ends every drawing is scored on how close it stayed to the real price; the
+   drawings better than the median accuracy share the losers' stakes, less the app fee. The fee never takes more than
+   the losers put in, so a winner always gets at least their stake back. Money is integer micro-dollars
+   (1 = $0.000001); times are epoch ms. */
 import type { Candle } from "./history";
 
 export const PREDICT = {
   syms: ["SOL", "BTC", "ETH"] as const,
-  /** Market lengths in minutes. */
-  lengths: [5, 15, 60] as const,
+  /** Market lengths, minutes. */
+  lineLengths: [60, 240] as const,
   /** Entries close this long before the start, so a slow request can't see the start price. */
-  lockMs: 10_000,
-  /** Wait this long after the end before settling, so the last 1-minute candle is final. */
+  lockMs: 5_000,
+  /** Wait this long after the end before settling, so the last candle is final. */
   settleDelayMs: 90_000,
-  /** App fee: a share of the whole pot, capped at the losing side's total. */
+  /** App fee: a share of the whole pot, capped at what the losers put in. */
   feeBps: 500,
   minStake: 1_000_000,
   maxStake: 500_000_000,
-  /** Candle size used for the start and end prices (seconds). */
-  granularity: 60,
+  /** A market needs this many players, or everyone is refunded. */
+  minLinePlayers: 3,
 } as const;
 
 export type PredictSym = (typeof PREDICT.syms)[number];
-export type PredictLen = (typeof PREDICT.lengths)[number];
-export type Side = "up" | "down";
 export const USD = 1_000_000;
-
 const MIN = 60_000;
 
-/** A market id: coin, length and start time, e.g. "SOL-5-1766059500". */
+/* ---------- ids and schedule ---------- */
+
+export type MarketKey = {
+  id: string;
+  sym: PredictSym;
+  len: number;
+  /** When entries open (the previous market's start). */
+  openAt: number;
+  startAt: number;
+  endAt: number;
+  lockAt: number;
+};
+
+/** A market id, e.g. "L-BTC-60-1766059200". */
 export function marketId(sym: string, len: number, startAt: number) {
-  return `${sym}-${len}-${Math.round(startAt / 1000)}`;
+  return `L-${sym}-${len}-${Math.round(startAt / 1000)}`;
 }
 
-export type MarketKey = { id: string; sym: PredictSym; len: PredictLen; startAt: number; endAt: number; lockAt: number };
-
-function key(sym: PredictSym, len: PredictLen, startAt: number): MarketKey {
-  return { id: marketId(sym, len, startAt), sym, len, startAt, endAt: startAt + len * MIN, lockAt: startAt - PREDICT.lockMs };
+function key(sym: PredictSym, len: number, startAt: number): MarketKey {
+  const step = len * MIN;
+  return {
+    id: marketId(sym, len, startAt),
+    sym,
+    len,
+    openAt: startAt - step,
+    startAt,
+    endAt: startAt + step,
+    lockAt: startAt - PREDICT.lockMs,
+  };
 }
 
-/** Parses a market id, or null if it isn't one of ours (unknown coin, unknown length, start not on a boundary). */
+/** Parses a market id, or null if it isn't one of ours. */
 export function parseMarketId(id: string): MarketKey | null {
-  const m = /^([A-Z]+)-(\d+)-(\d+)$/.exec(id);
+  const m = /^L-([A-Z]+)-(\d+)-(\d+)$/.exec(id);
   if (!m) return null;
   const sym = m[1] as PredictSym;
-  const len = Number(m[2]) as PredictLen;
+  const len = Number(m[2]);
   const startAt = Number(m[3]) * 1000;
-  if (!PREDICT.syms.includes(sym) || !PREDICT.lengths.includes(len) || startAt % (len * MIN) !== 0) return null;
+  if (!PREDICT.syms.includes(sym) || !(PREDICT.lineLengths as readonly number[]).includes(len) || startAt % (len * MIN) !== 0)
+    return null;
   return key(sym, len, startAt);
 }
 
 /** The market you can join now (it starts at the next boundary) and the one that is running. */
-export function marketsAt(sym: PredictSym, len: PredictLen, now: number) {
+export function marketsAt(sym: PredictSym, len: number, now: number) {
   const step = len * MIN;
   const runningStart = Math.floor(now / step) * step;
   let open = key(sym, len, runningStart + step);
@@ -60,53 +78,16 @@ export function marketsAt(sym: PredictSym, len: PredictLen, now: number) {
   return { open, running: key(sym, len, runningStart) };
 }
 
-/** Start and end prices from 1-minute candles: the open of the candle at the start, the close of the candle that
- *  ends at the end. Null when either candle is missing. */
-export function marketPrices(candles: Candle[], m: { startAt: number; endAt: number }) {
-  const g = PREDICT.granularity;
-  const s = candles.find((c) => c[0] === m.startAt / 1000);
-  const e = candles.find((c) => c[0] === m.endAt / 1000 - g);
-  const start = s ? (s[2] ?? null) : null;
-  const end = e ? e[1] : null;
-  return start && end ? { start, end } : null;
+/** Bar size (seconds) a market is read in: 1-minute bars, 5-minute bars for the 4-hour market. */
+export function barSec(len: number) {
+  return len >= 240 ? 300 : 60;
 }
 
-export type Outcome = Side | "flat" | "void";
+/* ---------- money ---------- */
 
-/** What happened: Up or Down won, the price didn't move (flat), or there's nothing to settle against (void: one side
- *  empty, or no price). Flat and void refund everyone in full. */
-export function outcomeOf(prices: { start: number; end: number } | null, upTotal: number, downTotal: number): Outcome {
-  if (!prices || upTotal <= 0 || downTotal <= 0) return "void";
-  return prices.end > prices.start ? "up" : prices.end < prices.start ? "down" : "flat";
-}
-
-/** The app fee on a pot: feeBps of the whole pot, never more than the losing side's total. */
-export function feeOf(win: number, lose: number) {
-  return Math.min(Math.floor(((win + lose) * PREDICT.feeBps) / 10_000), lose);
-}
-
-export type Stake = { user: string; side: Side; amount: number };
-export type Payout = { user: string; side: Side; amount: number; payout: number };
-
-/** Pays out a market. Winners get stake × (pot − fee) ÷ winning total, rounded down; refunds pay stakes back.
- *  Rounding dust goes to the fee, so payouts + fee = pot exactly. */
-export function settleStakes(stakes: Stake[], outcome: Outcome) {
-  const up = stakes.filter((s) => s.side === "up").reduce((a, s) => a + s.amount, 0);
-  const down = stakes.filter((s) => s.side === "down").reduce((a, s) => a + s.amount, 0);
-  const pot = up + down;
-  if (outcome === "flat" || outcome === "void")
-    return { fee: 0, pot, payouts: stakes.map((s): Payout => ({ ...s, payout: s.amount })) };
-  const win = outcome === "up" ? up : down;
-  const share = pot - feeOf(win, pot - win);
-  const payouts = stakes.map((s): Payout => ({ ...s, payout: s.side === outcome ? Math.floor((s.amount * share) / win) : 0 }));
-  const paid = payouts.reduce((a, p) => a + p.payout, 0);
-  return { fee: pot - paid, pot, payouts };
-}
-
-/** What $1 on each side would pay back now (before more people join), or null for a side nobody is on yet. */
-export function multipliers(upTotal: number, downTotal: number) {
-  const m = (win: number, lose: number) => (win > 0 && lose > 0 ? (win + lose - feeOf(win, lose)) / win : null);
-  return { up: m(upTotal, downTotal), down: m(downTotal, upTotal) };
+/** The app fee on a pot: feeBps of the whole pot, never more than what the losers put in. */
+export function feeOf(pot: number, losers: number) {
+  return Math.min(Math.floor((pot * PREDICT.feeBps) / 10_000), losers);
 }
 
 /** Checks a stake in micro-dollars. */
@@ -116,4 +97,98 @@ export function checkStake(amount: unknown): { ok: true; amount: number } | { ok
   if (a < PREDICT.minStake) return { ok: false, error: `the smallest entry is $${PREDICT.minStake / USD}` };
   if (a > PREDICT.maxStake) return { ok: false, error: `the largest entry is $${PREDICT.maxStake / USD}` };
   return { ok: true, amount: a };
+}
+
+/* ---------- line markets ---------- */
+
+/** A drawing: t = minutes after the start, r = price ÷ start price. Starts at {0, 1}. */
+export type LineShape = { t: number; r: number }[];
+
+/** How far a drawing may go from the start price, and the miss that scores 50 accuracy, by length. */
+export function lineScale(len: number) {
+  return len >= 240 ? { maxMove: 0.15, halfErr: 0.005 } : { maxMove: 0.06, halfErr: 0.0025 };
+}
+
+/** A valid drawing: starts at {0, 1}, moves forward, reaches the last eighth of the window, stays in range. */
+export function checkLineShape(raw: unknown, len: number): { ok: true; shape: LineShape } | { ok: false; error: string } {
+  if (!Array.isArray(raw) || raw.length < 2 || raw.length > 120) return { ok: false, error: "draw 2 to 120 points" };
+  const { maxMove } = lineScale(len);
+  const shape: LineShape = [];
+  for (const q of raw) {
+    const t = Number((q as { t?: unknown })?.t);
+    const r = Number((q as { r?: unknown })?.r);
+    if (!Number.isFinite(t) || !Number.isFinite(r)) return { ok: false, error: "points need numeric t and r" };
+    if (Math.abs(r - 1) > maxMove) return { ok: false, error: "the drawing goes too far from the price" };
+    const prev = shape[shape.length - 1];
+    if (prev ? t <= prev.t : Math.abs(t) > 1e-6) return { ok: false, error: "start at the start and move forward in time" };
+    if (t > len + 1e-6) return { ok: false, error: "the drawing runs past the end" };
+    shape.push({ t: Math.round(t * 100) / 100, r: Math.round(r * 1e6) / 1e6 });
+  }
+  shape[0] = { t: 0, r: 1 };
+  if (shape[shape.length - 1]!.t < len * 0.875) return { ok: false, error: "draw all the way to the end" };
+  return { ok: true, shape };
+}
+
+/** The real path relative to the start price, from candles: {0, 1}, then each bar's close. Null without the start
+ *  bar. `upTo` cuts it at a time (a market still playing out). */
+export function linePath(candles: Candle[], m: { startAt: number; endAt: number }, g: number, upTo = Number.POSITIVE_INFINITY) {
+  const s = m.startAt / 1000;
+  const first = candles.find((c) => c[0] === s);
+  const start = first?.[2] ?? first?.[1];
+  if (!start) return null;
+  const path: LineShape = [{ t: 0, r: 1 }];
+  for (const c of [...candles].sort((a, b) => a[0] - b[0])) {
+    if (c[0] < s) continue;
+    const endSec = c[0] + g;
+    if (endSec * 1000 > m.endAt || endSec * 1000 > upTo) break;
+    path.push({ t: Math.round(((endSec - s) / 60) * 100) / 100, r: c[1] / start });
+  }
+  return { start, path };
+}
+
+function at(shape: LineShape, t: number) {
+  if (t <= shape[0]!.t) return shape[0]!.r;
+  for (let i = 1; i < shape.length; i++) {
+    const a = shape[i - 1]!,
+      b = shape[i]!;
+    if (t <= b.t) return a.r + ((b.r - a.r) * (t - a.t)) / (b.t - a.t || 1);
+  }
+  return shape[shape.length - 1]!.r;
+}
+
+/** Mean miss (fraction of price) over the real points after the start, and accuracy 0–100 (50 at halfErr). */
+export function scoreLine(shape: LineShape, actual: LineShape, len: number) {
+  const pts = actual.filter((q) => q.t > 0);
+  if (!pts.length) return { err: 0, accuracy: 100, points: 0 };
+  const err = pts.reduce((a, q) => a + Math.abs(at(shape, q.t) - q.r), 0) / pts.length;
+  return { err, accuracy: Math.round(1000 / (1 + err / lineScale(len).halfErr)) / 10, points: pts.length };
+}
+
+export type LineStake = { user: string; amount: number; accuracy: number };
+
+/** The median of the players' accuracies. */
+export function medianOf(xs: number[]) {
+  const s = [...xs].sort((a, b) => a - b);
+  const mid = s.length / 2;
+  return s.length % 2 ? s[Math.floor(mid)]! : (s[mid - 1]! + s[mid]!) / 2;
+}
+
+/** Pays out a line market. Below the median accuracy loses the stake; exactly on it gets the stake back; above it gets
+ *  the stake back plus a share of what the losers put in, less the fee, weighted by stake × (accuracy − median)².
+ *  Fewer than minLinePlayers, no price (accuracy NaN), or nobody above the median: everyone is refunded. */
+export function settleLine(stakes: LineStake[]) {
+  const pot = stakes.reduce((a, s) => a + s.amount, 0);
+  const refund = (median: number | null) => ({ fee: 0, pot, median, payouts: stakes.map((s) => ({ ...s, payout: s.amount })) });
+  if (stakes.length < PREDICT.minLinePlayers || stakes.some((s) => !Number.isFinite(s.accuracy))) return refund(null);
+  const median = medianOf(stakes.map((s) => s.accuracy));
+  const losers = stakes.filter((s) => s.accuracy < median).reduce((a, s) => a + s.amount, 0);
+  const weight = (s: LineStake) => (s.accuracy > median ? s.amount * (s.accuracy - median) ** 2 : 0);
+  const total = stakes.reduce((a, s) => a + weight(s), 0);
+  if (losers <= 0 || total <= 0) return refund(median);
+  const share = losers - feeOf(pot, losers);
+  const payouts = stakes.map((s) => ({
+    ...s,
+    payout: s.accuracy < median ? 0 : s.accuracy === median ? s.amount : s.amount + Math.floor((share * weight(s)) / total),
+  }));
+  return { fee: pot - payouts.reduce((a, p) => a + p.payout, 0), pot, median, payouts };
 }

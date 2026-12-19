@@ -1,111 +1,147 @@
 import { describe, expect, it } from "vitest";
 import {
+  barSec,
   type Candle,
+  checkLineShape,
   checkStake,
   feeOf,
-  marketPrices,
+  linePath,
   marketsAt,
-  multipliers,
-  outcomeOf,
   parseMarketId,
-  settleStakes,
+  scoreLine,
+  settleLine,
   USD,
 } from "../src";
 
 const T0 = Date.UTC(2026, 11, 18, 12, 0, 0);
+const S = T0 / 1000;
 
-describe("market schedule", () => {
+describe("schedule and ids", () => {
   it("opens the next market and shows the running one", () => {
-    const { open, running } = marketsAt("SOL", 5, T0 + 60_000);
+    const { open, running } = marketsAt("SOL", 60, T0 + 60_000);
     expect(running.startAt).toBe(T0);
-    expect(open.startAt).toBe(T0 + 5 * 60_000);
-    expect(open.lockAt).toBe(open.startAt - 10_000);
-    expect(open.id).toBe(`SOL-5-${(T0 + 300_000) / 1000}`);
+    expect(open).toMatchObject({ startAt: T0 + 3_600_000, openAt: T0, lockAt: T0 + 3_595_000, id: `L-SOL-60-${S + 3600}` });
   });
-  it("moves on to the market after next in the last seconds before a start", () => {
-    const { open } = marketsAt("SOL", 5, T0 + 5 * 60_000 - 5_000);
-    expect(open.startAt).toBe(T0 + 10 * 60_000);
+  it("moves on in the last seconds before a start", () => {
+    expect(marketsAt("SOL", 60, T0 + 3_597_000).open.startAt).toBe(T0 + 2 * 3_600_000);
   });
-  it("parses only real market ids", () => {
-    expect(parseMarketId(`BTC-60-${T0 / 1000}`)?.endAt).toBe(T0 + 3_600_000);
-    expect(parseMarketId(`DOGE-5-${T0 / 1000}`)).toBeNull();
-    expect(parseMarketId(`SOL-7-${T0 / 1000}`)).toBeNull();
-    expect(parseMarketId(`SOL-60-${T0 / 1000 + 300}`)).toBeNull();
+  it("parses only real ids", () => {
+    expect(parseMarketId(`L-BTC-240-${S}`)).toMatchObject({ len: 240, endAt: T0 + 4 * 3_600_000 });
+    expect(parseMarketId(`L-SOL-60-${S + 300}`)).toBeNull(); // not on an hour
+    expect(parseMarketId(`L-SOL-5-${S}`)).toBeNull(); // not a market length
+    expect(parseMarketId(`L-DOGE-60-${S}`)).toBeNull();
+    expect(parseMarketId(`C-SOL-5-bb-${S}`)).toBeNull();
   });
-});
-
-describe("prices and outcome", () => {
-  const m = { startAt: T0, endAt: T0 + 5 * 60_000 };
-  const s = T0 / 1000;
-  const candles: Candle[] = [0, 1, 2, 3, 4].map((i) => [s + i * 60, 100 + i, 99.5 + i]);
-  it("takes the open at the start and the close at the end", () => {
-    expect(marketPrices(candles, m)).toEqual({ start: 99.5, end: 104 });
-  });
-  it("needs both candles", () => {
-    expect(marketPrices(candles.slice(1), m)).toBeNull();
-    expect(marketPrices(candles.slice(0, 4), m)).toBeNull();
-  });
-  it("decides up, down, flat or void", () => {
-    expect(outcomeOf({ start: 1, end: 2 }, 1, 1)).toBe("up");
-    expect(outcomeOf({ start: 2, end: 1 }, 1, 1)).toBe("down");
-    expect(outcomeOf({ start: 2, end: 2 }, 1, 1)).toBe("flat");
-    expect(outcomeOf({ start: 1, end: 2 }, 1, 0)).toBe("void");
-    expect(outcomeOf(null, 1, 1)).toBe("void");
+  it("reads the 4-hour market in 5-minute bars", () => {
+    expect([barSec(60), barSec(240)]).toEqual([60, 300]);
   });
 });
 
-describe("payouts", () => {
-  it("shares the pot minus 5% among winners, and adds up exactly", () => {
-    const r = settleStakes(
-      [
-        { user: "a", side: "up", amount: 30 * USD },
-        { user: "b", side: "up", amount: 10 * USD },
-        { user: "c", side: "down", amount: 60 * USD },
-      ],
-      "up",
-    );
-    expect(r.fee).toBe(5 * USD);
-    expect(r.payouts.map((p) => p.payout)).toEqual([71.25 * USD, 23.75 * USD, 0]);
-    expect(r.payouts.reduce((a, p) => a + p.payout, 0) + r.fee).toBe(r.pot);
-  });
-  it("never takes more than the losing side, so winners get at least their stake", () => {
-    expect(feeOf(1000 * USD, 10 * USD)).toBe(10 * USD);
-    const r = settleStakes(
-      [
-        { user: "a", side: "up", amount: 1000 * USD },
-        { user: "b", side: "down", amount: 10 * USD },
-      ],
-      "up",
-    );
-    expect(r.payouts[0]!.payout).toBe(1000 * USD);
-  });
-  it("puts rounding dust in the fee", () => {
-    const r = settleStakes(
-      [
-        { user: "a", side: "up", amount: 1 },
-        { user: "b", side: "up", amount: 1 },
-        { user: "c", side: "up", amount: 1 },
-        { user: "d", side: "down", amount: 7 * USD + 1 },
-      ],
-      "up",
-    );
-    expect(r.payouts.reduce((a, p) => a + p.payout, 0) + r.fee).toBe(r.pot);
-    expect(r.fee).toBeGreaterThanOrEqual(feeOf(3, 7 * USD + 1));
-  });
-  it("refunds everyone in full on flat and void", () => {
-    for (const o of ["flat", "void"] as const) {
-      const r = settleStakes([{ user: "a", side: "up", amount: 5 * USD }], o);
-      expect(r).toEqual({ fee: 0, pot: 5 * USD, payouts: [{ user: "a", side: "up", amount: 5 * USD, payout: 5 * USD }] });
-    }
-  });
-  it("shows what $1 pays on each side", () => {
-    expect(multipliers(40 * USD, 60 * USD)).toEqual({ up: 95 / 40, down: 95 / 60 });
-    expect(multipliers(40 * USD, 0)).toEqual({ up: null, down: null });
+describe("money", () => {
+  it("never takes more than the losers put in", () => {
+    expect(feeOf(100 * USD, 50 * USD)).toBe(5 * USD);
+    expect(feeOf(100 * USD, 2 * USD)).toBe(2 * USD);
   });
   it("checks stakes", () => {
-    expect(checkStake(USD)).toEqual({ ok: true, amount: USD });
+    expect(checkStake(USD).ok).toBe(true);
     expect(checkStake(USD / 2).ok).toBe(false);
     expect(checkStake(501 * USD).ok).toBe(false);
-    expect(checkStake(1.5).ok).toBe(false);
+  });
+});
+
+describe("line markets", () => {
+  const m = { startAt: T0, endAt: T0 + 3_600_000 };
+  it("checks drawings", () => {
+    expect(
+      checkLineShape(
+        [
+          { t: 0, r: 1 },
+          { t: 60, r: 1.01 },
+        ],
+        60,
+      ).ok,
+    ).toBe(true);
+    expect(
+      checkLineShape(
+        [
+          { t: 0, r: 1 },
+          { t: 30, r: 1.01 },
+        ],
+        60,
+      ).ok,
+    ).toBe(false); // stops halfway
+    expect(
+      checkLineShape(
+        [
+          { t: 0, r: 1 },
+          { t: 60, r: 1.2 },
+        ],
+        60,
+      ).ok,
+    ).toBe(false); // too far for 1 hour
+    expect(
+      checkLineShape(
+        [
+          { t: 0, r: 1 },
+          { t: 240, r: 1.1 },
+        ],
+        240,
+      ).ok,
+    ).toBe(true);
+  });
+  it("builds the real path from bar closes, cut at a time", () => {
+    const candles: Candle[] = Array.from({ length: 60 }, (_, i) => [S + i * 60, 100 + i / 10, 100]);
+    const full = linePath(candles, m, 60)!;
+    expect(full.start).toBe(100);
+    expect(full.path).toHaveLength(61);
+    expect(full.path[60]!.t).toBe(60);
+    expect(full.path[60]!.r).toBeCloseTo(1.059, 9);
+    expect(linePath(candles, m, 60, T0 + 10 * 60_000)!.path).toHaveLength(11);
+    expect(linePath(candles.slice(1), m, 60)).toBeNull();
+  });
+  it("scores closeness", () => {
+    const actual = [
+      { t: 0, r: 1 },
+      { t: 30, r: 1.005 },
+      { t: 60, r: 1.01 },
+    ];
+    expect(scoreLine(actual, actual, 60).accuracy).toBe(100);
+    expect(
+      scoreLine(
+        [
+          { t: 0, r: 1 },
+          { t: 60, r: 1 },
+        ],
+        actual,
+        60,
+      ).accuracy,
+    ).toBeCloseTo(25, 0);
+  });
+  it("matches the deck's six $1 players: below the median lose, above split the rest by skill", () => {
+    const accs = [91, 84, 76, 63, 51, 38];
+    const r = settleLine(accs.map((a, i) => ({ user: `p${i}`, amount: USD, accuracy: a })));
+    expect(r.median).toBe(69.5);
+    const pay = r.payouts.map((p) => p.payout);
+    expect(pay.slice(3)).toEqual([0, 0, 0]);
+    expect(pay[0]! > pay[1]! && pay[1]! > pay[2]! && pay[2]! > USD).toBe(true);
+    expect(r.fee - feeOf(6 * USD, 3 * USD)).toBeGreaterThanOrEqual(0); // plus rounding dust
+    expect(r.fee - feeOf(6 * USD, 3 * USD)).toBeLessThan(3);
+    expect(pay.reduce((a, b) => a + b, 0) + r.fee).toBe(r.pot);
+  });
+  it("gives the median player their stake back", () => {
+    const r = settleLine([90, 70, 50].map((a, i) => ({ user: `p${i}`, amount: 2 * USD, accuracy: a })));
+    expect(r.payouts.map((p) => p.payout)).toEqual([4 * USD - feeOf(6 * USD, 2 * USD), 2 * USD, 0]);
+  });
+  it("refunds with too few players, no price, or everyone tied", () => {
+    expect(
+      settleLine([
+        { user: "a", amount: USD, accuracy: 90 },
+        { user: "b", amount: USD, accuracy: 10 },
+      ]).fee,
+    ).toBe(0);
+    const tie = settleLine([1, 2, 3].map((i) => ({ user: `p${i}`, amount: USD, accuracy: 50 })));
+    expect(tie.payouts.every((p) => p.payout === USD)).toBe(true);
+    const noPrice = settleLine([1, 2, 3].map((i) => ({ user: `p${i}`, amount: USD, accuracy: Number.NaN })));
+    expect(noPrice.payouts.every((p) => p.payout === USD)).toBe(true);
   });
 });

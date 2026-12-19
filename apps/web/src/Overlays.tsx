@@ -41,18 +41,20 @@ export function Overlays() {
   );
 }
 
-function Modal({
+export function Modal({
   title,
   id,
   onClose,
   children,
   head,
+  className,
 }: {
   title: string;
   id: string;
   onClose?: () => void;
   children: React.ReactNode;
   head?: React.ReactNode;
+  className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -96,7 +98,14 @@ function Modal({
   });
   return (
     <div className="scrim">
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={id} ref={ref} tabIndex={-1}>
+      <div
+        className={`modal${className ? ` ${className}` : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={id}
+        ref={ref}
+        tabIndex={-1}
+      >
         <div className="modal-h">
           {head}
           <h2 id={id} style={head ? { marginLeft: 6 } : undefined}>
